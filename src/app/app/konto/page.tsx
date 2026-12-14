@@ -2,6 +2,9 @@ import { cookies } from "next/headers";
 import { requireUser, SESSION_COOKIE } from "@/lib/session";
 import { asUser, getPool } from "@/lib/db";
 import { listPasskeys } from "@/lib/webauthn";
+import Link from "next/link";
+import { getMemberships } from "@/lib/service";
+import { ROLE_LABEL } from "@/lib/roles";
 import { listSessions } from "@/lib/account";
 import { PasskeyAdd } from "@/components/Passkey";
 import { ActionForm } from "@/components/ActionForm";
@@ -17,9 +20,10 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
   const user = await requireUser();
   const { email } = await searchParams;
   const token = (await cookies()).get(SESSION_COOKIE)?.value ?? null;
-  const { passkeys, sessions } = await asUser(getPool(), user.id, async (c) => ({
+  const { passkeys, sessions, memberships } = await asUser(getPool(), user.id, async (c) => ({
     passkeys: await listPasskeys(c, user.id),
     sessions: await listSessions(c, user.id, token),
+    memberships: await getMemberships(c, user.id),
   }));
   const when = (d: Date) => new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(d);
   return (
@@ -36,6 +40,19 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
             <input id="name" name="name" defaultValue={user.name} autoComplete="name" maxLength={100} required />
           </ActionForm>
           <form action={logoutAction} style={{ marginTop: "1rem" }}><button>Abmelden</button></form>
+        </section>
+
+        <section className="card">
+          <h2>Meine Firmen</h2>
+          <ul className="list">
+            {memberships.map((m) => (
+              <li key={m.companyId} className="row between">
+                <span>{m.companyName} <span className="badge">{ROLE_LABEL[m.role]}</span></span>
+                <Link className="btn small" href={`/app/firma?firma=${m.companyId}`}>Verwalten</Link>
+              </li>
+            ))}
+          </ul>
+          <div style={{ marginTop: ".75rem" }}><Link className="btn" href="/app/firma">Weitere Firma anlegen</Link></div>
         </section>
 
         <section className="card">

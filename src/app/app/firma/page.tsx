@@ -1,0 +1,185 @@
+import Link from "next/link";
+import { asUser, getPool } from "@/lib/db";
+import { requireUser } from "@/lib/session";
+import { ROLE_LABEL } from "@/lib/roles";
+import { getMemberships, listInvitations, listMembers } from "@/lib/service";
+import { getCompany, listLocationInfos, STATES } from "@/lib/company";
+import { ActionForm } from "@/components/ActionForm";
+import {
+  addLocationAction, createCompanyAction, deleteCompanyAction, leaveCompanyAction, transferOwnershipAction,
+  updateCompanyAction, updateLocationAction,
+} from "../../firma-actions";
+
+export const metadata = { title: "Firma" };
+export const dynamic = "force-dynamic";
+
+export default async function Firma({ searchParams }: { searchParams: Promise<{ firma?: string }> }) {
+  const user = await requireUser();
+  const { firma } = await searchParams;
+  const data = await asUser(getPool(), user.id, async (c) => {
+    const memberships = await getMemberships(c, user.id);
+    const current = memberships.find((m) => m.companyId === firma) ?? memberships[0];
+    if (!current) return { memberships, current: null };
+    const lead = current.role !== "employee";
+    return {
+      memberships, current,
+      company: await getCompany(c, current.companyId),
+      locations: await listLocationInfos(c, current.companyId),
+      members: lead ? await listMembers(c, current.companyId) : [],
+      invites: lead ? await listInvitations(c, current.companyId) : [],
+    };
+  });
+  const { memberships, current } = data;
+  if (!current || !("company" in data) || !data.company) {
+    return (
+      <>
+        <h1>Firma</h1>
+        <section className="card"><h2>Neue Firma anlegen</h2>
+          <ActionForm action={createCompanyAction} submit="Firma anlegen">
+            <label htmlFor="newname">Firmenname</label>
+            <input id="newname" name="name" maxLength={120} required />
+          </ActionForm>
+        </section>
+      </>
+    );
+  }
+  const { company, locations, members, invites } = data;
+  const owner = current.role === "owner";
+  const lead = current.role !== "employee";
+  const others = members.filter((m) => m.userId !== user.id);
+  return (
+    <>
+      <h1>{company.name}</h1>
+      <p className="muted row" style={{ gap: ".5rem" }}>Ihre Rolle: <span className="badge">{ROLE_LABEL[current.role]}</span></p>
+      {memberships.length > 1 && (
+        <nav className="row" aria-label="Firma wählen" style={{ marginBottom: "1rem" }}>
+          {memberships.map((m) => (
+            <Link key={m.companyId} className="btn small" href={`/app/firma?firma=${m.companyId}`} aria-current={m.companyId === current.companyId}>{m.companyName}</Link>
+          ))}
+        </nav>
+      )}
+      <div className="grid">
+        <section className="card">
+          <h2>Firmendaten</h2>
+          {owner ? (
+            <ActionForm action={updateCompanyAction} submit="Speichern">
+              <input type="hidden" name="companyId" value={company.id} />
+              <label htmlFor="c-name">Firmenname</label>
+              <input id="c-name" name="name" defaultValue={company.name} maxLength={120} required />
+              <label htmlFor="c-street">Straße und Nummer</label>
+              <input id="c-street" name="street" defaultValue={company.street} maxLength={120} autoComplete="off" />
+              <div className="row" style={{ gap: ".75rem", alignItems: "flex-start" }}>
+                <div style={{ flex: "0 0 7rem" }}><label htmlFor="c-zip">PLZ</label><input id="c-zip" name="zip" defaultValue={company.zip} maxLength={10} inputMode="numeric" autoComplete="off" /></div>
+                <div style={{ flex: 1 }}><label htmlFor="c-city">Ort</label><input id="c-city" name="city" defaultValue={company.city} maxLength={80} autoComplete="off" /></div>
+              </div>
+              <label htmlFor="c-phone">Telefon</label>
+              <input id="c-phone" name="phone" type="tel" defaultValue={company.phone} maxLength={40} autoComplete="off" />
+              <label htmlFor="c-state">Bundesland</label>
+              <select id="c-state" name="state" defaultValue={company.state}>
+                <option value="">Nicht angegeben</option>
+                {Object.entries(STATES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+              <p className="muted hint">Das Bundesland bestimmt später die Feiertage.</p>
+            </ActionForm>
+          ) : (
+            <ul className="list">
+              <li><span className="muted">Anschrift</span><br />{[company.street, [company.zip, company.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "–"}</li>
+              <li><span className="muted">Telefon</span><br />{company.phone || "–"}</li>
+              <li><span className="muted">Bundesland</span><br />{STATES[company.state] ?? "–"}</li>
+            </ul>
+          )}
+        </section>
+
+        <section className="card">
+          <h2>Standorte</h2>
+          {locations.length === 0 && <p className="muted">Noch kein Standort.</p>}
+          <ul className="list">
+            {locations.map((l) => (
+              <li key={l.id}>
+                {lead ? (
+                  <ActionForm action={updateLocationAction} submit="Speichern">
+                    <input type="hidden" name="companyId" value={company.id} />
+                    <input type="hidden" name="id" value={l.id} />
+                    <label htmlFor={`ln-${l.id}`}>Name</label>
+                    <input id={`ln-${l.id}`} name="name" defaultValue={l.name} maxLength={80} required />
+                    <label htmlFor={`la-${l.id}`}>Adresse</label>
+                    <input id={`la-${l.id}`} name="address" defaultValue={l.address} maxLength={200} autoComplete="off" />
+                  </ActionForm>
+                ) : (
+                  <span>{l.name}{l.address && <span className="muted"> · {l.address}</span>}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {lead && (
+            <>
+              <h3 style={{ marginTop: "1rem" }}>Standort hinzufügen</h3>
+              <ActionForm action={addLocationAction} submit="Standort anlegen">
+                <input type="hidden" name="companyId" value={company.id} />
+                <label htmlFor="nl-name">Name</label>
+                <input id="nl-name" name="name" maxLength={80} required />
+                <label htmlFor="nl-addr">Adresse (optional)</label>
+                <input id="nl-addr" name="address" maxLength={200} autoComplete="off" />
+              </ActionForm>
+              <p className="muted hint">Standorte löschen Sie weiterhin im Dienstplan.</p>
+            </>
+          )}
+        </section>
+
+        {lead && (
+          <section className="card">
+            <h2>Team</h2>
+            <p className="muted">{members.length} {members.length === 1 ? "Mitglied" : "Mitglieder"}{invites.length > 0 && `, ${invites.length} offene ${invites.length === 1 ? "Einladung" : "Einladungen"}`}.</p>
+            <Link className="btn" href={`/app/zeit/team?firma=${company.id}`}>Mitglieder und Einladungen verwalten</Link>
+          </section>
+        )}
+
+        {owner && others.length > 0 && (
+          <section className="card">
+            <h2>Inhaberschaft übergeben</h2>
+            <p className="muted">Die gewählte Person wird Inhaber. Sie selbst werden Leitung.</p>
+            <ActionForm action={transferOwnershipAction} submit="" hold="Übergeben (halten)">
+              <input type="hidden" name="companyId" value={company.id} />
+              <label htmlFor="to">Neue Inhaberin / neuer Inhaber</label>
+              <select id="to" name="userId" required defaultValue="">
+                <option value="" disabled>Person wählen</option>
+                {others.map((m) => <option key={m.userId} value={m.userId}>{m.name} ({ROLE_LABEL[m.role]})</option>)}
+              </select>
+            </ActionForm>
+          </section>
+        )}
+
+        <section className="card">
+          <h2>Firma verlassen</h2>
+          <p className="muted">Ihre erfassten Zeiten bleiben bei der Firma. Sie sehen die Firma danach nicht mehr. Als einziger Inhaber müssen Sie die Firma erst übergeben.</p>
+          <ActionForm action={leaveCompanyAction} submit="" hold="Verlassen (halten)">
+            <input type="hidden" name="companyId" value={company.id} />
+          </ActionForm>
+        </section>
+
+        {owner && (
+          <section className="card">
+            <h2>Firma löschen</h2>
+            <p className="muted">Löscht die Firma mit allen Zeiten, Schichten und Mitgliedschaften. Das geht nicht rückgängig. Laden Sie vorher die Monatsnachweise unter „Monat“ herunter.</p>
+            <ActionForm action={deleteCompanyAction} submit="" hold="Firma löschen (halten)">
+              <input type="hidden" name="companyId" value={company.id} />
+              <label htmlFor="dc-name">Zur Sicherheit den Firmennamen eintippen</label>
+              <input id="dc-name" name="confirm" autoComplete="off" required />
+              <label htmlFor="dc-pw">Passwort</label>
+              <input id="dc-pw" name="password" type="password" autoComplete="current-password" required />
+            </ActionForm>
+          </section>
+        )}
+
+        <section className="card">
+          <h2>Weitere Firma anlegen</h2>
+          <p className="muted">Sie werden Inhaber der neuen Firma. Ihre Konto-Daten bleiben gleich.</p>
+          <ActionForm action={createCompanyAction} submit="Firma anlegen">
+            <label htmlFor="newname">Firmenname</label>
+            <input id="newname" name="name" maxLength={120} required />
+          </ActionForm>
+        </section>
+      </div>
+    </>
+  );
+}
