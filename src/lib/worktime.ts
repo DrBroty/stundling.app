@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { AppError } from "./service";
+import { freeDays } from "./absence";
 import { assertUnlocked, getApproval, type Approval } from "./approval";
 import { hashEntries, listSignatures, type Signature } from "./signature";
 import { addDays, localDay, monthRange, zonedToUtc } from "./time";
@@ -414,7 +415,8 @@ export async function loadMonth(c: Db, companyId: string, userId: string, month:
   if (!settings) return null;
   const since = await listEntriesSince(c, companyId, userId, settings.startDay < range.first ? settings.startDay : range.first);
   const entries = await listEntries(c, companyId, userId, zonedToUtc(range.first, "00:00")!, zonedToUtc(addDays(range.last, 1), "00:00")!);
+  const free = await freeDays(c, companyId, userId, settings.startDay < range.first ? settings.startDay : range.first, range.last);
   const approval = await getApproval(c, companyId, userId, month);
   const signatures = await listSignatures(c, companyId, userId, month, hashEntries(entries));
-  return { month, settings, overview: overview({ month: range, entries: since, settings, now }), entries, approval, signatures };
+  return { month, settings, overview: overview({ month: range, entries: since, settings, now, freeDays: free }), entries, approval, signatures };
 }
