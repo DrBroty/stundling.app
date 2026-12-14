@@ -40,7 +40,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <>
       <p className="muted" style={{ margin: 0 }}>{new Intl.DateTimeFormat("de-DE", { dateStyle: "full", timeZone: "Europe/Berlin" }).format(now)}</p>
       <h1 style={{ marginBottom: ".25rem" }}>{greeting}, {user.name.split(" ")[0]}</h1>
-      <p className="muted">{current ? current.companyName : "Übersicht"}{current && <> · <span className="badge">{ROLE_LABEL[current.role]}</span></>}</p>
+      <p className="muted row" style={{ gap: ".5rem" }}>{current ? current.companyName : "Übersicht"}{current && <span className="badge">{ROLE_LABEL[current.role]}</span>}</p>
 
       {current && (
         <>
@@ -54,12 +54,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             ))}
           </div>
           <div className="stats stats3">
+            <Link className="card stamp-card" href={`/app/zeit?firma=${current.companyId}`}>
+              <span className="muted">{running ? "Eingestempelt" : "Bereit"}</span><strong>{running ? "Zur Stempeluhr" : "Einstempeln"}</strong>
+            </Link>
             <div className="card"><span className="muted">Heute</span><strong>{fmtMinutes(todayMin)}</strong></div>
             <div className="card"><span className="muted">Diese Woche</span><strong>{fmtMinutes(weekMin)}</strong></div>
             {balance !== null && <div className="card"><span className="muted">Überstundenkonto</span><strong className={balance < 0 ? "neg" : undefined}>{fmtMinutes(balance, true)}</strong></div>}
-            <Link className="card stamp-card" href={`/app/zeit?firma=${current.companyId}`}>
-              <span className="muted">{running ? "Eingestempelt" : "Bereit"}</span><strong>{running ? "Zur Stempeluhr" : "Einstempeln"} →</strong>
-            </Link>
           </div>
           <section className="card">
             <div className="row between"><h2 style={{ margin: 0 }}>Letzte Buchungen</h2><Link className="btn small ghost" href={`/app/zeit/monat?firma=${current.companyId}`}>Monat ansehen</Link></div>

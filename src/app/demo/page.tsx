@@ -28,8 +28,7 @@ export default function Demo() {
   return (
     <>
       <section className="demo-head">
-        <span className="pill">Demo · Kita und Hort</span>
-        <h1>Probier es aus, ohne Anmeldung.</h1>
+        <h1>Stundling in der Kita: probier es aus, ohne Anmeldung.</h1>
         <p className="lead muted">Kita Sonnenkäfer mit erfundenen Daten. Links die Leitung am Computer, rechts eine Erzieherin am Handy. Dienstplan und Urlaub sind Vorschau, die Zeiterfassung gibt es schon.</p>
       </section>
 
@@ -97,14 +96,14 @@ export default function Demo() {
           <div className="phone big">
             <div className="p-screen">
               <h2>Hey Lena!</h2>
-              <div className="p-card"><span className="muted small">NÄCHSTER EINSATZ</span><br />Heute 07:00 – 15:00 · Mäuse</div>
+              <div className="p-card"><span className="muted small">Nächster Einsatz</span><br />Heute 07:00 – 15:00 · Mäuse</div>
               <div className="p-card center">
                 <span className="muted">Eingestempelt seit 06:58</span>
                 <span className="mock-clock">02:14:36</span>
                 <div className="mock-btns"><span className="mock-btn">Pause</span><span className="mock-btn solid">Ausstempeln</span></div>
               </div>
               <div className="p-card">
-                <span className="muted small">DIESE WOCHE</span>
+                <span className="muted small">Diese Woche</span>
                 <div className="p-days">
                   {["Mo", "Di", "Mi", "Do", "Fr"].map((d, i) => <span key={d} className={i === 0 ? "on" : ""}>{d}<br /><b>{[14, 15, 16, 17, 18][i]}</b></span>)}
                 </div>
