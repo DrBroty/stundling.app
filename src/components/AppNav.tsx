@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "./Icon";
 
-type Item = { href: string; label: string; icon: "grid" | "clock" | "calendar" | "team" | "user"; match: (p: string) => boolean };
+type Item = { href: string; label: string; icon: "grid" | "clock" | "calendar" | "plan" | "team" | "user"; match: (p: string) => boolean };
 
 /** Desktop: feste Leiste links. Handy und Tablet: Leiste unten mit hervorgehobenem Stempeln. */
 export function AppNav({ lead }: { lead: boolean }) {
@@ -12,6 +12,7 @@ export function AppNav({ lead }: { lead: boolean }) {
     { href: "/app", label: "Übersicht", icon: "grid", match: (p) => p === "/app" },
     { href: "/app/zeit", label: "Stempeln", icon: "clock", match: (p) => p === "/app/zeit" || p.startsWith("/app/zeit/eintrag") },
     { href: "/app/zeit/monat", label: "Monat", icon: "calendar", match: (p) => p.startsWith("/app/zeit/monat") },
+    { href: "/app/plan", label: "Dienstplan", icon: "plan", match: (p) => p.startsWith("/app/plan") },
     ...(lead ? [{ href: "/app/zeit/team", label: "Team", icon: "team" as const, match: (p: string) => p.startsWith("/app/zeit/team") }] : []),
     { href: "/app/konto", label: "Konto", icon: "user", match: (p) => p.startsWith("/app/konto") },
   ];
