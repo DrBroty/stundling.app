@@ -12,9 +12,9 @@ create function audit_hash(a work_audit, prev text) returns text language sql im
 
 -- Bestehende Einträge verketten
 do $$
-declare r record; prev text; cur text; last_company uuid;
+declare r work_audit%rowtype; prev text; cur text; last_company uuid;
 begin
-  for r in select a.* from work_audit a order by company_id, seq loop
+  for r in select * from work_audit order by company_id, seq loop
     if last_company is distinct from r.company_id then prev := null; last_company := r.company_id; end if;
     cur := audit_hash(r, prev);
     update work_audit set prev_hash = coalesce(prev, ''), hash = cur where id = r.id;
