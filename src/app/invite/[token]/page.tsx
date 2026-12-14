@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { acceptInviteAction } from "../../actions";
+import { AuthShell } from "@/components/AuthShell";
 import { ActionForm } from "@/components/ActionForm";
 import { getPool } from "@/lib/db";
 import { currentUser } from "@/lib/session";
@@ -22,10 +23,8 @@ export default async function Invite({ params }: { params: Promise<{ token: stri
   const user = await currentUser();
   const next = encodeURIComponent(`/invite/${token}`);
   return (
-    <div className="narrow">
-      <div className="card">
-        <h1>Einladung von {inv.companyName}</h1>
-        <p>Rolle: <strong>{ROLE_LABEL[inv.role]}</strong> · E-Mail: <strong>{inv.email}</strong></p>
+    <AuthShell title={`Einladung von ${inv.companyName}`} lead="Sie wurden zum Team eingeladen.">
+        <p>Rolle: <span className="badge">{ROLE_LABEL[inv.role]}</span> · E-Mail: <strong>{inv.email}</strong></p>
         {user ? (
           user.email === inv.email ? (
             <ActionForm action={acceptInviteAction} submit="Einladung annehmen">
@@ -45,7 +44,6 @@ export default async function Invite({ params }: { params: Promise<{ token: stri
             <input id="password" name="password" type="password" autoComplete="new-password" minLength={10} required />
           </ActionForm>
         )}
-      </div>
-    </div>
+    </AuthShell>
   );
 }

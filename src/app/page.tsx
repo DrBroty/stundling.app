@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Icon } from "@/components/Icon";
 import { currentUser } from "@/lib/session";
 
 const DAYS = [
@@ -15,12 +14,11 @@ export default async function Home() {
       <section className="hero-full">
         <div className="hero-wrap">
           <div className="hero-text">
-            <span className="pill">Arbeitszeit für Teams</span>
-            <h1>Feierabend. Die Stunden sind <mark>schon da</mark>.</h1>
-            <p className="lead">Stundling erfasst die Arbeitszeit deines Teams: stempeln, Pausen, Monatsübersicht und Überstunden. Ohne Zettel, auf Handy, Tablet und Computer.</p>
+            <h1>Feierabend. Die Stunden sind schon da.</h1>
+            <p className="lead">Stundling erfasst die Arbeitszeit deines Teams in Kita, Hort, Pflege und Handwerk: stempeln, Pausen, Monatsübersicht und Überstunden. Ohne Zettel, auf Handy, Tablet und Computer.</p>
             <div className="row">
               <Link className="btn primary big" href="/register">Kostenlos starten</Link>
-              <Link className="btn ghost-light big" href="/login">Anmelden</Link>
+              <Link className="btn ghost-light big" href="/demo">Demo ansehen</Link>
             </div>
             <ul className="checks">
               <li>Keine Installation nötig</li>
@@ -59,14 +57,14 @@ export default async function Home() {
 
       <section className="features" id="funktionen" aria-labelledby="f-titel">
         <h2 id="f-titel">Alles, was der Arbeitstag braucht</h2>
-        <div className="feature-grid">
-          <article className="card feature"><span className="ico"><Icon name="clock" /></span><h3>Stempeluhr</h3><p className="muted">Ein Tipp zum Ein- und Ausstempeln, mit Pause. Läuft weiter, auch wenn das Netz weg ist.</p></article>
-          <article className="card feature"><span className="ico"><Icon name="calendar" /></span><h3>Monatsübersicht</h3><p className="muted">Alle Tage auf einen Blick, mit Überstundenkonto. Zeiten einfach nachtragen.</p></article>
-          <article className="card feature"><span className="ico"><Icon name="team" /></span><h3>Team und Rollen</h3><p className="muted">Personen einladen, Chefs sehen die Zeiten ihres Teams. Jede Firma ist strikt getrennt.</p></article>
-          <article className="card feature soon"><span className="ico"><Icon name="plan" /></span><h3>Dienstplan <span className="badge">bald</span></h3><p className="muted">Schichten planen und tauschen.</p></article>
-          <article className="card feature soon"><span className="ico"><Icon name="palm" /></span><h3>Urlaub <span className="badge">bald</span></h3><p className="muted">Anträge, Resturlaub und Krankmeldungen.</p></article>
-          <article className="card feature"><span className="ico"><Icon name="lock" /></span><h3>Sicher und offen</h3><p className="muted">Hosting in der EU, Passkeys, Quellcode öffentlich (AGPL).</p></article>
-        </div>
+        <dl className="feature-list">
+          <div><dt>Stempeluhr</dt><dd>Ein Tipp zum Ein- und Ausstempeln, mit Pause. Läuft weiter, auch wenn das Netz weg ist.</dd></div>
+          <div><dt>Monatsübersicht</dt><dd>Alle Tage auf einen Blick, mit Soll, Ist und Überstundenkonto. Zeiten lassen sich mit Begründung nachtragen.</dd></div>
+          <div><dt>Team und Rollen</dt><dd>Personen einladen, Leitung sieht die Zeiten und gibt den Monat frei. Jede Firma ist strikt getrennt.</dd></div>
+          <div><dt>Export</dt><dd>PDF-Monatsnachweis und CSV für die Lohnabrechnung.</dd></div>
+          <div className="soon"><dt>Dienstplan <span className="badge">bald</span></dt><dd>Schichten planen und tauschen.</dd></div>
+          <div className="soon"><dt>Urlaub <span className="badge">bald</span></dt><dd>Anträge, Resturlaub und Krankmeldungen.</dd></div>
+        </dl>
       </section>
 
       <section className="cta-band">
