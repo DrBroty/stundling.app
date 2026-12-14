@@ -5,7 +5,7 @@ import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { AppError } from "@/lib/service";
 import {
-  cancelAbsence, createAbsence, decideAbsence, setAttest, setCarryover, setVacationDays, type Attest, type AbsenceType,
+  cancelAbsence, createAbsence, decideAbsence, setAttest, type Attest, type AbsenceType,
 } from "@/lib/absence";
 import type { FormState } from "./actions";
 
@@ -61,22 +61,4 @@ export async function setAttestAction(f: FormData) {
   const user = await requireUser();
   await asUser(getPool(), user.id, (c) => setAttest(c, user.id, str(f, "companyId"), str(f, "id"), str(f, "attest") as Attest)).catch(console.error);
   refresh();
-}
-
-export async function saveVacationAction(_: FormState, f: FormData): Promise<FormState> {
-  try {
-    const user = await requireUser();
-    const num = (k: string) => Number(str(f, k).replace(",", "."));
-    const days = num("days"), carry = num("carryover") || 0;
-    if (!Number.isFinite(days) || !Number.isFinite(carry)) throw new AppError("invalid", "Bitte Zahlen eingeben");
-    const companyId = str(f, "companyId"), userId = str(f, "userId"), year = Number(str(f, "year"));
-    await asUser(getPool(), user.id, async (c) => {
-      await setVacationDays(c, user.id, companyId, userId, days);
-      await setCarryover(c, user.id, companyId, userId, year, carry);
-    });
-    refresh();
-    return { ok: "Gespeichert." };
-  } catch (e) {
-    return fail(e);
-  }
 }

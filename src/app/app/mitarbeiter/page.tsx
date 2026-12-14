@@ -1,0 +1,51 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { asUser, getPool } from "@/lib/db";
+import { requireUser } from "@/lib/session";
+import { canSeeMembers, ROLE_LABEL } from "@/lib/roles";
+import { getMemberships, listMembers } from "@/lib/service";
+import { getEmployment } from "@/lib/employment";
+import { fmtDays, vacationBalance } from "@/lib/absence";
+import { fmtDay, fmtMinutes, localDay } from "@/lib/time";
+
+export const metadata = { title: "Mitarbeiter" };
+export const dynamic = "force-dynamic";
+
+export default async function Mitarbeiter({ searchParams }: { searchParams: Promise<{ firma?: string }> }) {
+  const user = await requireUser();
+  const { firma } = await searchParams;
+  const year = Number(localDay(new Date()).slice(0, 4));
+  const data = await asUser(getPool(), user.id, async (c) => {
+    const ms = await getMemberships(c, user.id);
+    const current = ms.find((m) => m.companyId === firma) ?? ms[0];
+    if (!current || !canSeeMembers(current.role)) return null;
+    const members = await listMembers(c, current.companyId);
+    const rows = [];
+    for (const m of members) rows.push({ e: (await getEmployment(c, current.companyId, m.userId, year))!, b: await vacationBalance(c, current.companyId, m.userId, year) });
+    return { current, rows };
+  });
+  if (!data) redirect("/app");
+  const { current, rows } = data;
+  return (
+    <>
+      <h1>Mitarbeiter</h1>
+      <p className="muted">{current.companyName} · Stammdaten, Wochenstunden und Urlaub. Einladen und Rollen ändern Sie unter <Link href={`/app/zeit/team?firma=${current.companyId}`}>Team</Link>.</p>
+      <div className="card tablewrap">
+        <table>
+          <thead><tr><th>Name</th><th>Rolle</th><th className="num">Woche</th><th className="num">Urlaub {year}</th><th>Eintritt</th></tr></thead>
+          <tbody>
+            {rows.map(({ e, b }) => (
+              <tr key={e.userId}>
+                <td><Link href={`/app/mitarbeiter/${e.userId}?firma=${current.companyId}`}>{e.name}</Link>{e.jobTitle && <span className="muted"><br />{e.jobTitle}</span>}</td>
+                <td>{ROLE_LABEL[e.role]}</td>
+                <td className="num">{fmtMinutes(e.weeklyMinutes)}</td>
+                <td className="num">{fmtDays(b.remaining)} frei</td>
+                <td>{e.entryDate ? fmtDay(e.entryDate) : "–"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}

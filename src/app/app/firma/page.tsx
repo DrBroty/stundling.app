@@ -130,7 +130,10 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
           <section className="card">
             <h2>Team</h2>
             <p className="muted">{members.length} {members.length === 1 ? "Mitglied" : "Mitglieder"}{invites.length > 0 && `, ${invites.length} offene ${invites.length === 1 ? "Einladung" : "Einladungen"}`}.</p>
-            <Link className="btn" href={`/app/zeit/team?firma=${company.id}`}>Mitglieder und Einladungen verwalten</Link>
+            <div className="row">
+              <Link className="btn" href={`/app/mitarbeiter?firma=${company.id}`}>Mitarbeiter, Stunden und Urlaub</Link>
+              <Link className="btn" href={`/app/zeit/team?firma=${company.id}`}>Einladungen und Rollen</Link>
+            </div>
           </section>
         )}
 
