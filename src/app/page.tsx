@@ -15,12 +15,12 @@ export default async function Home() {
       <section className="hero-full">
         <div className="hero-wrap">
           <div className="hero-text">
-            <span className="pill">Arbeitszeit für Teams</span>
+            <span className="pill">Für Kita, Hort, Pflege und Handwerk</span>
             <h1>Feierabend. Die Stunden sind <mark>schon da</mark>.</h1>
             <p className="lead">Stundling erfasst die Arbeitszeit deines Teams: stempeln, Pausen, Monatsübersicht und Überstunden. Ohne Zettel, auf Handy, Tablet und Computer.</p>
             <div className="row">
               <Link className="btn primary big" href="/register">Kostenlos starten</Link>
-              <Link className="btn ghost-light big" href="/login">Anmelden</Link>
+              <Link className="btn ghost-light big" href="/demo">Demo ansehen</Link>
             </div>
             <ul className="checks">
               <li>Keine Installation nötig</li>

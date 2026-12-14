@@ -49,6 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             ) : (
               <>
                 <Link className="btn small ghost hide-m" href="/#funktionen">Funktionen</Link>
+                <Link className="btn small ghost hide-m" href="/demo">Demo</Link>
                 <Link className="btn small ghost" href="/login">Anmelden</Link>
                 <Link className="btn small primary hide-s" href="/register">Firma anlegen</Link>
               </>

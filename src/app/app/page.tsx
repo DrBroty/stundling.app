@@ -4,6 +4,9 @@ import { requireUser } from "@/lib/session";
 import { canChangeRole, canInvite, canRemove, canSeeMembers, ROLE_LABEL, type Role } from "@/lib/roles";
 import { getMemberships, listInvitations, listMembers } from "@/lib/service";
 import { listPasskeys } from "@/lib/webauthn";
+import { getRunning, listEntries } from "@/lib/worktime";
+import { netSeconds } from "@/lib/calc";
+import { addDays, fmtMinutes, localDay, WEEKDAY_SHORT, weekday, zonedToUtc } from "@/lib/time";
 import { ActionForm } from "@/components/ActionForm";
 import { PasskeyAdd } from "@/components/Passkey";
 import {
@@ -22,14 +25,50 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     const members = current && canSeeMembers(current.role) ? await listMembers(c, current.companyId) : [];
     const invites = current && canSeeMembers(current.role) ? await listInvitations(c, current.companyId) : [];
     const passkeys = await listPasskeys(c, user.id);
-    return { memberships, current, members, invites, passkeys };
+    const today = localDay(new Date());
+    const monday = addDays(today, -((weekday(today) + 6) % 7));
+    const week = current ? await listEntries(c, current.companyId, user.id, zonedToUtc(monday, "00:00")!, zonedToUtc(addDays(monday, 7), "00:00")!) : [];
+    const running = await getRunning(c, user.id);
+    return { memberships, current, members, invites, passkeys, week, monday, today, running };
   });
-  const { memberships, current, members, invites, passkeys } = data;
+  const { memberships, current, members, invites, passkeys, week, monday, today, running } = data;
+  const now = new Date();
+  const hour = Number(new Intl.DateTimeFormat("de-DE", { hour: "numeric", hour12: false, timeZone: "Europe/Berlin" }).format(now));
+  const greeting = hour < 11 ? "Guten Morgen" : hour < 18 ? "Guten Tag" : "Guten Abend";
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const day = addDays(monday, i);
+    const min = week.filter((e) => localDay(e.startedAt) === day).reduce((a, e) => a + netSeconds(e, now), 0) / 60;
+    return { day, min };
+  });
+  const weekMin = days.reduce((a, d) => a + d.min, 0);
+  const todayMin = days.find((d) => d.day === today)?.min ?? 0;
 
   return (
     <>
-      <h1 style={{ marginBottom: ".25rem" }}>{current ? current.companyName : "Übersicht"}</h1>
-      <p className="muted">Angemeldet als {user.name} ({user.email}){current && <> · Rolle: <span className="badge">{ROLE_LABEL[current.role]}</span></>}</p>
+      <p className="muted" style={{ margin: 0 }}>{new Intl.DateTimeFormat("de-DE", { dateStyle: "full", timeZone: "Europe/Berlin" }).format(now)}</p>
+      <h1 style={{ marginBottom: ".25rem" }}>{greeting}, {user.name.split(" ")[0]}</h1>
+      <p className="muted">{current ? current.companyName : "Übersicht"}{current && <> · <span className="badge">{ROLE_LABEL[current.role]}</span></>}</p>
+
+      {current && (
+        <>
+          <div className="weekstrip" aria-label="Diese Woche">
+            {days.map((d) => (
+              <div key={d.day} className={`wd${d.day === today ? " today" : ""}${weekday(d.day) % 6 === 0 ? " we" : ""}`}>
+                <span>{WEEKDAY_SHORT[weekday(d.day)]}</span>
+                <strong>{Number(d.day.slice(8))}</strong>
+                <em>{d.min > 0 ? fmtMinutes(d.min) : "–"}</em>
+              </div>
+            ))}
+          </div>
+          <div className="stats stats3">
+            <div className="card"><span className="muted">Heute</span><strong>{fmtMinutes(todayMin)}</strong></div>
+            <div className="card"><span className="muted">Diese Woche</span><strong>{fmtMinutes(weekMin)}</strong></div>
+            <Link className="card stamp-card" href={`/app/zeit?firma=${current.companyId}`}>
+              <span className="muted">{running ? "Eingestempelt" : "Bereit"}</span><strong>{running ? "Zur Stempeluhr" : "Einstempeln"} →</strong>
+            </Link>
+          </div>
+        </>
+      )}
 
       {memberships.length > 1 && (
         <nav className="row" aria-label="Firma wählen" style={{ marginBottom: "1rem" }}>
@@ -42,17 +81,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       )}
 
       {!current && <div className="card"><p>Sie gehören noch zu keiner Firma. Bitte Einladung annehmen.</p></div>}
-
-      {current && (
-        <section className="card">
-          <h2>Zeiterfassung</h2>
-          <p className="muted">Stempeln, Zeiten nachtragen, Monatsübersicht und Überstundenkonto.</p>
-          <div className="row">
-            <Link className="btn primary" href={`/app/zeit?firma=${current.companyId}`}>Stempeluhr öffnen</Link>
-            <Link className="btn" href={`/app/zeit/monat?firma=${current.companyId}`}>Monatsübersicht</Link>
-          </div>
-        </section>
-      )}
 
       <div className="grid">
         {current && canSeeMembers(current.role) && (

@@ -4,6 +4,8 @@ const P: Record<string, string> = {
   team: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.2a6.5 6.5 0 0 1 3.5 5.8",
   plan: "M4 6h9M4 12h14M4 18h7",
   palm: "M12 21V11M12 11C12 7 9 5 5 5c0 4 3 6 7 6Zm0 0c0-4 3-6 7-6 0 4-3 6-7 6ZM8 21h8",
+  grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0",
   lock: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Z",
 };
 export function Icon({ name }: { name: keyof typeof P }) {
