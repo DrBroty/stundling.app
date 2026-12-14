@@ -4,6 +4,14 @@ on:
     branches: [main, master]
   pull_request:
 
+# Standard: nur lesen. Schreibrechte bekommt nur der Job "live" (siehe unten).
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest
