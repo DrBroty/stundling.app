@@ -1,10 +1,12 @@
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { AppError } from "./service";
-import { freeDays } from "./absence";
+import { companyState, freeDays } from "./absence";
+import { checkRules, surchargeMinutes, type Finding, type Seg, type Surcharge } from "./arbzg";
+import { holidaysBetween } from "./holidays";
 import { assertUnlocked, getApproval, type Approval } from "./approval";
 import { hashEntries, listSignatures, type Signature } from "./signature";
-import { addDays, localDay, monthRange, zonedToUtc } from "./time";
+import { addDays, fmtDay, fmtTime, localDay, monthRange, zonedToUtc } from "./time";
 import { overview, type MonthOverview, type Settings } from "./calc";
 
 type Db = Pool | PoolClient;
@@ -405,7 +407,23 @@ export type MonthData = {
   entries: Entry[];
   approval: Approval | null;
   signatures: Signature[];
+  /** Hinweise zum Arbeitszeitgesetz (ArbZG/JArbSchG) für diesen Monat */
+  findings: Finding[];
+  /** Stunden mit Zuschlags-Anspruch: Nacht, Sonntag, Feiertag */
+  surcharge: Surcharge;
 };
+
+/** Arbeitszeitgesetz-Hinweise und Zuschlagsstunden eines Monats. */
+export async function monthChecks(c: Db, companyId: string, userId: string, range: { first: string; last: string }): Promise<{ findings: Finding[]; surcharge: Surcharge }> {
+  // zwei Tage davor mitlesen (Ruhezeit am Monatsersten), nur beendete Einträge
+  const window = await listEntries(c, companyId, userId, zonedToUtc(addDays(range.first, -2), "00:00")!, zonedToUtc(addDays(range.last, 1), "00:00")!);
+  const segs: Seg[] = window.filter((e) => e.endedAt).map((e) => ({ start: e.startedAt, end: e.endedAt!, breakSeconds: e.breakSeconds }));
+  const hol = holidaysBetween(addDays(range.first, -2), range.last, await companyState(c, companyId));
+  const b = await c.query("select birthday::text as b from users where id=$1", [userId]);
+  const findings = checkRules({ segs, holidays: hol, birthday: b.rows[0]?.b ?? null, from: range.first, to: range.last });
+  const surcharge = surchargeMinutes(segs.filter((x) => localDay(x.start) >= range.first && localDay(x.start) <= range.last), hol);
+  return { findings, surcharge };
+}
 
 /** Alles, was Monatsübersicht, CSV und PDF für eine Person brauchen. Null, wenn die Person nicht sichtbar ist. */
 export async function loadMonth(c: Db, companyId: string, userId: string, month: string, now = new Date()): Promise<MonthData | null> {
@@ -418,5 +436,38 @@ export async function loadMonth(c: Db, companyId: string, userId: string, month:
   const free = await freeDays(c, companyId, userId, settings.startDay < range.first ? settings.startDay : range.first, range.last);
   const approval = await getApproval(c, companyId, userId, month);
   const signatures = await listSignatures(c, companyId, userId, month, hashEntries(entries));
-  return { month, settings, overview: overview({ month: range, entries: since, settings, now, freeDays: free }), entries, approval, signatures };
+  const { findings, surcharge } = await monthChecks(c, companyId, userId, range);
+  return { month, settings, overview: overview({ month: range, entries: since, settings, now, freeDays: free }), entries, approval, signatures, findings, surcharge };
+}
+
+export type AuditLogRow = AuditRow & { entryId: string; userName: string };
+
+/** Änderungsprotokoll einer Firma für einen Monat (nach Zeitpunkt der Änderung). Nur für Leitung/Inhaber sinnvoll (RLS). */
+export async function listCompanyAudit(c: Db, companyId: string, month: string): Promise<AuditLogRow[]> {
+  const range = monthRange(month);
+  if (!range) return [];
+  const r = await c.query(
+    `select a.id, a.entry_id, a.action, a.reason, a.before, a.after, a.created_at, ua.name as actor_name, uu.name as user_name
+     from work_audit a left join users ua on ua.id = a.actor_id left join users uu on uu.id = a.user_id
+     where a.company_id = $1 and a.created_at >= $2 and a.created_at < $3 order by a.seq desc`,
+    [companyId, zonedToUtc(range.first, "00:00"), zonedToUtc(addDays(range.last, 1), "00:00")],
+  );
+  return r.rows.map((x) => ({
+    id: x.id, entryId: x.entry_id, action: x.action, reason: x.reason, actorName: x.actor_name, userName: x.user_name ?? "–",
+    before: x.before, after: x.after, createdAt: x.created_at,
+  }));
+}
+
+/** Prüft die Hash-Kette des Protokolls. `broken` > 0 heißt: ein Eintrag wurde verändert oder entfernt. */
+export async function verifyAudit(c: Db, companyId: string): Promise<{ total: number; broken: number }> {
+  const r = await c.query("select total, broken from work_audit_verify($1)", [companyId]);
+  return { total: Number(r.rows[0].total), broken: Number(r.rows[0].broken) };
+}
+
+/** Lesbare Kurzform eines Eintrags aus dem Protokoll. */
+export function snapText(s: Record<string, unknown> | null): string {
+  if (!s) return "–";
+  const a = new Date(String(s.startedAt));
+  const b = s.endedAt ? new Date(String(s.endedAt)) : null;
+  return `${fmtDay(localDay(a))} ${fmtTime(a)}–${b ? fmtTime(b) : "?"}, Pause ${Math.round(Number(s.breakSeconds) / 60)} min${s.note ? `, „${s.note}“` : ""}`;
 }

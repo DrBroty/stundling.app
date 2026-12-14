@@ -45,7 +45,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         <strong>{MONTH_NAMES[mm - 1]} {y}</strong>
         <Link className="btn small" href={q(shiftMonth(month, 1))}>Weiter →</Link>
       </div>
-      <p className="muted"><Link href={`/app/mitarbeiter?firma=${current.companyId}`}>Mitarbeiter-Stammdaten, Wochenstunden und Urlaub</Link></p>
+      <p className="muted"><Link href={`/app/mitarbeiter?firma=${current.companyId}`}>Mitarbeiter-Stammdaten, Wochenstunden und Urlaub</Link> · <Link href={`/app/zeit/protokoll?firma=${current.companyId}`}>Änderungsprotokoll</Link></p>
       <p className="muted">{open === 0 ? "Alles freigegeben." : `${open} ${open === 1 ? "Person wartet" : "Personen warten"} auf Freigabe.`}{!monthEnded && " Freigabe ist erst nach Monatsende möglich."}</p>
       <div className="card tablewrap">
         <table>
@@ -55,6 +55,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
               <tr key={m.userId}>
                 <td>
                   <Link href={`/app/zeit/monat?firma=${current.companyId}&person=${m.userId}&monat=${month}`}>{m.name}</Link>
+                  {d && d.findings.some((f) => f.severity === "verstoss") && <span className="badge warn" style={{ marginLeft: ".5rem" }} title="Arbeitszeitgesetz: siehe Monatsübersicht">{d.findings.filter((f) => f.severity === "verstoss").length} Verstoß</span>}
                   {d && d.entries.some((e) => e.timeFlag) && <span className="badge warn" style={{ marginLeft: ".5rem" }}>{d.entries.filter((e) => e.timeFlag).length} Hinweis</span>}
                 </td>
                 <td className="num">{d ? fmtMinutes(d.overview.istMin) : ""}</td>

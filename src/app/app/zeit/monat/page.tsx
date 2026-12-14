@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/session";
 import { canSeeMembers } from "@/lib/roles";
 import { getMemberships, listMembers } from "@/lib/service";
 import { freeDays } from "@/lib/absence";
-import { getSettings, listEntries, listEntriesSince } from "@/lib/worktime";
+import { monthChecks, getSettings, listEntries, listEntriesSince } from "@/lib/worktime";
 import { getApproval } from "@/lib/approval";
 import { currentMonthHash, listSignatures } from "@/lib/signature";
 import { SignaturePad } from "@/components/SignaturePad";
@@ -40,10 +40,11 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
     const approval = await getApproval(c, current.companyId, targetId, month);
     const signatures = await listSignatures(c, current.companyId, targetId, month, await currentMonthHash(c, current.companyId, targetId, month));
     const free = await freeDays(c, current.companyId, targetId, settings.startDay < range.first ? settings.startDay : range.first, range.last);
-    return { signatures, current, isLead, members, targetId, targetName: target?.name ?? user.name, settings, since, inMonth, approval, free };
+    const checks = await monthChecks(c, current.companyId, targetId, range);
+    return { checks, signatures, current, isLead, members, targetId, targetName: target?.name ?? user.name, settings, since, inMonth, approval, free };
   });
   if (!data) return <div className="card"><p>Keine Daten. <Link href="/app">Zur Übersicht</Link></p></div>;
-  const { current, isLead, members, targetId, targetName, settings, since, inMonth, approval, signatures, free } = data;
+  const { current, isLead, members, targetId, targetName, settings, since, inMonth, approval, signatures, free, checks } = data;
   const monthEnded = range.last < localDay(now);
   const exp = (art: string, person = targetId) => `/api/zeit/export?art=${art}&firma=${current.companyId}&monat=${month}&person=${person}`;
 
@@ -88,8 +89,24 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
       </div>
       <p className="muted hint">
         Soll: {fmtMinutes(settings.weeklyMinutes)} pro Woche, Mo–Fr, ab {fmtDay(settings.startDay)}
-        {settings.balanceStartMinutes !== 0 && <>, Startsaldo {fmtMinutes(settings.balanceStartMinutes, true)}</>}. Feiertage und Urlaub folgen mit 0.0.5.0.
+        {settings.balanceStartMinutes !== 0 && <>, Startsaldo {fmtMinutes(settings.balanceStartMinutes, true)}</>}.
       </p>
+
+      <section className="card" aria-labelledby="arbzg-h">
+        <h2 id="arbzg-h">Arbeitszeitgesetz</h2>
+        {checks.findings.length === 0 ? <p className="muted" style={{ margin: 0 }}>Keine Auffälligkeiten (Tageshöchstzeit, Pausen, Ruhezeit).</p> : (
+          <ul className="list">
+            {checks.findings.map((f, i) => (
+              <li key={i}><span className={`badge${f.severity === "verstoss" ? " warn" : ""}`}>{f.severity === "verstoss" ? "Verstoß" : "Hinweis"}</span>{" "}
+                <strong>{fmtDay(f.day)}</strong> · {f.rule}<br /><span className="muted">{f.text}</span></li>
+            ))}
+          </ul>
+        )}
+        {(checks.surcharge.nightMin > 0 || checks.surcharge.sundayMin > 0 || checks.surcharge.holidayMin > 0) && (
+          <p className="muted hint">Zuschlags-Stunden: Nacht {fmtMinutes(checks.surcharge.nightMin)} · Sonntag {fmtMinutes(checks.surcharge.sundayMin)} · Feiertag {fmtMinutes(checks.surcharge.holidayMin)}. Die Höhe der Zuschläge regeln Tarif oder Vertrag.</p>
+        )}
+        <p className="muted hint">Hinweis-Werkzeug, keine Rechtsberatung.</p>
+      </section>
 
       <div className="card tablewrap">
         <table>
