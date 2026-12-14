@@ -67,7 +67,7 @@ export async function loginAction(_: FormState, f: FormData): Promise<FormState>
 
 export async function logoutAction() {
   await endSession();
-  redirect("/login");
+  redirect("/abgemeldet");
 }
 
 export async function inviteAction(_: FormState, f: FormData): Promise<FormState> {

@@ -7,7 +7,7 @@ import { listPasskeys } from "@/lib/webauthn";
 import { ActionForm } from "@/components/ActionForm";
 import { PasskeyAdd } from "@/components/Passkey";
 import {
-  changeRoleAction, deletePasskeyAction, inviteAction, logoutAction, removeMemberAction, revokeInviteAction,
+  changeRoleAction, deletePasskeyAction, inviteAction, removeMemberAction, revokeInviteAction,
 } from "../actions";
 
 export const metadata = { title: "Übersicht" };
@@ -28,10 +28,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <div className="row between" style={{ marginBottom: "1rem" }}>
-        <h1 style={{ margin: 0 }}>{current ? current.companyName : "Übersicht"}</h1>
-        <form action={logoutAction}><button className="small">Abmelden</button></form>
-      </div>
+      <h1 style={{ marginBottom: ".25rem" }}>{current ? current.companyName : "Übersicht"}</h1>
       <p className="muted">Angemeldet als {user.name} ({user.email}){current && <> · Rolle: <span className="badge">{ROLE_LABEL[current.role]}</span></>}</p>
 
       {memberships.length > 1 && (
