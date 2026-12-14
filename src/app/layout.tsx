@@ -4,7 +4,8 @@ import Link from "next/link";
 import "./globals.css";
 import { RegisterSW } from "@/components/RegisterSW";
 import { currentUser } from "@/lib/session";
-import { logoutAction } from "./actions";
+import { cookies } from "next/headers";
+import { logoutAction, themeAction } from "./actions";
 
 export const metadata: Metadata = {
   title: { default: "Stundling", template: "%s · Stundling" },
@@ -22,12 +23,24 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
+  const t = (await cookies()).get("theme")?.value;
+  const theme = t === "light" || t === "dark" ? t : "auto";
+  const label = { auto: "Automatisch (Gerät)", light: "Hell", dark: "Dunkel" }[theme];
   return (
-    <html lang="de">
+    <html lang="de" data-theme={theme === "auto" ? undefined : theme}>
       <body>
         <header className="top">
           <Link href="/" className="brand"><Image src="/icon.svg" alt="" width={32} height={32} unoptimized />Stundling</Link>
           <nav className="row" aria-label="Hauptmenü">
+            <form action={themeAction}>
+              <button className="small ghost theme-btn" title={`Darstellung: ${label}. Klicken zum Wechseln.`} aria-label={`Darstellung: ${label}. Wechseln.`}>
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  {theme === "light" && <path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />}
+                  {theme === "dark" && <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z" />}
+                  {theme === "auto" && <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 3v18M12 3a9 9 0 0 1 0 18" />}
+                </svg>
+              </button>
+            </form>
             {user ? (
               <>
                 <Link className="btn small" href="/app">Zur App</Link>

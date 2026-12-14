@@ -1,6 +1,6 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { asUser, getPool } from "@/lib/db";
@@ -170,4 +170,12 @@ export async function resetAction(_: FormState, f: FormData): Promise<FormState>
     return fail(e);
   }
   redirect("/login?reset=1");
+}
+
+export async function themeAction() {
+  const jar = await cookies();
+  const cur = jar.get("theme")?.value;
+  const next = cur === "light" ? "dark" : cur === "dark" ? "auto" : "light";
+  jar.set("theme", next, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax", secure: process.env.NODE_ENV === "production" });
+  revalidatePath("/", "layout");
 }
