@@ -52,7 +52,10 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
           <tbody>
             {rows.map(({ m, d }) => (
               <tr key={m.userId}>
-                <td><Link href={`/app/zeit/monat?firma=${current.companyId}&person=${m.userId}&monat=${month}`}>{m.name}</Link></td>
+                <td>
+                  <Link href={`/app/zeit/monat?firma=${current.companyId}&person=${m.userId}&monat=${month}`}>{m.name}</Link>
+                  {d && d.entries.some((e) => e.timeFlag) && <span className="badge warn" style={{ marginLeft: ".5rem" }}>{d.entries.filter((e) => e.timeFlag).length} Hinweis</span>}
+                </td>
                 <td className="num">{d ? fmtMinutes(d.overview.istMin) : ""}</td>
                 <td className="num">{d ? fmtMinutes(d.overview.sollMin) : ""}</td>
                 <td className="num">{d ? fmtMinutes(d.overview.balanceMin, true) : ""}</td>

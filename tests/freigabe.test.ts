@@ -3,7 +3,7 @@ import { addMember, app, admin, closeDb, makeCompany, resetDb, setupDb } from ".
 import { asUser } from "../src/lib/db";
 import { AppError } from "../src/lib/service";
 import { approveMonth, getApproval, revokeApproval } from "../src/lib/approval";
-import { applyStampEvent, cancelEntry, correctEntry, createManualEntry, loadMonth, type ManualInput } from "../src/lib/worktime";
+import { cancelEntry, correctEntry, createManualEntry, loadMonth, type ManualInput } from "../src/lib/worktime";
 
 const NOW = new Date("2026-12-14T12:00:00Z");
 
@@ -75,9 +75,10 @@ describe("Freigabe und Sperre", () => {
   });
   it("Laufender Eintrag blockiert die Freigabe; doppelte Freigabe wird abgelehnt", async () => {
     const run = crypto.randomUUID();
-    await asUser(app, emp.userId, (c) => applyStampEvent(c, emp.userId, { type: "start", entryId: run, at: "2026-11-30T12:00:00Z", companyId: o.companyId }, NOW));
+    // Älter als 48 Stunden geht nicht mehr über die Stempeluhr: Eintrag direkt anlegen.
+    await admin.query("insert into work_entries(id,company_id,user_id,started_at,source,created_by) values ($1,$2,$3,'2026-11-30T12:00:00Z','timer',$3)", [run, o.companyId, emp.userId]);
     expect(await fails(approve(mgr.userId, emp.userId, "2026-11"))).toBe("invalid");
-    await asUser(app, emp.userId, (c) => applyStampEvent(c, emp.userId, { type: "stop", entryId: run, at: "2026-11-30T14:00:00Z" }, NOW));
+    await admin.query("update work_entries set ended_at='2026-11-30T14:00:00Z' where id=$1", [run]);
     expect(await fails(approve(mgr.userId, emp.userId))).toBe("ok");
     expect(await fails(approve(mgr.userId, emp.userId))).toBe("invalid");
   });

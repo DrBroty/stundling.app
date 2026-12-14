@@ -3,7 +3,7 @@ import { asUser, getPool } from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { rateLimited } from "@/lib/ratelimit";
 import { AppError } from "@/lib/service";
-import { applyStampEvent } from "@/lib/worktime";
+import { applyStampEvent, getLastSync, touchSync } from "@/lib/worktime";
 
 export const dynamic = "force-dynamic";
 const MAX_EVENTS = 200;
@@ -33,9 +33,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Ungültige Anfrage" }, { status: 400 });
   }
   const results: { status: "ok" | "ignored" | "error"; reason?: string }[] = [];
+  // Letzter Serverkontakt vor diesem Stapel: Offline-Zeiten dürfen nicht davor liegen.
+  const lastSync = await asUser(getPool(), user.id, (c) => getLastSync(c, user.id));
+  const now = new Date();
   for (const ev of events) {
     try {
-      results.push(await asUser(getPool(), user.id, (c) => applyStampEvent(c, user.id, ev)));
+      results.push(await asUser(getPool(), user.id, (c) => applyStampEvent(c, user.id, ev, now, lastSync)));
     } catch (e) {
       if (e instanceof AppError) results.push({ status: "error", reason: e.message });
       else {
@@ -44,5 +47,6 @@ export async function POST(req: Request) {
       }
     }
   }
-  return NextResponse.json({ results });
+  await asUser(getPool(), user.id, (c) => touchSync(c, user.id, now));
+  return NextResponse.json({ results, serverTime: now.toISOString() });
 }
