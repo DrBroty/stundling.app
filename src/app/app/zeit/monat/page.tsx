@@ -87,7 +87,7 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
 
       <div className="card tablewrap">
         <table>
-          <thead><tr><th>Tag</th><th>Zeiten</th><th className="num">Ist</th><th className="num">Soll</th></tr></thead>
+          <thead><tr><th>Tag</th><th>Zeiten</th><th className="num">Ist</th><th className="num col-soll">Soll</th></tr></thead>
           <tbody>
             {o.days.map((d) => {
               const es = byDay.get(d.day) ?? [];
@@ -107,7 +107,7 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
                     ))}
                   </td>
                   <td className="num">{d.istMin ? fmtMinutes(d.istMin) : ""}</td>
-                  <td className="num">{d.sollMin ? fmtMinutes(d.sollMin) : ""}</td>
+                  <td className="num col-soll">{d.sollMin ? fmtMinutes(d.sollMin) : ""}</td>
                 </tr>
               );
             })}
@@ -119,8 +119,8 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
         <section className="card">
           <h2>Freigabe</h2>
           {approval ? (
-            <p className="ok" style={{ margin: 0 }}>Freigegeben am {new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", dateStyle: "medium" }).format(approval.approvedAt)}{approval.approvedByName && <> von {approval.approvedByName}</>}. Der Monat ist gesperrt.</p>
-          ) : <p className="muted" style={{ margin: 0 }}>Noch nicht freigegeben.</p>}
+            <p style={{ margin: 0 }}><span className="badge ok">Freigegeben</span> am {new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", dateStyle: "medium" }).format(approval.approvedAt)}{approval.approvedByName && <> von {approval.approvedByName}</>}. Der Monat ist gesperrt.</p>
+          ) : <p className="muted" style={{ margin: 0 }}><span className="badge">Offen</span> Noch nicht freigegeben.</p>}
           {isLead && approval && (
             <ActionForm action={revokeApprovalAction} submit="Freigabe aufheben">
               <input type="hidden" name="companyId" value={current.companyId} />

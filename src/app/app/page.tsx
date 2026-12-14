@@ -3,9 +3,9 @@ import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { ROLE_LABEL } from "@/lib/roles";
 import { getMemberships } from "@/lib/service";
-import { getRunning, listEntries } from "@/lib/worktime";
+import { getRunning, listEntries, loadMonth } from "@/lib/worktime";
 import { netSeconds } from "@/lib/calc";
-import { addDays, fmtMinutes, localDay, WEEKDAY_SHORT, weekday, zonedToUtc } from "@/lib/time";
+import { addDays, fmtMinutes, fmtTime, localDay, WEEKDAY_SHORT, weekday, zonedToUtc } from "@/lib/time";
 
 export const metadata = { title: "Übersicht" };
 export const dynamic = "force-dynamic";
@@ -20,9 +20,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     const monday = addDays(today, -((weekday(today) + 6) % 7));
     const week = current ? await listEntries(c, current.companyId, user.id, zonedToUtc(monday, "00:00")!, zonedToUtc(addDays(monday, 7), "00:00")!) : [];
     const running = await getRunning(c, user.id);
-    return { memberships, current, week, monday, today, running };
+    const month = current ? await loadMonth(c, current.companyId, user.id, today.slice(0, 7), new Date()) : null;
+    return { memberships, current, week, monday, today, running, balance: month?.overview.balanceMin ?? null };
   });
-  const { memberships, current, week, monday, today, running } = data;
+  const { memberships, current, week, monday, today, running, balance } = data;
+  const recent = [...week].filter((e) => e.endedAt).reverse().slice(0, 5);
   const now = new Date();
   const hour = Number(new Intl.DateTimeFormat("de-DE", { hour: "numeric", hour12: false, timeZone: "Europe/Berlin" }).format(now));
   const greeting = hour < 11 ? "Guten Morgen" : hour < 18 ? "Guten Tag" : "Guten Abend";
@@ -54,10 +56,24 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <div className="stats stats3">
             <div className="card"><span className="muted">Heute</span><strong>{fmtMinutes(todayMin)}</strong></div>
             <div className="card"><span className="muted">Diese Woche</span><strong>{fmtMinutes(weekMin)}</strong></div>
+            {balance !== null && <div className="card"><span className="muted">Überstundenkonto</span><strong className={balance < 0 ? "neg" : undefined}>{fmtMinutes(balance, true)}</strong></div>}
             <Link className="card stamp-card" href={`/app/zeit?firma=${current.companyId}`}>
               <span className="muted">{running ? "Eingestempelt" : "Bereit"}</span><strong>{running ? "Zur Stempeluhr" : "Einstempeln"} →</strong>
             </Link>
           </div>
+          <section className="card">
+            <div className="row between"><h2 style={{ margin: 0 }}>Letzte Buchungen</h2><Link className="btn small ghost" href={`/app/zeit/monat?firma=${current.companyId}`}>Monat ansehen</Link></div>
+            {recent.length === 0 ? <p className="muted" style={{ margin: ".75rem 0 0" }}>Diese Woche noch nichts gebucht.</p> : (
+              <ul className="list" style={{ marginTop: ".5rem" }}>
+                {recent.map((e) => (
+                  <li key={e.id} className="row between">
+                    <span>{new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "Europe/Berlin" }).format(e.startedAt)} · {fmtTime(e.startedAt)} – {e.endedAt && fmtTime(e.endedAt)}</span>
+                    <span className="num">{fmtMinutes(netSeconds(e, now) / 60)}{e.source === "manual" && <span className="badge" style={{ marginLeft: ".5rem" }}>nachgetragen</span>}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </>
       )}
 

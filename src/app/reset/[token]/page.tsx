@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { resetAction } from "../../actions";
+import { AuthShell } from "@/components/AuthShell";
 import { ActionForm } from "@/components/ActionForm";
 import { getPool } from "@/lib/db";
 import { isResetTokenValid } from "@/lib/service";
@@ -17,18 +18,15 @@ export default async function Reset({ params }: { params: Promise<{ token: strin
       </div>
     );
   return (
-    <div className="narrow">
-      <div className="card">
-        <h1>Neues Passwort</h1>
-        <ActionForm action={resetAction} submit="Passwort speichern">
-          <input type="hidden" name="token" value={token} />
-          <label htmlFor="password">Neues Passwort (mind. 10 Zeichen)</label>
-          <input id="password" name="password" type="password" autoComplete="new-password" minLength={10} required />
-          <label htmlFor="password2">Wiederholen</label>
-          <input id="password2" name="password2" type="password" autoComplete="new-password" minLength={10} required />
-        </ActionForm>
-        <p className="muted">Alle angemeldeten Geräte werden danach abgemeldet.</p>
-      </div>
-    </div>
+    <AuthShell title="Neues Passwort" lead="Wählen Sie ein neues Passwort.">
+      <ActionForm action={resetAction} submit="Passwort speichern">
+        <input type="hidden" name="token" value={token} />
+        <label htmlFor="password">Neues Passwort (mind. 10 Zeichen)</label>
+        <input id="password" name="password" type="password" autoComplete="new-password" minLength={10} required />
+        <label htmlFor="password2">Wiederholen</label>
+        <input id="password2" name="password2" type="password" autoComplete="new-password" minLength={10} required />
+      </ActionForm>
+      <p className="muted hint">Alle angemeldeten Geräte werden danach abgemeldet.</p>
+    </AuthShell>
   );
 }

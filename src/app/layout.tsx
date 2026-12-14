@@ -43,7 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </form>
             {user ? (
               <>
-                <Link className="btn small" href="/app">Zur App</Link>
+                <Link className="btn small hide-t" href="/app">Zur App</Link>
                 <form action={logoutAction}><button className="small ghost">Abmelden</button></form>
               </>
             ) : (

@@ -5,7 +5,7 @@
   --primary: #0f766e; --primary-d: #0b5c56; --primary-soft: #e3f3f1; --primary-text: #fff;
   --accent: #fcd34d; --warn: #9a5b00; --border-in: #c3d0cd; --danger: #c62828; --ok: #1b7f3b;
   --shadow: 0 1px 2px rgba(16,32,30,.06);
-  --radius: 8px; --font-head: "Nunito", system-ui, sans-serif; color-scheme: light;
+  --radius: 12px; --radius-s: 8px; --s-1: .25rem; --s-2: .5rem; --s-3: .75rem; --s-4: 1rem; --s-5: 1.5rem; --s-6: 2.5rem; --font-head: "Nunito", system-ui, sans-serif; color-scheme: light;
 }
 html[data-theme="dark"] { --bg: #0f1514; --card: #172120; --text: #e8f0ee; --muted: #9bb0ab; --border: #2a3836; --border-in: #3b4c49;
     --primary: #2dd4bf; --primary-d: #5eead4; --primary-soft: #14302d; --primary-text: #042f2e;
@@ -222,3 +222,17 @@ figure { margin: 0; }
 .demo ~ .cta-band { margin-top: 2.5rem; }
 @media (min-width: 640px) { .d-rail { display: flex; } .d-grid { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 1100px) { .demo { grid-template-columns: 1fr 320px; gap: 2rem; } .d-main { padding: 1.25rem; } }
+
+/* Designsystem: Radien, Status, Zustände */
+input, select, button, .btn { border-radius: var(--radius-s); }
+.badge { border-radius: 6px; } .badge.ok { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.badge.warn { background: color-mix(in srgb, var(--accent) 40%, transparent); color: var(--text); }
+.neg { color: var(--danger); }
+input:disabled, select:disabled { opacity: .6; background: var(--bg); }
+.card h2 { margin-bottom: var(--s-3); }
+main > * + h2 { margin-top: var(--s-5); }
+.tablewrap table { font-size: .95rem; }
+@media (max-width: 559px) { .col-soll { display: none; } .tablewrap { padding: .25rem; } th, td { padding: .5rem .4rem; } }
+.stats { grid-template-columns: 1fr 1fr; }
+@media (min-width: 640px) { .stats { grid-template-columns: repeat(4, 1fr); } .stats3 { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 899px) { .hide-t { display: none !important; } }
