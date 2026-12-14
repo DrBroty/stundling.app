@@ -1,0 +1,42 @@
+name: Release
+# Erstellt bei jedem neuen Versions-Tag (v0.0.X.X) einen GitHub-Release.
+# Notizen stehen in docs/releases/<tag>.md. Nachträglich per "Run workflow" mit Tag und Commit möglich.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag, z. B. v0.0.1.0
+        required: true
+      commit:
+        description: Commit-SHA für den Tag (nur wenn der Tag noch nicht existiert)
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag || github.ref_name }}
+      COMMIT: ${{ inputs.commit }}
+    steps:
+      # actions/checkout kann (noch) keine SHA-256-Repos. Öffentliches Repo, daher ohne Token.
+      - name: Checkout
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git fetch --depth=1 origin "${{ github.event_name == 'push' && format('refs/tags/{0}', github.ref_name) || 'main' }}"
+          git checkout --detach FETCH_HEAD
+      - name: Release erstellen
+        run: |
+          set -e
+          NOTES="docs/releases/${TAG}.md"
+          [ -f "$NOTES" ] || { echo "Keine Notizen in $NOTES"; exit 1; }
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "Release $TAG existiert schon"; exit 0; fi
+          ARGS=(--title "${TAG#v}" --notes-file "$NOTES" --prerelease)
+          if [ -n "$COMMIT" ]; then ARGS+=(--target "$COMMIT"); fi
+          gh release create "$TAG" "${ARGS[@]}"
