@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "./Icon";
 
-type Item = { href: string; label: string; icon: "grid" | "clock" | "calendar" | "team"; match: (p: string) => boolean };
+type Item = { href: string; label: string; icon: "grid" | "clock" | "calendar" | "team" | "user"; match: (p: string) => boolean };
 
 /** Desktop: feste Leiste links. Handy und Tablet: Leiste unten mit hervorgehobenem Stempeln. */
 export function AppNav({ lead }: { lead: boolean }) {
@@ -13,6 +13,7 @@ export function AppNav({ lead }: { lead: boolean }) {
     { href: "/app/zeit", label: "Stempeln", icon: "clock", match: (p) => p === "/app/zeit" || p.startsWith("/app/zeit/eintrag") },
     { href: "/app/zeit/monat", label: "Monat", icon: "calendar", match: (p) => p.startsWith("/app/zeit/monat") },
     ...(lead ? [{ href: "/app/zeit/team", label: "Team", icon: "team" as const, match: (p: string) => p.startsWith("/app/zeit/team") }] : []),
+    { href: "/app/konto", label: "Konto", icon: "user", match: (p) => p.startsWith("/app/konto") },
   ];
   return (
     <nav className="rail" aria-label="App">

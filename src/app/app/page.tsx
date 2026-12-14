@@ -1,17 +1,11 @@
 import Link from "next/link";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { canChangeRole, canInvite, canRemove, canSeeMembers, ROLE_LABEL, type Role } from "@/lib/roles";
-import { getMemberships, listInvitations, listMembers } from "@/lib/service";
-import { listPasskeys } from "@/lib/webauthn";
+import { ROLE_LABEL } from "@/lib/roles";
+import { getMemberships } from "@/lib/service";
 import { getRunning, listEntries } from "@/lib/worktime";
 import { netSeconds } from "@/lib/calc";
 import { addDays, fmtMinutes, localDay, WEEKDAY_SHORT, weekday, zonedToUtc } from "@/lib/time";
-import { ActionForm } from "@/components/ActionForm";
-import { PasskeyAdd } from "@/components/Passkey";
-import {
-  changeRoleAction, deletePasskeyAction, inviteAction, removeMemberAction, revokeInviteAction,
-} from "../actions";
 
 export const metadata = { title: "Übersicht" };
 export const dynamic = "force-dynamic";
@@ -22,16 +16,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const data = await asUser(getPool(), user.id, async (c) => {
     const memberships = await getMemberships(c, user.id);
     const current = memberships.find((m) => m.companyId === firma) ?? memberships[0];
-    const members = current && canSeeMembers(current.role) ? await listMembers(c, current.companyId) : [];
-    const invites = current && canSeeMembers(current.role) ? await listInvitations(c, current.companyId) : [];
-    const passkeys = await listPasskeys(c, user.id);
     const today = localDay(new Date());
     const monday = addDays(today, -((weekday(today) + 6) % 7));
     const week = current ? await listEntries(c, current.companyId, user.id, zonedToUtc(monday, "00:00")!, zonedToUtc(addDays(monday, 7), "00:00")!) : [];
     const running = await getRunning(c, user.id);
-    return { memberships, current, members, invites, passkeys, week, monday, today, running };
+    return { memberships, current, week, monday, today, running };
   });
-  const { memberships, current, members, invites, passkeys, week, monday, today, running } = data;
+  const { memberships, current, week, monday, today, running } = data;
   const now = new Date();
   const hour = Number(new Intl.DateTimeFormat("de-DE", { hour: "numeric", hour12: false, timeZone: "Europe/Berlin" }).format(now));
   const greeting = hour < 11 ? "Guten Morgen" : hour < 18 ? "Guten Tag" : "Guten Abend";
@@ -82,90 +73,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {!current && <div className="card"><p>Sie gehören noch zu keiner Firma. Bitte Einladung annehmen.</p></div>}
 
-      <div className="grid">
-        {current && canSeeMembers(current.role) && (
-          <section className="card">
-            <h2>Team</h2>
-            <ul className="list">
-              {members.map((m) => (
-                <li key={m.userId} className="row between">
-                  <span>{m.name}<br /><span className="muted">{m.email}</span></span>
-                  <span className="row">
-                    {canChangeRole(current.role) ? (
-                      <form action={changeRoleAction} className="row">
-                        <input type="hidden" name="companyId" value={current.companyId} />
-                        <input type="hidden" name="userId" value={m.userId} />
-                        <select name="role" defaultValue={m.role} aria-label={`Rolle von ${m.name}`}>
-                          {(["owner", "manager", "employee"] as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-                        </select>
-                        <button className="small">Ändern</button>
-                      </form>
-                    ) : <span className="badge">{ROLE_LABEL[m.role]}</span>}
-                    {m.userId !== user.id && canRemove(current.role, m.role) && (
-                      <form action={removeMemberAction}>
-                        <input type="hidden" name="companyId" value={current.companyId} />
-                        <input type="hidden" name="userId" value={m.userId} />
-                        <button className="small danger">Entfernen</button>
-                      </form>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {current && canInvite(current.role, "employee") && (
-          <section className="card">
-            <h2>Person einladen</h2>
-            <ActionForm action={inviteAction} submit="Einladung erstellen">
-              <input type="hidden" name="companyId" value={current.companyId} />
-              <label htmlFor="inv-email">E-Mail</label>
-              <input id="inv-email" name="email" type="email" required />
-              <label htmlFor="inv-role">Rolle</label>
-              <select id="inv-role" name="role" defaultValue="employee">
-                <option value="employee">{ROLE_LABEL.employee}</option>
-                {canInvite(current.role, "manager") && <option value="manager">{ROLE_LABEL.manager}</option>}
-              </select>
-            </ActionForm>
-            <p className="muted">E-Mail-Versand folgt. Bis dahin den Link selbst weitergeben (7 Tage gültig).</p>
-            {invites.length > 0 && (
-              <>
-                <h2 style={{ marginTop: "1rem" }}>Offene Einladungen</h2>
-                <ul className="list">
-                  {invites.map((i) => (
-                    <li key={i.id} className="row between">
-                      <span>{i.email} <span className="badge">{ROLE_LABEL[i.role]}</span></span>
-                      <form action={revokeInviteAction}>
-                        <input type="hidden" name="companyId" value={current.companyId} />
-                        <input type="hidden" name="id" value={i.id} />
-                        <button className="small danger">Zurückziehen</button>
-                      </form>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </section>
-        )}
-
-        <section className="card">
-          <h2>Anmeldung per Passkey</h2>
-          <p className="muted">Mit Fingerabdruck, Gesicht oder Gerätecode anmelden, ohne Passwort.</p>
-          <ul className="list">
-            {passkeys.map((p) => (
-              <li key={p.id} className="row between">
-                <span>{p.label} <span className="muted">· {p.createdAt.toLocaleDateString("de-DE")}</span></span>
-                <form action={deletePasskeyAction}>
-                  <input type="hidden" name="id" value={p.id} />
-                  <button className="small danger">Löschen</button>
-                </form>
-              </li>
-            ))}
-          </ul>
-          <div style={{ marginTop: ".75rem" }}><PasskeyAdd /></div>
-        </section>
-      </div>
     </>
   );
 }

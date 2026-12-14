@@ -181,8 +181,9 @@ html[data-theme="dark"] .hero-full { background: #0b2e2b; }
 .rail-item[aria-current="page"] { background: var(--primary-soft); color: var(--primary); }
 .with-rail { padding-bottom: 4.5rem; } .with-rail .tabs { display: none; }
 .rail { left: 0; right: 0; bottom: 0; border-width: 1px 0 0; padding: .3rem .5rem calc(.3rem + env(safe-area-inset-bottom)); gap: .25rem; }
-.rail-item.main { color: var(--primary-text); background: var(--primary); } .rail-item.main:hover { background: var(--primary-d); color: var(--primary-text); }
-.rail-item.main[aria-current="page"] { background: var(--primary-d); color: var(--primary-text); }
+@media (max-width: 899px) {
+  .rail-item.main { color: var(--primary-text); background: var(--primary); } .rail-item.main:hover, .rail-item.main[aria-current="page"] { background: var(--primary-d); color: var(--primary-text); }
+}
 @media (min-width: 900px) {
   .with-rail { padding: 0 0 0 5.5rem; }
   .rail { top: 56px; bottom: 0; right: auto; width: 4.75rem; flex-direction: column; justify-content: flex-start; padding: .75rem .4rem; border-width: 0 1px 0 0; gap: .35rem; }
