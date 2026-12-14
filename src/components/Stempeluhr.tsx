@@ -120,10 +120,10 @@ export function Stempeluhr({ userId, companyId, companyName, server }: {
         {run && brk > 0 && !onBreak && ` · Pause bisher ${Math.round(brk / 60)} min`}
       </p>
       <div className="row stempel-buttons">
-        {!run && <button className="primary big" onClick={() => send("start")}>Einstempeln</button>}
-        {run && !onBreak && <button className="big" onClick={() => send("pause")}>Pause</button>}
-        {run && onBreak && <button className="primary big" onClick={() => send("resume")}>Weiter</button>}
-        {run && <button className="big danger" onClick={() => send("stop")}>Ausstempeln</button>}
+        {!run && <button className="primary big tactile" onClick={() => send("start")}>Einstempeln</button>}
+        {run && !onBreak && <button className="big tactile" onClick={() => send("pause")}>Pause</button>}
+        {run && onBreak && <button className="primary big tactile" onClick={() => send("resume")}>Weiter</button>}
+        {run && <button className="big danger tactile" onClick={() => send("stop")}>Ausstempeln</button>}
       </div>
       <div aria-live="polite">
         {!online && <p className="warn">Offline: Stempeln geht weiter und wird später gesendet.</p>}

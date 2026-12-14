@@ -18,7 +18,7 @@ function encode(s: string): Buffer {
   return Buffer.from(out);
 }
 
-type Op = { kind: "text"; x: number; y: number; size: number; bold: boolean; text: string } | { kind: "line"; x1: number; y1: number; x2: number; y2: number };
+type Op = { kind: "text"; x: number; y: number; size: number; bold: boolean; text: string } | { kind: "line"; x1: number; y1: number; x2: number; y2: number; w: number };
 
 export class Pdf {
   private pages: Op[][] = [[]];
@@ -30,8 +30,8 @@ export class Pdf {
   text(x: number, y: number, text: string, size = 10, bold = false) {
     this.pages[this.pages.length - 1].push({ kind: "text", x, y, size, bold, text });
   }
-  line(x1: number, y1: number, x2: number, y2: number) {
-    this.pages[this.pages.length - 1].push({ kind: "line", x1, y1, x2, y2 });
+  line(x1: number, y1: number, x2: number, y2: number, w = 0.5) {
+    this.pages[this.pages.length - 1].push({ kind: "line", x1, y1, x2, y2, w });
   }
   /** Für Fußzeilen nachträglich auf Seite i (ab 0) schreiben */
   textOnPage(i: number, x: number, y: number, text: string, size = 8) {
@@ -52,7 +52,7 @@ export class Pdf {
       const chunks: Buffer[] = [Buffer.from("0.5 w\n")];
       for (const op of ops) {
         if (op.kind === "line") {
-          chunks.push(Buffer.from(`${op.x1} ${A4.h - op.y1} m ${op.x2} ${A4.h - op.y2} l S\n`));
+          chunks.push(Buffer.from(`${op.w} w ${op.x1} ${A4.h - op.y1} m ${op.x2} ${A4.h - op.y2} l S\n`));
         } else {
           chunks.push(Buffer.from(`BT /${op.bold ? "F2" : "F1"} ${op.size} Tf ${op.x} ${A4.h - op.y} Td (`), encode(op.text), Buffer.from(") Tj ET\n"));
         }

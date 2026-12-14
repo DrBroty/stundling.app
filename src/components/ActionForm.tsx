@@ -1,21 +1,26 @@
 "use client";
 import { useActionState } from "react";
 import type { FormState } from "@/app/actions";
+import { HoldButton } from "./HoldButton";
 
 export function ActionForm({
-  action, children, submit, className,
+  action, children, submit, className, hold,
 }: {
   action: (s: FormState, f: FormData) => Promise<FormState>;
   children: React.ReactNode;
   submit: string;
   className?: string;
+  /** Riskante Aktion: Knopf muss gedrückt gehalten werden (Text = Beschriftung) */
+  hold?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   return (
     <form action={formAction} className={className}>
       {children}
       <div style={{ marginTop: "1rem" }}>
-        <button className="primary" disabled={pending}>{pending ? "Bitte warten …" : submit}</button>
+        {hold
+          ? <HoldButton label={hold} disabled={pending} />
+          : <button className="primary" disabled={pending}>{pending ? "Bitte warten …" : submit}</button>}
       </div>
       <div aria-live="polite">
         {state?.error && <p className="error" role="alert">{state.error}</p>}

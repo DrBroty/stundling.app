@@ -6,6 +6,7 @@ import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { AppError } from "@/lib/service";
 import { approveMonth, revokeApproval } from "@/lib/approval";
+import { signMonth, type SignerRole } from "@/lib/signature";
 import { cancelEntry, correctEntry, createManualEntry, saveSettings, type ManualInput } from "@/lib/worktime";
 import type { FormState } from "./actions";
 
@@ -95,6 +96,20 @@ export async function revokeApprovalAction(_: FormState, f: FormData): Promise<F
     );
     revalidatePath("/app/zeit", "layout");
     return { ok: "Freigabe aufgehoben." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function signMonthAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    const role = str(f, "role") as SignerRole;
+    await asUser(getPool(), user.id, (c) =>
+      signMonth(c, user.id, str(f, "companyId"), str(f, "userId"), str(f, "month"), role, str(f, "strokes")),
+    );
+    revalidatePath("/app/zeit", "layout");
+    return { ok: "Unterschrift gespeichert." };
   } catch (e) {
     return fail(e);
   }
