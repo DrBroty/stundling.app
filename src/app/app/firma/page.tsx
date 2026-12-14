@@ -162,6 +162,7 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
             <div className="row">
               <Link className="btn" href={`/app/mitarbeiter?firma=${company.id}`}>Mitarbeiter, Stunden und Urlaub</Link>
               <Link className="btn" href={`/app/zeit/team?firma=${company.id}`}>Einladungen und Rollen</Link>
+              {owner && <Link className="btn" href={`/abo?firma=${company.id}`}>Abo und Rechnungen</Link>}
             </div>
           </section>
         )}
