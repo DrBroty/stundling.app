@@ -28,3 +28,8 @@ Server holt `live` (Timer, jede Minute, per Deploy-Key) → Sicherung → Migrat
 - Ein fehlgeschlagener Commit wird nicht endlos wiederholt: nächster Commit oder `sh deploy/update.sh`.
 - `.env` liegt nur auf dem Server, nie im Repo. Der Deploy-Key ist nur lesend.
 - Postgres ist nicht aus dem Internet erreichbar. Offene Ports: 80/443.
+
+## Support (support.stundling.app)
+Läuft als eigenes Compose-Projekt aus dem Repo `stundling.support` (Ordner `/opt/stundling-support`, eigene Datenbank).
+Dieser Caddy leitet `support.stundling.app` an den Container `support:3300` im Netz `stundling_default` weiter.
+Einrichtung und Betrieb: `docs/EINRICHTUNG.md` im Repo `stundling.support`.
