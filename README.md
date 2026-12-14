@@ -5,10 +5,10 @@ Lizenz: AGPL-3.0. Roadmap: Versionen 0.0.X.X bis zum Feature-Stand 1.0.0.
 
 ## Stand: 0.0.1.0
 Registrierung/Login (E-Mail + Passwort, Passkey), Firmen (Mandanten), Rollen (Inhaber, Leitung, Mitarbeiter),
-Einladungen per Link, PWA (installierbar, Dunkelmodus, Deutsch), Platzhalter für Impressum und Datenschutz.
+Einladungen per Link (mit E-Mail), Passwort zurücksetzen, PWA (installierbar, Dunkelmodus, Deutsch), Platzhalter für Impressum und Datenschutz.
 
 ## Stack
-Next.js 16 (App Router), TypeScript, PostgreSQL 16, `pg`, `@simplewebauthn`. Kein ORM, SQL-Migrationen in `migrations/`.
+Next.js 16 (App Router), TypeScript, PostgreSQL 16, `pg`, `@simplewebauthn`. Bun als Paketmanager und Skript-Runner, Oxlint als Linter, Vitest für Tests. Kein ORM, SQL-Migrationen in `migrations/`.
 
 ## Mandantentrennung
 Doppelt abgesichert: App-Logik **und** Postgres Row-Level-Security (`migrations/002_rls.sql`).
@@ -21,14 +21,24 @@ Doppelt abgesichert: App-Logik **und** Postgres Row-Level-Security (`migrations/
 ## Entwicklung
 ```bash
 cp .env.example .env          # Werte anpassen
-npm ci
-npm run db:migrate            # als Eigentümer (DATABASE_MIGRATE_URL); mit APP_DB_PASSWORD wird die App-Rolle aktiviert
-npm run dev
-npm test                      # braucht Postgres, siehe TEST_* in tests/helpers.ts
+bun install
+bun run db:migrate            # als Eigentümer (DATABASE_MIGRATE_URL); mit APP_DB_PASSWORD wird die App-Rolle aktiviert
+bun run dev
+bun run test                      # braucht Postgres, siehe TEST_* in tests/helpers.ts
 ```
 Variablen: `DATABASE_URL` (App-Rolle), `DATABASE_MIGRATE_URL` (Eigentümer), `APP_DB_PASSWORD`, `APP_URL` (für Passkeys und Links; `rpID` ist der Hostname).
 
+## Mail
+`src/lib/mail.ts`, Versand per SMTP über `EMAIL_SMTP_URL` (Absender `MAIL_FROM`). Ohne Variable wird nur geloggt.
+Cloudflare: Domain stundling.app anlegen, Email Sending aktivieren (SPF/DKIM/DMARC), API-Token erstellen.
+
+## Betrieb
+`next build` erzeugt `output: standalone`. Start mit `node .next/standalone/server.js`; vorher `.next/static` nach
+`.next/standalone/.next/static` und `public` nach `.next/standalone/public` kopieren.
+
+## Repo
+Das Repo nutzt SHA-256 als Hash. Lokal `git init --object-format=sha256`. In der CI deshalb eigener Checkout-Schritt.
+
 ## Noch offen in diesem Meilenstein
-- E-Mail-Versand (Einladung wird als Link angezeigt), Passwort-Zurücksetzen
-- Impressum, Datenschutz, AVV: Platzhaltertexte, rechtlich prüfen lassen
+- Impressum/Datenschutz/AVV: Betreiberdaten stehen drin, Texte rechtlich prüfen lassen
 - Rate-Limit liegt im Speicher (eine Instanz)
