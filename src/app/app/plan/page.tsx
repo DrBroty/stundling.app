@@ -1,0 +1,234 @@
+import Link from "next/link";
+import { asUser, getPool } from "@/lib/db";
+import { requireUser } from "@/lib/session";
+import { canSeeMembers } from "@/lib/roles";
+import { getMemberships } from "@/lib/service";
+import { listLocations, listMyUpcoming, listPeople, listShifts, listTemplates, shiftMinutes } from "@/lib/plan";
+import { addDays, fmtDay, fmtTime, isoWeek, localDay, mondayOf, WEEKDAY_SHORT, weekday } from "@/lib/time";
+import { ActionForm } from "@/components/ActionForm";
+import { PlanBoard, type BoardShift } from "@/components/PlanBoard";
+import { ShiftFields } from "@/components/ShiftFields";
+import {
+  copyWeekAction, createLocationAction, createShiftAction, createTemplateAction, deleteLocationAction, deleteTemplateAction, publishWeekAction,
+} from "../../plan-actions";
+import { ZeitNav } from "../zeit/nav";
+
+export const metadata = { title: "Dienstplan" };
+export const dynamic = "force-dynamic";
+
+const dayRe = /^\d{4}-\d{2}-\d{2}$/;
+const dtf = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+export default async function PlanPage({ searchParams }: { searchParams: Promise<{ firma?: string; woche?: string; ort?: string }> }) {
+  const user = await requireUser();
+  const sp = await searchParams;
+  const now = new Date();
+  const today = localDay(now);
+  const monday = mondayOf(sp.woche && dayRe.test(sp.woche) ? sp.woche : today);
+
+  const data = await asUser(getPool(), user.id, async (c) => {
+    const memberships = await getMemberships(c, user.id);
+    const current = memberships.find((m) => m.companyId === sp.firma) ?? memberships[0];
+    if (!current) return null;
+    const lead = canSeeMembers(current.role);
+    const locations = await listLocations(c, current.companyId);
+    const ort = locations.find((l) => l.id === sp.ort)?.id ?? null;
+    const [people, shifts, templates, mine] = await Promise.all([
+      listPeople(c, current.companyId),
+      listShifts(c, current.companyId, monday, 7, ort),
+      lead ? listTemplates(c, current.companyId) : Promise.resolve([]),
+      lead ? Promise.resolve([]) : listMyUpcoming(c, user.id, now, 8),
+    ]);
+    return { memberships, current, lead, locations, ort, people, shifts, templates, mine };
+  });
+  if (!data) return <div className="card"><p>Sie gehören noch zu keiner Firma. <Link href="/app">Zur Übersicht</Link></p></div>;
+  const { current, lead, locations, ort, people, shifts, templates, mine } = data;
+
+  const locName = new Map(locations.map((l) => [l.id, l.name]));
+  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((d) => ({
+    day: d, label: `${WEEKDAY_SHORT[weekday(d)]} ${d.slice(8)}.${d.slice(5, 7)}.`, today: d === today,
+  }));
+  const board: BoardShift[] = shifts.map((s) => ({
+    id: s.id, userId: s.userId, day: localDay(s.startsAt), start: fmtTime(s.startsAt), end: fmtTime(s.endsAt), minutes: shiftMinutes(s),
+    title: s.title, location: s.locationId ? (locName.get(s.locationId) ?? "") : "", published: s.published,
+  }));
+  const minutesOf = (uid: string | null) => board.filter((s) => s.userId === uid).reduce((a, s) => a + s.minutes, 0);
+  // Leitung sieht alle Personen; Mitarbeiter nur Personen mit Schichten in dieser Woche (und sich selbst)
+  const shown = lead ? people : people.filter((p) => p.userId === user.id || board.some((s) => s.userId === p.userId));
+  const rows = [
+    { userId: null as string | null, name: "Offen", minutes: 0 },
+    ...shown.map((p) => ({ userId: p.userId as string | null, name: p.userId === user.id ? `${p.name} (ich)` : p.name, minutes: minutesOf(p.userId) })),
+  ].filter((r) => r.userId !== null || lead || board.some((s) => s.userId === null));
+
+  const q = (extra: Record<string, string | null>) => {
+    const p = new URLSearchParams({ firma: current.companyId, woche: monday });
+    if (ort) p.set("ort", ort);
+    for (const [k, v] of Object.entries(extra)) { if (v === null) p.delete(k); else p.set(k, v); }
+    return `/app/plan?${p}`;
+  };
+  const drafts = board.filter((s) => !s.published).length;
+
+  return (
+    <>
+      <h1>Dienstplan</h1>
+      <ZeitNav active="plan" companyId={current.companyId} lead={lead} />
+
+      <div className="week-nav">
+        <Link className="btn small" href={q({ woche: addDays(monday, -7) })}>← Vorwoche</Link>
+        <strong>KW {isoWeek(monday)} · {fmtDay(monday)} – {fmtDay(addDays(monday, 6))}</strong>
+        <Link className="btn small" href={q({ woche: addDays(monday, 7) })}>Folgewoche →</Link>
+      </div>
+      <div className="row between" style={{ marginBottom: "1rem" }}>
+        {locations.length > 0 ? (
+          <form method="get" className="row">
+            <input type="hidden" name="firma" value={current.companyId} />
+            <input type="hidden" name="woche" value={monday} />
+            <label htmlFor="ort" style={{ margin: 0 }}>Standort</label>
+            <select id="ort" name="ort" defaultValue={ort ?? ""}>
+              <option value="">Alle</option>
+              {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </select>
+            <button className="small">Anzeigen</button>
+          </form>
+        ) : <span />}
+        <Link className="btn small no-print" href={q({ woche: today })}>Diese Woche</Link>
+      </div>
+
+      <PlanBoard companyId={current.companyId} days={days} rows={rows} shifts={board} canEdit={lead} woche={monday} />
+
+      {lead && (
+        <p className="muted hint">
+          {drafts > 0 ? `${drafts} Entwurf${drafts === 1 ? "" : "e"} in dieser Woche: Mitarbeiter sehen sie erst nach dem Veröffentlichen.` : board.length ? "Alle Schichten dieser Woche sind veröffentlicht." : "Diese Woche ist noch leer."}
+        </p>
+      )}
+
+      {!lead && (
+        <section className="card" style={{ marginTop: "1rem" }}>
+          <h2>Meine nächsten Schichten</h2>
+          {mine.length === 0 && <p className="muted">Noch nichts veröffentlicht.</p>}
+          <ul className="list">
+            {mine.map((s) => (
+              <li key={s.id}>
+                {dtf.format(s.startsAt)} – {fmtTime(s.endsAt)}{s.title && <> · {s.title}</>}{s.locationId && locName.get(s.locationId) && <span className="muted"> · {locName.get(s.locationId)}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {lead && (
+        <div className="cards-two" style={{ marginTop: "1rem" }}>
+          <section className="card">
+            <h2>Schicht anlegen</h2>
+            <ActionForm action={createShiftAction} submit="Schicht anlegen">
+              <input type="hidden" name="companyId" value={current.companyId} />
+              <ShiftFields v={{ day: monday, start: "08:00", end: "16:00", breakMinutes: 30, userId: "", locationId: ort ?? "", title: "", note: "" }} people={people} locations={locations} templates={templates} />
+              <fieldset style={{ border: 0, padding: 0, margin: ".75rem 0 0" }}>
+                <legend style={{ fontWeight: 600, padding: 0 }}>Wiederholen (freiwillig)</legend>
+                <div className="days-check">
+                  {[1, 2, 3, 4, 5, 6, 0].map((w) => (
+                    <label key={w}><input type="checkbox" name="wd" value={w} />{WEEKDAY_SHORT[w]}</label>
+                  ))}
+                </div>
+                <label htmlFor="untilDay">bis einschließlich</label>
+                <input id="untilDay" name="untilDay" type="date" />
+                <p className="muted hint">Legt die Schicht an allen gewählten Wochentagen ab dem Datum oben an (höchstens ein Jahr).</p>
+              </fieldset>
+            </ActionForm>
+          </section>
+
+          <div>
+            <section className="card">
+              <h2>Veröffentlichen</h2>
+              <p className="muted hint" style={{ marginTop: 0 }}>Gilt für KW {isoWeek(monday)}{ort ? " und den gewählten Standort" : ""}. Entwürfe sieht nur die Leitung.</p>
+              <div className="row">
+                <ActionForm action={publishWeekAction} submit="Woche veröffentlichen">
+                  <input type="hidden" name="companyId" value={current.companyId} />
+                  <input type="hidden" name="woche" value={monday} />
+                  <input type="hidden" name="ort" value={ort ?? ""} />
+                  <input type="hidden" name="publish" value="1" />
+                </ActionForm>
+                <ActionForm action={publishWeekAction} submit="Zurücknehmen">
+                  <input type="hidden" name="companyId" value={current.companyId} />
+                  <input type="hidden" name="woche" value={monday} />
+                  <input type="hidden" name="ort" value={ort ?? ""} />
+                  <input type="hidden" name="publish" value="0" />
+                </ActionForm>
+              </div>
+            </section>
+
+            <section className="card">
+              <h2>Woche kopieren</h2>
+              <ActionForm action={copyWeekAction} submit="Kopieren">
+                <input type="hidden" name="companyId" value={current.companyId} />
+                <input type="hidden" name="woche" value={monday} />
+                <input type="hidden" name="ort" value={ort ?? ""} />
+                <label htmlFor="target">In die Woche ab (Montag)</label>
+                <input id="target" name="target" type="date" required defaultValue={addDays(monday, 7)} />
+                <label htmlFor="weeks">Anzahl Wochen</label>
+                <input id="weeks" name="weeks" type="number" min={1} max={12} defaultValue={1} required />
+                <p className="muted hint">Kopien sind Entwürfe. Überschneidet sich eine Person, wird die Schicht offen angelegt.</p>
+              </ActionForm>
+            </section>
+
+            <section className="card">
+              <h2>Vorlagen</h2>
+              <ul className="list">
+                {templates.map((t) => (
+                  <li key={t.id} className="row between">
+                    <span>{t.name} <span className="muted">{t.start}–{t.end}, Pause {t.breakMinutes} min</span></span>
+                    <form action={deleteTemplateAction}>
+                      <input type="hidden" name="companyId" value={current.companyId} />
+                      <input type="hidden" name="id" value={t.id} />
+                      <button className="small danger">Löschen</button>
+                    </form>
+                  </li>
+                ))}
+                {templates.length === 0 && <li className="muted">Noch keine Vorlage.</li>}
+              </ul>
+              <ActionForm action={createTemplateAction} submit="Vorlage anlegen">
+                <input type="hidden" name="companyId" value={current.companyId} />
+                <label htmlFor="t-name">Name (z. B. Frühdienst)</label>
+                <input id="t-name" name="name" required maxLength={80} />
+                <div className="two">
+                  <div><label htmlFor="t-start">Von</label><input id="t-start" name="start" type="time" required defaultValue="06:00" /></div>
+                  <div><label htmlFor="t-end">Bis</label><input id="t-end" name="end" type="time" required defaultValue="14:00" /></div>
+                </div>
+                <label htmlFor="t-break">Pause in Minuten</label>
+                <input id="t-break" name="breakMinutes" type="number" min={0} max={600} defaultValue={30} required />
+                {locations.length > 0 && (
+                  <>
+                    <label htmlFor="t-loc">Standort</label>
+                    <select id="t-loc" name="locationId" defaultValue=""><option value="">Ohne Standort</option>{locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
+                  </>
+                )}
+              </ActionForm>
+            </section>
+
+            <section className="card">
+              <h2>Standorte</h2>
+              <ul className="list">
+                {locations.map((l) => (
+                  <li key={l.id} className="row between">
+                    <span>{l.name}</span>
+                    <form action={deleteLocationAction}>
+                      <input type="hidden" name="companyId" value={current.companyId} />
+                      <input type="hidden" name="id" value={l.id} />
+                      <button className="small danger">Löschen</button>
+                    </form>
+                  </li>
+                ))}
+                {locations.length === 0 && <li className="muted">Noch kein Standort. Ohne Standort gilt der Plan für die ganze Firma.</li>}
+              </ul>
+              <ActionForm action={createLocationAction} submit="Standort anlegen">
+                <input type="hidden" name="companyId" value={current.companyId} />
+                <label htmlFor="l-name">Name</label>
+                <input id="l-name" name="name" required maxLength={80} />
+              </ActionForm>
+            </section>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

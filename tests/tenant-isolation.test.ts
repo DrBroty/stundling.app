@@ -172,7 +172,7 @@ describe("Konfiguration der App-Rolle", () => {
   it("RLS ist auf allen Mandantentabellen aktiv", async () => {
     const r = await admin.query(
       "select relname from pg_class where relname = any($1) and not relrowsecurity",
-      [["users", "passkeys", "companies", "memberships", "invitations", "work_entries", "work_audit", "member_settings", "month_approvals", "month_signatures"]],
+      [["users", "passkeys", "companies", "memberships", "invitations", "work_entries", "work_audit", "member_settings", "month_approvals", "month_signatures", "locations", "shift_templates", "shifts"]],
     );
     expect(r.rows).toEqual([]);
   });
@@ -384,5 +384,78 @@ describe("Unterschriften (0.0.3.1)", () => {
     const huge = JSON.stringify(Array.from({ length: 31 }, () => [[1, 1], [2, 2]]));
     expect(await code(admin.query("insert into month_signatures(company_id,user_id,month,signer_id,signer_role,entries_hash,strokes) values ($1,$2,'2026-08',$2,'employee',$3,$4)",
       [A.o.companyId, A.emp.userId, "e".repeat(64), huge]))).toBe("23514");
+  });
+});
+
+describe("Dienstplan (0.0.4.0)", () => {
+  const code = (p: Promise<unknown>) => p.then(() => "ok", (e) => String(e.code ?? e.message));
+  const newShift = (uid: string, companyId: string, userId: string | null, published = false, at = "2026-12-14T07:00:00Z") =>
+    asUser(app, uid, (c) => c.query(
+      "insert into shifts(company_id,user_id,starts_at,ends_at,published,created_by) values ($1,$2,$3::timestamptz,$3::timestamptz + interval '8 hours',$4,$5) returning id",
+      [companyId, userId, at, published, uid]));
+  let sA: string, sB: string, locA: string, locB: string;
+  beforeEach(async () => {
+    sA = (await admin.query("insert into shifts(company_id,user_id,starts_at,ends_at,published,created_by) values ($1,$2,'2026-12-14T07:00Z','2026-12-14T15:00Z',true,$3) returning id", [A.o.companyId, A.emp.userId, A.o.userId])).rows[0].id;
+    sB = (await admin.query("insert into shifts(company_id,user_id,starts_at,ends_at,published,created_by) values ($1,$2,'2026-12-14T07:00Z','2026-12-14T15:00Z',true,$3) returning id", [B.o.companyId, B.emp.userId, B.o.userId])).rows[0].id;
+    locA = (await admin.query("insert into locations(company_id,name) values ($1,'Ort') returning id", [A.o.companyId])).rows[0].id;
+    locB = (await admin.query("insert into locations(company_id,name) values ($1,'Ort') returning id", [B.o.companyId])).rows[0].id;
+    await admin.query("insert into shift_templates(company_id,name,start_time,end_time) values ($1,'T','06:00','14:00'),($2,'T','06:00','14:00')", [A.o.companyId, B.o.companyId]);
+  });
+
+  it("Lesen ohne Filter: nie die fremde Firma", async () => {
+    for (const role of ["o", "mgr", "emp"] as const) {
+      for (const t of ["shifts", "locations", "shift_templates"]) {
+        const r = await rows(A[role].userId, `select company_id from ${t}`);
+        expect(r.length, `${role} ${t}`).toBe(1);
+        expect(r.every((x) => x.company_id === A.o.companyId), `${role} ${t}`).toBe(true);
+      }
+    }
+    for (const t of ["shifts", "locations", "shift_templates"]) expect((await app.query(`select 1 from ${t}`)).rowCount, t).toBe(0);
+  });
+  it("Entwürfe sehen nur Inhaber und Leitung, Mitarbeiter nur Veröffentlichtes", async () => {
+    await admin.query("update shifts set published=false where id=$1", [sA]);
+    expect(await count(A.emp.userId, "select 1 from shifts")).toBe(0);
+    expect(await count(A.mgr.userId, "select 1 from shifts")).toBe(1);
+    expect(await count(A.o.userId, "select 1 from shifts")).toBe(1);
+  });
+  it("Mitarbeiter schreibt nichts (Schichten, Standorte, Vorlagen)", async () => {
+    expect(await code(newShift(A.emp.userId, A.o.companyId, A.emp.userId))).toBe("42501");
+    expect(await count(A.emp.userId, "update shifts set title='x'")).toBe(0);
+    expect(await count(A.emp.userId, "delete from shifts")).toBe(0);
+    expect(await code(asUser(app, A.emp.userId, (c) => c.query("insert into locations(company_id,name) values ($1,'x')", [A.o.companyId])))).toBe("42501");
+    expect(await code(asUser(app, A.emp.userId, (c) => c.query("insert into shift_templates(company_id,name,start_time,end_time) values ($1,'x','01:00','02:00')", [A.o.companyId])))).toBe("42501");
+    expect(await count(A.emp.userId, "delete from locations")).toBe(0);
+    expect(await count(A.emp.userId, "update shift_templates set name='x'")).toBe(0);
+    expect((await admin.query("select 1 from shifts where company_id=$1", [A.o.companyId])).rowCount).toBe(1);
+  });
+  it("Schichten in fremder Firma: anlegen, ändern, löschen abgelehnt (auch als Inhaber)", async () => {
+    expect(await code(newShift(A.o.userId, B.o.companyId, B.emp.userId, false, "2026-12-15T07:00:00Z"))).toBe("42501");
+    expect(await code(newShift(A.o.userId, B.o.companyId, null, false, "2026-12-15T07:00:00Z"))).toBe("42501");
+    expect(await count(A.o.userId, "update shifts set title='x' where id=$1", [sB])).toBe(0);
+    expect(await count(A.mgr.userId, "delete from shifts where id=$1", [sB])).toBe(0);
+    expect(await count(A.o.userId, "update shifts set published=false where company_id=$1", [B.o.companyId])).toBe(0);
+    expect((await admin.query("select 1 from shifts where id=$1", [sB])).rowCount).toBe(1);
+  });
+  it("Person oder Standort aus fremder Firma einhängen: abgelehnt (Datenbank-Trigger)", async () => {
+    expect(await code(newShift(A.o.userId, A.o.companyId, B.emp.userId, false, "2026-12-15T07:00:00Z"))).toBe("23514");
+    const r = await code(asUser(app, A.o.userId, (c) => c.query("insert into shifts(company_id,location_id,starts_at,ends_at,created_by) values ($1,$2,'2026-12-15T07:00Z','2026-12-15T15:00Z',$3)", [A.o.companyId, locB, A.o.userId])));
+    expect(r).toBe("23514");
+    expect(await code(asUser(app, A.o.userId, (c) => c.query("update shifts set user_id=$1 where id=$2", [B.emp.userId, sA])))).toBe("23514");
+    expect(await code(asUser(app, A.o.userId, (c) => c.query("update shifts set location_id=$1 where id=$2", [locB, sA])))).toBe("23514");
+    expect(await code(asUser(app, A.o.userId, (c) => c.query("update shifts set company_id=$1 where id=$2", [B.o.companyId, sA])))).toMatch(/^(42501|23514)$/);
+    expect((await admin.query("select company_id from shifts where id=$1", [sA])).rows[0].company_id).toBe(A.o.companyId);
+    expect(await code(asUser(app, A.o.userId, (c) => c.query("insert into shift_templates(company_id,name,start_time,end_time,location_id) values ($1,'Neu','01:00','02:00',$2)", [A.o.companyId, locB])))).toBe("23514");
+    expect(await code(asUser(app, A.o.userId, (c) => c.query("insert into shifts(company_id,location_id,starts_at,ends_at,created_by) values ($1,$2,'2026-12-16T07:00Z','2026-12-16T15:00Z',$3)", [A.o.companyId, locA, A.o.userId])))).toBe("ok");
+  });
+  it("Teamnamen: nur für Mitglieder der eigenen Firma", async () => {
+    expect((await rows(A.emp.userId, "select * from plan_people($1)", [A.o.companyId])).length).toBe(3);
+    expect((await rows(A.emp.userId, "select * from plan_people($1)", [B.o.companyId])).length).toBe(0);
+    expect((await app.query("select * from plan_people($1)", [A.o.companyId])).rowCount).toBe(0);
+    const cols = Object.keys((await rows(A.emp.userId, "select * from plan_people($1)", [A.o.companyId]))[0]);
+    expect(cols).toEqual(["user_id", "name"]); // keine E-Mail
+  });
+  it("Überschneidung: auch Entwürfe und Veröffentlichtes zählen, Firmen übergreifend für dieselbe Person", async () => {
+    expect(await code(newShift(A.o.userId, A.o.companyId, A.emp.userId, false, "2026-12-14T10:00:00Z"))).toBe("23P01");
+    expect(await code(newShift(A.o.userId, A.o.companyId, A.emp.userId, false, "2026-12-14T15:00:00Z"))).toBe("ok");
   });
 });
