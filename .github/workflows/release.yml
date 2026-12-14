@@ -1,0 +1,31 @@
+name: Release
+# Neuer Tag vX.Y.Z.W → GitHub-Release. Notizen aus .github/release-notes/<Tag>.md, sonst automatisch erzeugt.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout kann (noch) keine SHA-256-Repos.
+      - name: Checkout
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git fetch --depth=1 origin "${{ github.sha }}"
+          git checkout --detach FETCH_HEAD
+      - name: Release erstellen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          notes=".github/release-notes/${TAG}.md"
+          if [ -f "$notes" ]; then
+            gh release create "$TAG" --repo "${{ github.repository }}" --title "$TAG" --notes-file "$notes"
+          else
+            gh release create "$TAG" --repo "${{ github.repository }}" --title "$TAG" --generate-notes
+          fi
