@@ -1,0 +1,85 @@
+import { addDays, daysBetween, localDay, weekday } from "./time";
+
+export type EntryLike = {
+  startedAt: Date;
+  endedAt: Date | null;
+  breakSeconds: number;
+  breakStartedAt: Date | null;
+};
+
+/** Gearbeitete Sekunden ohne Pause. Laufende Einträge zählen bis `now`. */
+export function netSeconds(e: EntryLike, now: Date): number {
+  const end = e.endedAt ?? now;
+  let br = e.breakSeconds;
+  if (e.breakStartedAt) br += Math.max(0, (end.getTime() - e.breakStartedAt.getTime()) / 1000);
+  return Math.max(0, Math.floor((end.getTime() - e.startedAt.getTime()) / 1000 - br));
+}
+
+export type Settings = { weeklyMinutes: number; balanceStartMinutes: number; startDay: string };
+
+/** Soll-Minuten eines Tages: Wochenstunden / 5, Montag bis Freitag. Feiertage kommen mit 0.0.5.0. */
+export function sollMinutes(day: string, weeklyMinutes: number): number {
+  const w = weekday(day);
+  return w >= 1 && w <= 5 ? Math.round(weeklyMinutes / 5) : 0;
+}
+
+export type DayRow = { day: string; sollMin: number; istMin: number; count: number };
+
+export type MonthOverview = {
+  days: DayRow[];
+  sollMin: number;
+  istMin: number;
+  diffMin: number;
+  /** Überstundenkonto am Ende des Monats (oder heute, wenn der Monat noch läuft) */
+  balanceMin: number;
+};
+
+/**
+ * Monatsübersicht und Überstundenkonto.
+ * Ein Eintrag zählt an dem Tag, an dem er beginnt. Soll zählt nur ab Startdatum und bis heute.
+ * `entries` müssen alle Einträge ab Startdatum enthalten (ohne stornierte).
+ */
+export function overview(opts: {
+  month: { first: string; last: string };
+  entries: EntryLike[];
+  settings: Settings;
+  now: Date;
+  tz?: string;
+}): MonthOverview {
+  const { month, entries, settings, now } = opts;
+  const today = localDay(now, opts.tz);
+  const perDay = new Map<string, { sec: number; count: number }>();
+  for (const e of entries) {
+    const d = localDay(e.startedAt, opts.tz);
+    const cur = perDay.get(d) ?? { sec: 0, count: 0 };
+    cur.sec += netSeconds(e, now);
+    cur.count += 1;
+    perDay.set(d, cur);
+  }
+  const counted = (d: string) => d >= settings.startDay && d <= today;
+  const row = (d: string): DayRow => {
+    const p = perDay.get(d);
+    return {
+      day: d,
+      sollMin: counted(d) ? sollMinutes(d, settings.weeklyMinutes) : 0,
+      istMin: p && d >= settings.startDay ? Math.round(p.sec / 60) : 0,
+      count: p?.count ?? 0,
+    };
+  };
+  const days: DayRow[] = [];
+  for (let d = month.first; d <= month.last; d = addDays(d, 1)) days.push(row(d));
+  const sollMin = days.reduce((a, r) => a + r.sollMin, 0);
+  const istMin = days.reduce((a, r) => a + r.istMin, 0);
+
+  // Konto: alle Tage vom Startdatum bis Monatsende (höchstens heute)
+  const until = month.last < today ? month.last : today;
+  let balance = settings.balanceStartMinutes;
+  if (until >= settings.startDay) {
+    const n = daysBetween(settings.startDay, until);
+    for (let i = 0, d = settings.startDay; i <= n; i++, d = addDays(d, 1)) {
+      const r = row(d);
+      balance += r.istMin - r.sollMin;
+    }
+  }
+  return { days, sollMin, istMin, diffMin: istMin - sollMin, balanceMin: balance };
+}

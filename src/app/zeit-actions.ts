@@ -1,0 +1,76 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { asUser, getPool } from "@/lib/db";
+import { requireUser } from "@/lib/session";
+import { AppError } from "@/lib/service";
+import { cancelEntry, correctEntry, createManualEntry, saveSettings, type ManualInput } from "@/lib/worktime";
+import type { FormState } from "./actions";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+
+function fail(e: unknown): { error: string } {
+  if (e instanceof AppError) return { error: e.message };
+  console.error(e);
+  return { error: "Unerwarteter Fehler" };
+}
+
+function manualInput(f: FormData): ManualInput {
+  return {
+    day: str(f, "day"), start: str(f, "start"), end: str(f, "end"),
+    breakMinutes: Number(str(f, "breakMinutes") || "0"), note: str(f, "note"), reason: str(f, "reason"),
+  };
+}
+
+export async function manualEntryAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    const target = str(f, "userId") || user.id;
+    await asUser(getPool(), user.id, (c) => createManualEntry(c, user.id, str(f, "companyId"), target, manualInput(f)));
+    revalidatePath("/app/zeit", "layout");
+    return { ok: "Eintrag gespeichert." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function correctEntryAction(_: FormState, f: FormData): Promise<FormState> {
+  const entryId = str(f, "entryId");
+  try {
+    const user = await requireUser();
+    await asUser(getPool(), user.id, (c) => correctEntry(c, user.id, entryId, manualInput(f)));
+    revalidatePath("/app/zeit", "layout");
+    return { ok: "Korrektur gespeichert und protokolliert." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function cancelEntryAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await asUser(getPool(), user.id, (c) => cancelEntry(c, user.id, str(f, "entryId"), str(f, "reason")));
+    revalidatePath("/app/zeit", "layout");
+  } catch (e) {
+    return fail(e);
+  }
+  redirect("/app/zeit");
+}
+
+export async function saveSettingsAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    const num = (k: string) => Number(str(f, k).replace(",", "."));
+    const weeklyHours = num("weeklyHours");
+    const balanceStartHours = num("balanceStartHours") || 0;
+    if (!Number.isFinite(weeklyHours) || !Number.isFinite(balanceStartHours)) throw new AppError("invalid", "Bitte Zahlen eingeben");
+    await asUser(getPool(), user.id, (c) =>
+      saveSettings(c, user.id, str(f, "companyId"), str(f, "userId"), { weeklyHours, balanceStartHours, startDay: str(f, "startDay") }),
+    );
+    revalidatePath("/app/zeit", "layout");
+    return { ok: "Gespeichert." };
+  } catch (e) {
+    return fail(e);
+  }
+}

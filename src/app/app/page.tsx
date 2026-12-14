@@ -46,6 +46,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {!current && <div className="card"><p>Sie gehören noch zu keiner Firma. Bitte Einladung annehmen.</p></div>}
 
+      {current && (
+        <section className="card">
+          <h2>Zeiterfassung</h2>
+          <p className="muted">Stempeln, Zeiten nachtragen, Monatsübersicht und Überstundenkonto.</p>
+          <div className="row">
+            <Link className="btn primary" href={`/app/zeit?firma=${current.companyId}`}>Stempeluhr öffnen</Link>
+            <Link className="btn" href={`/app/zeit/monat?firma=${current.companyId}`}>Monatsübersicht</Link>
+          </div>
+        </section>
+      )}
+
       <div className="grid">
         {current && canSeeMembers(current.role) && (
           <section className="card">

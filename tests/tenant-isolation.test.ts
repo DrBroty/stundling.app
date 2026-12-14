@@ -172,12 +172,113 @@ describe("Konfiguration der App-Rolle", () => {
   it("RLS ist auf allen Mandantentabellen aktiv", async () => {
     const r = await admin.query(
       "select relname from pg_class where relname = any($1) and not relrowsecurity",
-      [["users", "passkeys", "companies", "memberships", "invitations"]],
+      [["users", "passkeys", "companies", "memberships", "invitations", "work_entries", "work_audit", "member_settings"]],
     );
     expect(r.rows).toEqual([]);
   });
   it("Passwort-Hashes sind über die App-Rolle nicht massenhaft lesbar", async () => {
     // Anmeldung nutzt gezielte Funktion; Tabellenzugriff ohne Kontext liefert nichts
     expect((await app.query("select password_hash from users")).rowCount).toBe(0);
+  });
+});
+
+describe("Zeiterfassung (0.0.2.0)", () => {
+  const insEntry = (uid: string, companyId: string, userId: string, id = crypto.randomUUID()) =>
+    asUser(app, uid, (c) => c.query(
+      `insert into work_entries(id,company_id,user_id,started_at,ended_at,source,created_by)
+       values ($1,$2,$3,'2026-12-01T08:00Z','2026-12-01T16:00Z','manual',$4)`, [id, companyId, userId, uid]));
+  const code = (p: Promise<unknown>) => p.then(() => "ok", (e) => String(e.code ?? e.message));
+  let eA: string, eB: string;
+  beforeEach(async () => {
+    eA = crypto.randomUUID(); eB = crypto.randomUUID();
+    await insEntry(A.emp.userId, A.o.companyId, A.emp.userId, eA);
+    await insEntry(B.emp.userId, B.o.companyId, B.emp.userId, eB);
+    for (const x of [[A, eA], [B, eB]] as const)
+      await asUser(app, x[0].emp.userId, (c) => c.query(
+        "insert into work_audit(entry_id,company_id,user_id,actor_id,action,reason) values ($1,$2,$3,$3,'nachtrag','Test')",
+        [x[1], x[0].o.companyId, x[0].emp.userId]));
+    await admin.query("insert into member_settings(company_id,user_id) values ($1,$2),($3,$4)", [A.o.companyId, A.emp.userId, B.o.companyId, B.emp.userId]);
+  });
+
+  it("Lesen ohne Filter: nie etwas aus der fremden Firma", async () => {
+    for (const role of ["o", "mgr", "emp"] as const) {
+      for (const t of ["work_entries", "work_audit", "member_settings"]) {
+        const r = await rows(A[role].userId, `select company_id from ${t}`);
+        expect(r.every((x) => x.company_id === A.o.companyId), `${role} ${t}`).toBe(true);
+      }
+    }
+  });
+  it("Mitarbeiter sieht nur die eigenen Zeiten, Leitung und Inhaber alle der eigenen Firma", async () => {
+    const colleague = await addMember(A.o.userId, A.o.companyId, "employee");
+    await insEntry(colleague.userId, A.o.companyId, colleague.userId);
+    expect(await count(A.emp.userId, "select 1 from work_entries")).toBe(1);
+    expect(await count(A.emp.userId, "select 1 from work_audit")).toBe(1);
+    expect(await count(A.mgr.userId, "select 1 from work_entries")).toBe(2);
+    expect(await count(A.o.userId, "select 1 from work_entries")).toBe(2);
+  });
+  it("Ohne Benutzerkontext ist alles leer", async () => {
+    for (const t of ["work_entries", "work_audit", "member_settings"]) expect((await app.query(`select 1 from ${t}`)).rowCount, t).toBe(0);
+  });
+  it("Eintrag in fremde Firma oder für fremde Person: abgelehnt (auch als Inhaber)", async () => {
+    expect(await code(insEntry(A.o.userId, B.o.companyId, A.o.userId))).toBe("42501");
+    expect(await code(insEntry(A.o.userId, B.o.companyId, B.emp.userId))).toBe("42501");
+    expect(await code(insEntry(A.o.userId, A.o.companyId, B.emp.userId))).toBe("42501");
+    expect(await code(insEntry(A.emp.userId, B.o.companyId, A.emp.userId))).toBe("42501");
+  });
+  it("Mitarbeiter darf nicht für Kollegen eintragen, Leitung schon (nur in der eigenen Firma)", async () => {
+    const colleague = await addMember(A.o.userId, A.o.companyId, "employee");
+    expect(await code(insEntry(A.emp.userId, A.o.companyId, colleague.userId))).toBe("42501");
+    expect(await code(insEntry(A.mgr.userId, A.o.companyId, colleague.userId))).toBe("ok");
+  });
+  it("Eintrag mit falschem Ersteller: abgelehnt", async () => {
+    const r = await code(asUser(app, A.emp.userId, (c) => c.query(
+      "insert into work_entries(id,company_id,user_id,started_at,source,created_by) values ($1,$2,$3,now(),'timer',$4)",
+      [crypto.randomUUID(), A.o.companyId, A.emp.userId, A.o.userId])));
+    expect(r).toBe("42501");
+  });
+  it("Ändern fremder Zeiten trifft 0 Zeilen, auch Firma/Person umhängen geht nicht", async () => {
+    expect(await count(A.o.userId, "update work_entries set note='x' where id=$1", [eB])).toBe(0);
+    expect(await count(A.mgr.userId, "update work_entries set note='x' where company_id=$1", [B.o.companyId])).toBe(0);
+    expect(await code(asUser(app, A.emp.userId, (c) => c.query("update work_entries set company_id=$1 where id=$2", [B.o.companyId, eA])))).toBe("42501");
+    expect(await code(asUser(app, A.emp.userId, (c) => c.query("update work_entries set user_id=$1 where id=$2", [B.emp.userId, eA])))).toBe("42501");
+  });
+  it("Mitarbeiter kann Kollegen-Zeiten nicht ändern", async () => {
+    const colleague = await addMember(A.o.userId, A.o.companyId, "employee");
+    const id = crypto.randomUUID();
+    await insEntry(colleague.userId, A.o.companyId, colleague.userId, id);
+    expect(await count(A.emp.userId, "update work_entries set note='x' where id=$1", [id])).toBe(0);
+    expect(await count(A.mgr.userId, "update work_entries set note='x' where id=$1", [id])).toBe(1);
+  });
+  it("Zeiten lassen sich nicht löschen (nur stornieren)", async () => {
+    for (const u of [A.emp.userId, A.mgr.userId, A.o.userId])
+      expect(await code(asUser(app, u, (c) => c.query("delete from work_entries where id=$1", [eA]))), "delete").toBe("42501");
+  });
+  it("Protokoll: nur anhängen, nicht ändern, nicht löschen, nicht in fremder Firma", async () => {
+    for (const u of [A.emp.userId, A.o.userId]) {
+      expect(await code(asUser(app, u, (c) => c.query("update work_audit set reason='anders'")))).toBe("42501");
+      expect(await code(asUser(app, u, (c) => c.query("delete from work_audit")))).toBe("42501");
+    }
+    const r = await code(asUser(app, A.o.userId, (c) => c.query(
+      "insert into work_audit(entry_id,company_id,user_id,actor_id,action,reason) values ($1,$2,$3,$4,'korrektur','xxx')",
+      [eB, B.o.companyId, B.emp.userId, A.o.userId])));
+    expect(r).toBe("42501");
+    // fremde Person als Handelnder vortäuschen
+    const r2 = await code(asUser(app, A.emp.userId, (c) => c.query(
+      "insert into work_audit(entry_id,company_id,user_id,actor_id,action,reason) values ($1,$2,$3,$4,'korrektur','xxx')",
+      [eA, A.o.companyId, A.emp.userId, A.o.userId])));
+    expect(r2).toBe("42501");
+  });
+  it("Soll-Einstellungen: Mitarbeiter schreibt nicht, fremde Leitung nicht", async () => {
+    expect(await count(A.emp.userId, "update member_settings set weekly_minutes=0 where user_id=$1", [A.emp.userId])).toBe(0);
+    expect(await code(asUser(app, A.emp.userId, (c) => c.query("insert into member_settings(company_id,user_id) values ($1,$2)", [A.o.companyId, A.o.userId])))).toBe("42501");
+    expect(await count(A.o.userId, "update member_settings set weekly_minutes=0 where company_id=$1", [B.o.companyId])).toBe(0);
+    expect(await code(asUser(app, A.o.userId, (c) => c.query("insert into member_settings(company_id,user_id) values ($1,$2)", [B.o.companyId, B.o.userId])))).toBe("42501");
+    expect(await count(A.mgr.userId, "update member_settings set weekly_minutes=1800 where user_id=$1", [A.emp.userId])).toBe(1);
+  });
+  it("Ausgetretene Person kann nicht mehr eintragen, behält aber ihre Daten", async () => {
+    await admin.query("delete from memberships where user_id=$1", [A.emp.userId]);
+    expect(await code(insEntry(A.emp.userId, A.o.companyId, A.emp.userId))).toBe("42501");
+    expect(await count(A.emp.userId, "update work_entries set note='x' where id=$1", [eA])).toBe(0);
+    expect((await admin.query("select 1 from work_entries where id=$1", [eA])).rowCount).toBe(1);
   });
 });

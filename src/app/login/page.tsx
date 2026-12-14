@@ -4,6 +4,7 @@ import { loginAction } from "../actions";
 import { ActionForm } from "@/components/ActionForm";
 import { PasskeyLogin } from "@/components/Passkey";
 import { currentUser } from "@/lib/session";
+import { ClearPageCache } from "@/components/ClearPageCache";
 
 export const metadata = { title: "Anmelden" };
 
@@ -13,6 +14,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   if (await currentUser()) redirect(safeNext);
   return (
     <div className="narrow">
+      <ClearPageCache />
       <div className="card">
         <h1>Anmelden</h1>
         {reset && <output className="ok" style={{ display: "block" }}>Passwort geändert. Bitte neu anmelden.</output>}
