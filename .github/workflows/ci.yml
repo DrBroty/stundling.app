@@ -39,7 +39,7 @@ jobs:
           git remote add origin "https://github.com/${{ github.repository }}"
           git fetch --depth=1 origin "${{ github.head_ref || github.ref_name }}"
           git checkout --detach FETCH_HEAD
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - uses: oven-sh/setup-bun@v2
