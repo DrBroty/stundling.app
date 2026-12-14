@@ -76,7 +76,7 @@ export default async function EintragPage({ params }: { params: Promise<{ id: st
           <section className="card">
             <h2>Stornieren</h2>
             <p className="muted">Der Eintrag zählt dann nicht mehr. Er bleibt im Protokoll sichtbar.</p>
-            <ActionForm action={cancelEntryAction} submit="Eintrag stornieren">
+            <ActionForm action={cancelEntryAction} submit="Eintrag stornieren" hold="Eintrag stornieren">
               <input type="hidden" name="entryId" value={entry.id} />
               <label htmlFor="reason-c">Begründung (Pflicht)</label>
               <input id="reason-c" name="reason" required minLength={3} maxLength={500} />

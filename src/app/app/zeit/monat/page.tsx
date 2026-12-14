@@ -5,10 +5,13 @@ import { canSeeMembers } from "@/lib/roles";
 import { getMemberships, listMembers } from "@/lib/service";
 import { getSettings, listEntries, listEntriesSince } from "@/lib/worktime";
 import { getApproval } from "@/lib/approval";
+import { currentMonthHash, listSignatures } from "@/lib/signature";
+import { SignaturePad } from "@/components/SignaturePad";
+import { SignatureView } from "@/components/SignatureView";
 import { overview } from "@/lib/calc";
 import { fmtDay, fmtMinutes, fmtTime, localDay, MONTH_NAMES, monthRange, shiftMonth, WEEKDAY_SHORT, weekday, zonedToUtc, addDays } from "@/lib/time";
 import { ActionForm } from "@/components/ActionForm";
-import { approveMonthAction, revokeApprovalAction, saveSettingsAction } from "../../../zeit-actions";
+import { approveMonthAction, revokeApprovalAction, saveSettingsAction, signMonthAction } from "../../../zeit-actions";
 import { ZeitNav } from "../nav";
 
 export const metadata = { title: "Monatsübersicht" };
@@ -34,10 +37,11 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
     const since = await listEntriesSince(c, current.companyId, targetId, settings.startDay < range.first ? settings.startDay : range.first);
     const inMonth = await listEntries(c, current.companyId, targetId, zonedToUtc(range.first, "00:00")!, zonedToUtc(addDays(range.last, 1), "00:00")!);
     const approval = await getApproval(c, current.companyId, targetId, month);
-    return { current, isLead, members, targetId, targetName: target?.name ?? user.name, settings, since, inMonth, approval };
+    const signatures = await listSignatures(c, current.companyId, targetId, month, await currentMonthHash(c, current.companyId, targetId, month));
+    return { signatures, current, isLead, members, targetId, targetName: target?.name ?? user.name, settings, since, inMonth, approval };
   });
   if (!data) return <div className="card"><p>Keine Daten. <Link href="/app">Zur Übersicht</Link></p></div>;
-  const { current, isLead, members, targetId, targetName, settings, since, inMonth, approval } = data;
+  const { current, isLead, members, targetId, targetName, settings, since, inMonth, approval, signatures } = data;
   const monthEnded = range.last < localDay(now);
   const exp = (art: string, person = targetId) => `/api/zeit/export?art=${art}&firma=${current.companyId}&monat=${month}&person=${person}`;
 
@@ -122,7 +126,7 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
             <p className="ok" style={{ margin: 0 }}>Freigegeben am {new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", dateStyle: "medium" }).format(approval.approvedAt)}{approval.approvedByName && <> von {approval.approvedByName}</>}. Der Monat ist gesperrt.</p>
           ) : <p className="muted" style={{ margin: 0 }}>Noch nicht freigegeben.</p>}
           {isLead && approval && (
-            <ActionForm action={revokeApprovalAction} submit="Freigabe aufheben">
+            <ActionForm action={revokeApprovalAction} submit="Freigabe aufheben" hold="Freigabe aufheben">
               <input type="hidden" name="companyId" value={current.companyId} />
               <input type="hidden" name="userId" value={targetId} />
               <input type="hidden" name="month" value={month} />
@@ -153,6 +157,41 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
           )}
         </section>
       </div>
+
+
+      <section className="card">
+        <h2>Unterschriften</h2>
+        <p className="muted hint" style={{ marginTop: 0 }}>Möglich nach Monatsende. Ändert sich danach ein Eintrag, werden die Unterschriften ungültig.</p>
+        <div className="sig-grid">
+          {([["employee", "Mitarbeiter"], ["lead", "Leitung"]] as const).map(([role, label]) => {
+            const sig = signatures.find((x) => x.role === role);
+            const mayEmployee = role === "employee" && targetId === user.id;
+            const mayLead = role === "lead" && isLead && (targetId !== user.id || current.role === "owner");
+            return (
+              <div key={role}>
+                <strong>{label}</strong>
+                {sig && sig.valid && (
+                  <>
+                    <SignatureView strokes={sig.strokes} label={`Unterschrift ${label}`} />
+                    <p className="muted hint">{sig.signerName ?? "Unterschrieben"}, {fmtDay(localDay(sig.signedAt))}</p>
+                  </>
+                )}
+                {sig && !sig.valid && <p className="warn">Ungültig: Einträge wurden nach der Unterschrift geändert.</p>}
+                {(!sig || !sig.valid) && (mayEmployee || mayLead) && monthEnded && (
+                  <ActionForm action={signMonthAction} submit="Unterschreiben">
+                    <input type="hidden" name="companyId" value={current.companyId} />
+                    <input type="hidden" name="userId" value={targetId} />
+                    <input type="hidden" name="month" value={month} />
+                    <input type="hidden" name="role" value={role} />
+                    <SignaturePad />
+                  </ActionForm>
+                )}
+                {!sig && !((mayEmployee || mayLead) && monthEnded) && <p className="muted hint">Noch nicht unterschrieben.</p>}
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {isLead && (
         <section className="card">

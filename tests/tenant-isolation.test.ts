@@ -172,7 +172,7 @@ describe("Konfiguration der App-Rolle", () => {
   it("RLS ist auf allen Mandantentabellen aktiv", async () => {
     const r = await admin.query(
       "select relname from pg_class where relname = any($1) and not relrowsecurity",
-      [["users", "passkeys", "companies", "memberships", "invitations", "work_entries", "work_audit", "member_settings", "month_approvals"]],
+      [["users", "passkeys", "companies", "memberships", "invitations", "work_entries", "work_audit", "member_settings", "month_approvals", "month_signatures"]],
     );
     expect(r.rows).toEqual([]);
   });
@@ -330,5 +330,59 @@ describe("Freigaben (0.0.3.0)", () => {
     expect(await count(A.mgr.userId, "update month_approvals set revoked_at=now(), revoked_by=$1, revoke_reason='abc' where company_id=$2", [A.mgr.userId, A.o.companyId])).toBe(1);
     // Aufhebung im Namen eines anderen: abgelehnt
     expect(await upd(A.o.userId, "update month_approvals set revoked_at=now(), revoked_by=$1, revoke_reason='abc'", [A.mgr.userId])).toBe("ok"); // trifft 0 Zeilen (schon aufgehoben)
+  });
+});
+
+describe("Unterschriften (0.0.3.1)", () => {
+  const code = (p: Promise<unknown>) => p.then(() => "ok", (e) => String(e.code ?? e.message));
+  const S = '[[[1,1],[2,2]]]';
+  const ins = (uid: string, companyId: string, userId: string, role: string, hash = "a".repeat(64)) =>
+    asUser(app, uid, (c) => c.query(
+      "insert into month_signatures(company_id,user_id,month,signer_id,signer_role,entries_hash,strokes) values ($1,$2,'2026-10',$3,$4,$5,$6)",
+      [companyId, userId, uid, role, hash, S]));
+  beforeEach(async () => {
+    for (const x of [A, B])
+      await admin.query("insert into month_signatures(company_id,user_id,month,signer_id,signer_role,entries_hash,strokes) values ($1,$2,'2026-09',$2,'employee',$3,$4)",
+        [x.o.companyId, x.emp.userId, "b".repeat(64), S]);
+  });
+
+  it("Lesen ohne Filter: nie die fremde Firma; Mitarbeiter nur Eigenes", async () => {
+    for (const role of ["o", "mgr", "emp"] as const) {
+      const r = await rows(A[role].userId, "select company_id from month_signatures");
+      expect(r.every((x) => x.company_id === A.o.companyId), role).toBe(true);
+    }
+    expect(await count(A.emp.userId, "select 1 from month_signatures")).toBe(1);
+    const colleague = await addMember(A.o.userId, A.o.companyId, "employee");
+    await ins(colleague.userId, A.o.companyId, colleague.userId, "employee");
+    expect(await count(A.emp.userId, "select 1 from month_signatures")).toBe(1);
+    expect(await count(A.o.userId, "select 1 from month_signatures")).toBe(2);
+    expect((await app.query("select 1 from month_signatures")).rowCount).toBe(0);
+  });
+  it("Unterschrift in fremdem Namen, für Kollegen oder in fremder Firma: abgelehnt", async () => {
+    const colleague = await addMember(A.o.userId, A.o.companyId, "employee");
+    expect(await code(ins(A.emp.userId, A.o.companyId, colleague.userId, "employee"))).toBe("42501");
+    expect(await code(ins(A.emp.userId, A.o.companyId, A.emp.userId, "lead"))).toBe("42501");
+    expect(await code(ins(A.emp.userId, B.o.companyId, A.emp.userId, "employee"))).toBe("42501");
+    expect(await code(ins(A.o.userId, B.o.companyId, B.emp.userId, "lead"))).toBe("42501");
+    expect(await code(ins(A.o.userId, A.o.companyId, B.emp.userId, "lead"))).toBe("42501");
+    const r = await code(asUser(app, A.emp.userId, (c) => c.query(
+      "insert into month_signatures(company_id,user_id,month,signer_id,signer_role,entries_hash,strokes) values ($1,$2,'2026-10',$3,'employee',$4,$5)",
+      [A.o.companyId, A.emp.userId, A.o.userId, "c".repeat(64), S])));
+    expect(r).toBe("42501"); // im Namen eines anderen
+  });
+  it("Leitung unterschreibt für Mitarbeiter, sich selbst nicht als Leitung; Inhaber schon", async () => {
+    expect(await code(ins(A.mgr.userId, A.o.companyId, A.emp.userId, "lead"))).toBe("ok");
+    expect(await code(ins(A.mgr.userId, A.o.companyId, A.mgr.userId, "lead", "d".repeat(64)))).toBe("42501");
+    expect(await code(ins(A.o.userId, A.o.companyId, A.o.userId, "lead"))).toBe("ok");
+  });
+  it("Nicht änderbar, nicht löschbar; Größe begrenzt", async () => {
+    for (const u of [A.emp.userId, A.mgr.userId, A.o.userId]) {
+      expect(await code(asUser(app, u, (c) => c.query("update month_signatures set strokes='[[[9,9],[9,9]]]'")))).toBe("42501");
+      expect(await code(asUser(app, u, (c) => c.query("delete from month_signatures")))).toBe("42501");
+    }
+    expect((await admin.query("select 1 from month_signatures where company_id=$1", [A.o.companyId])).rowCount).toBe(1);
+    const huge = JSON.stringify(Array.from({ length: 31 }, () => [[1, 1], [2, 2]]));
+    expect(await code(admin.query("insert into month_signatures(company_id,user_id,month,signer_id,signer_role,entries_hash,strokes) values ($1,$2,'2026-08',$2,'employee',$3,$4)",
+      [A.o.companyId, A.emp.userId, "e".repeat(64), huge]))).toBe("23514");
   });
 });

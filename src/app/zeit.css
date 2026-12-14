@@ -1,0 +1,32 @@
+/* Zeiterfassung: Zusatz-Stile (Halten-Knopf, taktiler Stempelknopf, Unterschrift) */
+
+/* Halten zum Bestätigen */
+button.hold { position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; min-width: 11rem; }
+button.hold .hold-label { position: relative; z-index: 1; }
+button.hold .hold-fill { position: absolute; inset: 0; transform: scaleX(0); transform-origin: left; background: color-mix(in srgb, var(--danger) 28%, transparent); }
+button.hold.holding .hold-fill { animation: hold-fill 900ms linear forwards; }
+button.hold.holding { border-color: var(--danger); }
+@keyframes hold-fill { to { transform: scaleX(1); } }
+
+/* Taktiler Stempelknopf: Kante unten, drückt sich beim Antippen ein */
+.stempel-buttons button.tactile {
+  --edge: color-mix(in srgb, var(--btn, var(--border)) 60%, #000);
+  border-bottom-width: 1.5px; box-shadow: 0 5px 0 var(--edge); transform: translateY(0);
+  transition: transform .08s, box-shadow .08s, background .15s;
+}
+.stempel-buttons button.tactile.primary { --btn: var(--primary); }
+.stempel-buttons button.tactile.danger { --btn: var(--danger); --edge: color-mix(in srgb, var(--danger) 55%, var(--border)); }
+.stempel-buttons button.tactile:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--edge); }
+.stempel-buttons { padding-bottom: 5px; }
+@media (prefers-reduced-motion: reduce) { .stempel-buttons button.tactile { transition: none; } }
+
+/* Unterschrift */
+.sig-pad { width: 100%; aspect-ratio: 3 / 1; background: var(--card); border: 1.5px dashed var(--border-in); border-radius: 6px; touch-action: none; display: block; cursor: crosshair; }
+.sig-pad:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.sig-box { border-bottom: 1.5px solid var(--text); padding: .25rem 0 0; }
+.sig-svg { display: block; width: 100%; height: auto; max-height: 90px; color: var(--text); }
+.sig-svg path { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; animation: sig-draw 1.1s ease-out backwards; }
+@keyframes sig-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .sig-svg path { animation: none; } }
+.sig-grid { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+@media (min-width: 640px) { .sig-grid { grid-template-columns: 1fr 1fr; } }

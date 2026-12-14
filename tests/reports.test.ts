@@ -18,7 +18,7 @@ function mkEntries(days: string[], note = ""): Entry[] {
 }
 function mkData(entries: Entry[], approved = false): MonthData {
   return {
-    month: "2026-11", settings, entries, approval: approved ? { id: "a", approvedAt: NOW, approvedByName: "Chefin (Test)" } : null,
+    month: "2026-11", settings, entries, approval: approved ? { id: "a", approvedAt: NOW, approvedByName: "Chefin (Test)" } : null, signatures: [],
     overview: overview({ month: monthRange("2026-11")!, entries, settings, now: NOW }),
   };
 }
@@ -93,6 +93,18 @@ describe("PDF", () => {
     expect(pages).toBeGreaterThan(1);
     expect(t).toContain(`Seite ${pages} von ${pages}`);
     expect(t).toContain("Fortsetzung");
+  });
+  it("Unterschriften werden als Linien gezeichnet; ungültige nur als Hinweis", () => {
+    const base = mkData(mkEntries(["2026-11-03"]), true);
+    const sig = { role: "employee" as const, signerName: "Mia", signedAt: NOW, strokes: [[[0, 0], [100, 50], [200, 0]] as [number, number][]], valid: true };
+    const lines = (t: string) => (t.match(/ l S/g) ?? []).length;
+    const none = text(monthPdf({ companyName: "F", person, data: base, now: NOW }));
+    const valid = text(monthPdf({ companyName: "F", person, data: { ...base, signatures: [sig] }, now: NOW }));
+    const invalid = text(monthPdf({ companyName: "F", person, data: { ...base, signatures: [{ ...sig, valid: false }] }, now: NOW }));
+    expect(lines(valid)).toBe(lines(none) + 2); // zwei Segmente
+    expect(valid).toContain("(Mia, 14.12.2026)");
+    expect(lines(invalid)).toBe(lines(none));
+    expect(invalid).toContain("Ung\xFCltig");
   });
   it("unbekannte Zeichen werden zu ?, nicht zu kaputtem PDF", () => {
     const pdf = new Pdf();

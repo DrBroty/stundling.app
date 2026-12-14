@@ -107,17 +107,32 @@ export function monthPdf(opts: { companyName: string; person: Person; data: Mont
   pdf.text(L, y, `Soll: ${fmtMinutes(data.settings.weeklyMinutes)} pro Woche, Montag bis Freitag. Feiertage und Urlaub sind noch nicht eingerechnet.`, 8);
   y += ROW + 10;
 
-  need(8);
+  need(12);
   if (data.approval) {
     pdf.text(L, y, `Freigegeben am ${dt.format(data.approval.approvedAt)}${data.approval.approvedByName ? ` von ${data.approval.approvedByName}` : ""}`, 10, true);
   } else {
     pdf.text(L, y, "Noch nicht freigegeben", 10, true);
   }
-  y += 40;
-  pdf.line(L, y, L + 200, y);
-  pdf.line(R - 200, y, R, y);
-  pdf.text(L, y + 12, "Datum, Unterschrift Mitarbeiter", 8);
-  pdf.text(R - 200, y + 12, "Datum, Unterschrift Leitung", 8);
+  y += 70;
+  const slot = (x: number, role: "employee" | "lead", label: string) => {
+    pdf.line(x, y, x + 200, y);
+    pdf.text(x, y + 12, label, 8);
+    const sig = data.signatures.find((s) => s.role === role);
+    if (!sig) return;
+    if (!sig.valid) {
+      pdf.text(x, y - 8, "Ungültig: Einträge wurden nach der Unterschrift geändert", 7);
+      return;
+    }
+    const k = 0.22; // Zeichenfläche 600x200 → 132x44 pt
+    for (const stroke of sig.strokes) {
+      for (let i = 1; i < stroke.length; i++) {
+        pdf.line(x + 6 + stroke[i - 1][0] * k, y - 48 + stroke[i - 1][1] * k, x + 6 + stroke[i][0] * k, y - 48 + stroke[i][1] * k, 1.2);
+      }
+    }
+    pdf.text(x, y + 22, `${sig.signerName ?? "Unterschrift"}, ${fmtDay(localDay(sig.signedAt))}`, 8);
+  };
+  slot(L, "employee", "Datum, Unterschrift Mitarbeiter");
+  slot(R - 200, "lead", "Datum, Unterschrift Leitung");
 
   const total = pdf.pageCount;
   for (let i = 0; i < total; i++) {
