@@ -107,6 +107,8 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
                           : <span>{fmtTime(e.startedAt)}– läuft</span>}
                         {e.breakSeconds > 0 && <span className="muted"> · {Math.round(e.breakSeconds / 60)} min Pause</span>}
                         {e.source === "manual" && <span className="muted"> · nachgetragen</span>}
+                        {e.timeFlag && <span className="badge warn" style={{ marginLeft: ".4rem" }} title="Die Gerätezeit wich vom Server ab oder die Uhr wurde zurückgestellt. Bitte prüfen.">Zeit unsicher</span>}
+                        {e.offline && !e.timeFlag && <span className="muted" title="Ohne Verbindung gestempelt"> · offline</span>}
                       </div>
                     ))}
                   </td>
