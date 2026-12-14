@@ -1,0 +1,156 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { asUser, getPool } from "@/lib/db";
+import { requireUser } from "@/lib/session";
+import { AppError } from "@/lib/service";
+import {
+  copyWeek, createLocation, createShift, createTemplate, deleteLocation, deleteShift, deleteTemplate, listTemplates, moveShift,
+  setPublished, updateShift, type ShiftInput,
+} from "@/lib/plan";
+import type { FormState } from "./actions";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+
+function fail(e: unknown): { error: string } {
+  if (e instanceof AppError) return { error: e.message };
+  console.error(e);
+  return { error: "Unerwarteter Fehler" };
+}
+
+const refresh = () => revalidatePath("/app/plan", "layout");
+
+function shiftInput(f: FormData): ShiftInput {
+  return {
+    day: str(f, "day"), start: str(f, "start"), end: str(f, "end"), breakMinutes: Number(str(f, "breakMinutes") || "0"),
+    userId: str(f, "userId") || null, locationId: str(f, "locationId") || null, title: str(f, "title"), note: str(f, "note"),
+  };
+}
+
+export async function createShiftAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    const companyId = str(f, "companyId");
+    const input = shiftInput(f);
+    const templateId = str(f, "templateId");
+    const weekdays = f.getAll("wd").map((x) => Number(x)).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
+    const untilDay = str(f, "untilDay");
+    const n = await asUser(getPool(), user.id, async (c) => {
+      if (templateId) {
+        const t = (await listTemplates(c, companyId)).find((x) => x.id === templateId);
+        if (!t) throw new AppError("invalid", "Vorlage nicht gefunden");
+        input.start = t.start;
+        input.end = t.end;
+        input.breakMinutes = t.breakMinutes;
+        if (!input.title) input.title = t.name;
+        if (!input.locationId) input.locationId = t.locationId;
+      }
+      return createShift(c, user.id, companyId, input, weekdays.length && untilDay ? { weekdays, untilDay } : undefined);
+    });
+    refresh();
+    return { ok: n === 1 ? "Schicht angelegt (Entwurf)." : `${n} Schichten angelegt (Entwurf).` };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function updateShiftAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await asUser(getPool(), user.id, (c) => updateShift(c, str(f, "companyId"), str(f, "shiftId"), shiftInput(f)));
+    refresh();
+    return { ok: "Gespeichert." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function deleteShiftAction(_: FormState, f: FormData): Promise<FormState> {
+  const companyId = str(f, "companyId");
+  try {
+    const user = await requireUser();
+    const scope = str(f, "scope") === "series" ? "series" : "one";
+    await asUser(getPool(), user.id, (c) => deleteShift(c, companyId, str(f, "shiftId"), scope));
+    refresh();
+  } catch (e) {
+    return fail(e);
+  }
+  redirect(`/app/plan?firma=${companyId}&woche=${encodeURIComponent(str(f, "woche"))}`);
+}
+
+/** Verschieben per Ziehen oder Tippen (aufgerufen von der Plantafel). */
+export async function moveShiftAction(companyId: string, shiftId: string, userId: string | null, day: string): Promise<{ error?: string }> {
+  try {
+    const user = await requireUser();
+    await asUser(getPool(), user.id, (c) => moveShift(c, companyId, shiftId, { userId, day }));
+    refresh();
+    return {};
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function publishWeekAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    const publish = str(f, "publish") === "1";
+    const n = await asUser(getPool(), user.id, (c) => setPublished(c, str(f, "companyId"), str(f, "woche"), 7, publish, str(f, "ort") || null));
+    refresh();
+    if (n === 0) return { ok: publish ? "Alles war schon veröffentlicht." : "Nichts zurückzunehmen." };
+    return { ok: publish ? `${n} Schichten veröffentlicht. Mitarbeiter sehen sie jetzt.` : `${n} Schichten zurückgenommen (wieder Entwurf).` };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function copyWeekAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    const r = await asUser(getPool(), user.id, (c) =>
+      copyWeek(c, user.id, str(f, "companyId"), str(f, "woche"), str(f, "target"), Number(str(f, "weeks") || "1"), str(f, "ort") || null),
+    );
+    refresh();
+    return { ok: `${r.created} Schichten kopiert (Entwurf).${r.open ? ` ${r.open} davon ohne Person, weil sie sich überschnitten hätten.` : ""}` };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function createLocationAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await asUser(getPool(), user.id, (c) => createLocation(c, str(f, "companyId"), str(f, "name")));
+    refresh();
+    return { ok: "Standort angelegt." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function deleteLocationAction(f: FormData) {
+  const user = await requireUser();
+  await asUser(getPool(), user.id, (c) => deleteLocation(c, str(f, "companyId"), str(f, "id"))).catch(console.error);
+  refresh();
+}
+
+export async function createTemplateAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await asUser(getPool(), user.id, (c) =>
+      createTemplate(c, str(f, "companyId"), {
+        name: str(f, "name"), start: str(f, "start"), end: str(f, "end"), breakMinutes: Number(str(f, "breakMinutes") || "0"), locationId: str(f, "locationId") || null,
+      }),
+    );
+    refresh();
+    return { ok: "Vorlage angelegt." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function deleteTemplateAction(f: FormData) {
+  const user = await requireUser();
+  await asUser(getPool(), user.id, (c) => deleteTemplate(c, str(f, "companyId"), str(f, "id"))).catch(console.error);
+  refresh();
+}
