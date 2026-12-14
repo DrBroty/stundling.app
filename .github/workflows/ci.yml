@@ -25,6 +25,9 @@ jobs:
       APP_URL: http://localhost:3000
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Repo nutzt SHA-256: der Merge-Commit (refs/pull/N/merge) ist nicht abrufbar, daher Branch direkt holen.
+          ref: ${{ github.head_ref || github.ref_name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
