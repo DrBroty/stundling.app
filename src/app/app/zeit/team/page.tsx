@@ -45,6 +45,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         <strong>{MONTH_NAMES[mm - 1]} {y}</strong>
         <Link className="btn small" href={q(shiftMonth(month, 1))}>Weiter →</Link>
       </div>
+      <p className="muted"><Link href={`/app/mitarbeiter?firma=${current.companyId}`}>Mitarbeiter-Stammdaten, Wochenstunden und Urlaub</Link></p>
       <p className="muted">{open === 0 ? "Alles freigegeben." : `${open} ${open === 1 ? "Person wartet" : "Personen warten"} auf Freigabe.`}{!monthEnded && " Freigabe ist erst nach Monatsende möglich."}</p>
       <div className="card tablewrap">
         <table>

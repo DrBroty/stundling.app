@@ -1,0 +1,84 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { asUser, getPool } from "@/lib/db";
+import { requireUser } from "@/lib/session";
+import { canSeeMembers, ROLE_LABEL } from "@/lib/roles";
+import { getMemberships } from "@/lib/service";
+import { getEmployment } from "@/lib/employment";
+import { getSettings } from "@/lib/worktime";
+import { fmtDays, vacationBalance } from "@/lib/absence";
+import { fmtDay, localDay } from "@/lib/time";
+import { ActionForm } from "@/components/ActionForm";
+import { saveEmploymentAction } from "../../../profile-actions";
+
+export const metadata = { title: "Mitarbeiter" };
+export const dynamic = "force-dynamic";
+
+const dec = (n: number) => String(n).replace(".", ",");
+
+export default async function Person({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ firma?: string }> }) {
+  const user = await requireUser();
+  const { id } = await params;
+  const { firma } = await searchParams;
+  const year = Number(localDay(new Date()).slice(0, 4));
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const data = await asUser(getPool(), user.id, async (c) => {
+    const ms = await getMemberships(c, user.id);
+    const current = ms.find((m) => m.companyId === firma) ?? ms[0];
+    if (!current || !canSeeMembers(current.role)) return null;
+    const e = await getEmployment(c, current.companyId, id, year);
+    if (!e) return undefined;
+    return { current, e, settings: await getSettings(c, current.companyId, id), b: await vacationBalance(c, current.companyId, id, year) };
+  });
+  if (data === null) redirect("/app");
+  if (!data) notFound();
+  const { current, e, settings, b } = data;
+  const cid = current.companyId;
+  const addr = [e.street, [e.zip, e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  return (
+    <>
+      <p className="muted" style={{ margin: 0 }}><Link href={`/app/mitarbeiter?firma=${cid}`}>← Alle Mitarbeiter</Link></p>
+      <h1>{e.name}</h1>
+      <p className="muted row" style={{ gap: ".5rem" }}>{e.email}<span className="badge">{ROLE_LABEL[e.role]}</span></p>
+      <div className="cards-two">
+        <section className="card">
+          <h2>Persönliche Daten</h2>
+          <p className="muted hint">Trägt die Person selbst im Konto ein. Hier nur lesbar.</p>
+          <ul className="list">
+            <li><span className="muted">Anschrift</span><br />{addr || "–"}</li>
+            <li><span className="muted">Telefon</span><br />{e.phone || "–"}</li>
+            <li><span className="muted">Geburtsdatum</span><br />{e.birthday ? fmtDay(e.birthday) : "–"}</li>
+          </ul>
+        </section>
+
+        <section className="card">
+          <h2>Vertrag und Urlaub</h2>
+          <p className="muted hint">Urlaub {year}: {fmtDays(b.remaining)} frei ({fmtDays(b.taken)} genommen, {fmtDays(b.planned)} beantragt).</p>
+          <ActionForm action={saveEmploymentAction} submit="Speichern">
+            <input type="hidden" name="companyId" value={cid} /><input type="hidden" name="userId" value={e.userId} /><input type="hidden" name="year" value={year} />
+            <label htmlFor="weeklyHours">Wochenstunden</label>
+            <input id="weeklyHours" name="weeklyHours" inputMode="decimal" required defaultValue={dec(e.weeklyMinutes / 60)} />
+            <label htmlFor="vacationDays">Urlaubstage pro Jahr</label>
+            <input id="vacationDays" name="vacationDays" inputMode="decimal" required defaultValue={dec(e.vacationDays)} />
+            <label htmlFor="carryover">Resturlaub aus {year - 1} (Tage)</label>
+            <input id="carryover" name="carryover" inputMode="decimal" defaultValue={dec(e.carryover)} />
+            <label htmlFor="entryDate">Eintrittsdatum</label>
+            <input id="entryDate" name="entryDate" type="date" defaultValue={e.entryDate ?? ""} />
+            <label htmlFor="startDay">Zeiterfassung zählt ab</label>
+            <input id="startDay" name="startDay" type="date" required defaultValue={settings?.startDay ?? localDay(new Date())} />
+            <label htmlFor="balanceStartHours">Startsaldo Überstunden (Stunden)</label>
+            <input id="balanceStartHours" name="balanceStartHours" inputMode="decimal" defaultValue={dec((e.balanceStartMinutes) / 60)} />
+            <label htmlFor="personnelNo">Personalnummer</label>
+            <input id="personnelNo" name="personnelNo" maxLength={40} defaultValue={e.personnelNo} />
+            <label htmlFor="jobTitle">Position</label>
+            <input id="jobTitle" name="jobTitle" maxLength={80} defaultValue={e.jobTitle} />
+          </ActionForm>
+        </section>
+      </div>
+      <p className="row">
+        <Link className="btn" href={`/app/zeit/monat?firma=${cid}&person=${e.userId}`}>Monatsübersicht ansehen</Link>
+        <Link className="btn" href={`/app/zeit/team?firma=${cid}`}>Rolle ändern oder entfernen</Link>
+      </p>
+    </>
+  );
+}

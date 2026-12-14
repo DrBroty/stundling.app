@@ -5,13 +5,16 @@ import { listPasskeys } from "@/lib/webauthn";
 import Link from "next/link";
 import { getMemberships } from "@/lib/service";
 import { ROLE_LABEL } from "@/lib/roles";
-import { listSessions } from "@/lib/account";
+import { getEmployment } from "@/lib/employment";
+import { fmtMinutes, localDay } from "@/lib/time";
+import { getProfile, listSessions } from "@/lib/account";
 import { PasskeyAdd } from "@/components/Passkey";
 import { ActionForm } from "@/components/ActionForm";
 import {
   changePasswordAction, deleteAccountAction, deletePasskeyAction, logoutAction, requestEmailChangeAction,
-  revokeOtherSessionsAction, revokeSessionAction, updateNameAction,
+  revokeOtherSessionsAction, revokeSessionAction,
 } from "../../actions";
+import { updateProfileAction } from "../../profile-actions";
 
 export const metadata = { title: "Konto" };
 export const dynamic = "force-dynamic";
@@ -20,11 +23,17 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
   const user = await requireUser();
   const { email } = await searchParams;
   const token = (await cookies()).get(SESSION_COOKIE)?.value ?? null;
-  const { passkeys, sessions, memberships } = await asUser(getPool(), user.id, async (c) => ({
-    passkeys: await listPasskeys(c, user.id),
-    sessions: await listSessions(c, user.id, token),
-    memberships: await getMemberships(c, user.id),
-  }));
+  const year = Number(localDay(new Date()).slice(0, 4));
+  const { passkeys, sessions, memberships, profile, contracts } = await asUser(getPool(), user.id, async (c) => {
+    const ms = await getMemberships(c, user.id);
+    return {
+      passkeys: await listPasskeys(c, user.id),
+      sessions: await listSessions(c, user.id, token),
+      memberships: ms,
+      profile: await getProfile(c, user.id),
+      contracts: new Map(await Promise.all(ms.map(async (m) => [m.companyId, await getEmployment(c, m.companyId, user.id, year)] as const))),
+    };
+  });
   const when = (d: Date) => new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(d);
   return (
     <>
@@ -33,12 +42,23 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
       {email === "fehler" && <p className="error" role="alert">Der Link ist ungültig oder abgelaufen. Bitte die Änderung neu anfordern.</p>}
       <div className="grid">
         <section className="card">
-          <h2>Profil</h2>
+          <h2>Persönliche Daten</h2>
           <p className="muted">{user.email}</p>
-          <ActionForm action={updateNameAction} submit="" auto>
+          <ActionForm action={updateProfileAction} submit="" auto>
             <label htmlFor="name">Name</label>
-            <input id="name" name="name" defaultValue={user.name} autoComplete="name" maxLength={100} required />
+            <input id="name" name="name" defaultValue={profile.name} autoComplete="name" maxLength={100} required />
+            <label htmlFor="street">Straße und Nummer</label>
+            <input id="street" name="street" defaultValue={profile.street} autoComplete="street-address" maxLength={120} />
+            <div className="row" style={{ gap: ".75rem", alignItems: "flex-start" }}>
+              <div style={{ flex: "0 0 7rem" }}><label htmlFor="zip">PLZ</label><input id="zip" name="zip" defaultValue={profile.zip} autoComplete="postal-code" inputMode="numeric" maxLength={10} /></div>
+              <div style={{ flex: 1 }}><label htmlFor="city">Ort</label><input id="city" name="city" defaultValue={profile.city} autoComplete="address-level2" maxLength={80} /></div>
+            </div>
+            <label htmlFor="phone">Telefon</label>
+            <input id="phone" name="phone" type="tel" defaultValue={profile.phone} autoComplete="tel" maxLength={40} />
+            <label htmlFor="birthday">Geburtsdatum</label>
+            <input id="birthday" name="birthday" type="date" defaultValue={profile.birthday} autoComplete="bday" />
           </ActionForm>
+          <p className="muted hint">Alles außer dem Namen ist freiwillig. Leitung und Inhaber Ihrer Firmen sehen diese Daten (z. B. für Lohn und Verträge), Kollegen nicht.</p>
           <form action={logoutAction} style={{ marginTop: "1rem" }}><button>Abmelden</button></form>
         </section>
 
@@ -47,7 +67,9 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
           <ul className="list">
             {memberships.map((m) => (
               <li key={m.companyId} className="row between">
-                <span>{m.companyName} <span className="badge">{ROLE_LABEL[m.role]}</span></span>
+                <span>{m.companyName} <span className="badge">{ROLE_LABEL[m.role]}</span>
+                  {contracts.get(m.companyId) && <span className="muted hint" style={{ display: "block", margin: 0 }}>{fmtMinutes(contracts.get(m.companyId)!.weeklyMinutes)} pro Woche · {contracts.get(m.companyId)!.vacationDays} Urlaubstage</span>}
+                </span>
                 <Link className="btn small" href={`/app/firma?firma=${m.companyId}`}>Verwalten</Link>
               </li>
             ))}

@@ -18,6 +18,32 @@ export function deviceLabel(ua: string | null | undefined): string {
   return os ? `${browser} auf ${os}` : browser;
 }
 
+const profileSchema = z.object({
+  name: nameSchema,
+  street: z.string().trim().max(120, "Straße ist zu lang"),
+  zip: z.string().trim().max(10, "PLZ ist zu lang"),
+  city: z.string().trim().max(80, "Ort ist zu lang"),
+  phone: z.string().trim().max(40, "Telefon ist zu lang"),
+  birthday: z.string().trim().refine((d) => d === "" || (/^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && d >= "1900-01-01" && d <= new Date().toISOString().slice(0, 10)), "Geburtsdatum ungültig"),
+});
+export type Profile = z.infer<typeof profileSchema>;
+
+/** Persönliche Daten der angemeldeten Person. Leitung und Inhaber ihrer Firmen sehen sie. */
+export async function updateProfile(db: Db, userId: string, input: Profile) {
+  const p = profileSchema.safeParse(input);
+  if (!p.success) throw new AppError("invalid", firstError(p.error));
+  await db.query(
+    "update users set name=$2, street=$3, zip=$4, city=$5, phone=$6, birthday=$7 where id=$1",
+    [userId, p.data.name, p.data.street, p.data.zip, p.data.city, p.data.phone, p.data.birthday || null],
+  );
+}
+
+export async function getProfile(db: Db, userId: string): Promise<Profile> {
+  const r = await db.query("select name, street, zip, city, phone, birthday::text as birthday from users where id=$1", [userId]);
+  const x = r.rows[0];
+  return { name: x.name, street: x.street, zip: x.zip, city: x.city, phone: x.phone, birthday: x.birthday ?? "" };
+}
+
 export async function updateName(db: Db, userId: string, nameRaw: string) {
   const n = nameSchema.safeParse(nameRaw);
   if (!n.success) throw new AppError("invalid", firstError(n.error));
@@ -132,7 +158,7 @@ export async function deleteAccount(db: Db, userId: string, password: string): P
   await db.query("delete from password_resets where user_id=$1", [userId]);
   await db.query("delete from invitations where invited_by=$1 and accepted_at is null", [userId]);
   await db.query(
-    "update users set name='Gelöschte Person', email=$2, password_hash=null where id=$1",
+    "update users set name='Gelöschte Person', email=$2, password_hash=null, street='', zip='', city='', phone='', birthday=null where id=$1",
     [userId, `geloescht-${userId}@geloescht.invalid`],
   );
   return { companiesDeleted: alone.rows.length };
@@ -143,7 +169,7 @@ export async function exportOwnData(db: Db, userId: string) {
   const q = async (sql: string) => (await db.query(sql, [userId])).rows;
   return {
     erstellt: new Date().toISOString(),
-    konto: (await q("select id, email, name, created_at from users where id=$1"))[0],
+    konto: (await q("select id, email, name, street, zip, city, phone, birthday, created_at from users where id=$1"))[0],
     firmen: await q(
       `select c.name, m.role as rolle, m.created_at as beigetreten from memberships m join companies c on c.id=m.company_id where m.user_id=$1`,
     ),

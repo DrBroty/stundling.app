@@ -11,7 +11,7 @@ import {
   createPasswordReset, loginWithPassword, registerOwner, removeMember, resetPassword, revokeInvitation,
 } from "@/lib/service";
 import { deletePasskey } from "@/lib/webauthn";
-import { changePassword, confirmEmailChange, deleteAccount, requestEmailChange, revokeOtherSessions, revokeSession, updateName } from "@/lib/account";
+import { changePassword, confirmEmailChange, deleteAccount, requestEmailChange, revokeOtherSessions, revokeSession } from "@/lib/account";
 import { hashToken } from "@/lib/crypto";
 import { SESSION_COOKIE } from "@/lib/session";
 import { appUrl, emailChangeLink, inviteLink, mailTexts, resetLink, sendMail } from "@/lib/mail";
@@ -195,17 +195,6 @@ async function currentSessionId(userId: string): Promise<string | null> {
   if (!t) return null;
   const r = await asUser(getPool(), userId, (c) => c.query("select id from sessions where token_hash=$1 and user_id=$2", [hashToken(t), userId]));
   return r.rows[0]?.id ?? null;
-}
-
-export async function updateNameAction(_: FormState, f: FormData): Promise<FormState> {
-  try {
-    const user = await requireUser();
-    await asUser(getPool(), user.id, (c) => updateName(c, user.id, str(f, "name")));
-    revalidatePath("/app", "layout");
-    return { ok: "Name gespeichert." };
-  } catch (e) {
-    return fail(e);
-  }
 }
 
 export async function changePasswordAction(_: FormState, f: FormData): Promise<FormState> {
