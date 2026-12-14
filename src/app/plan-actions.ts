@@ -9,6 +9,7 @@ import {
   copyWeek, createLocation, createShift, createTemplate, deleteLocation, deleteShift, deleteTemplate, listTemplates, moveShift,
   setPublished, updateShift, type ShiftInput,
 } from "@/lib/plan";
+import { createRule, deleteRule } from "@/lib/rules";
 import type { FormState } from "./actions";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -152,5 +153,28 @@ export async function createTemplateAction(_: FormState, f: FormData): Promise<F
 export async function deleteTemplateAction(f: FormData) {
   const user = await requireUser();
   await asUser(getPool(), user.id, (c) => deleteTemplate(c, str(f, "companyId"), str(f, "id"))).catch(console.error);
+  refresh();
+}
+
+export async function createRuleAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    const num = (k: string) => Number(str(f, k).replace(",", "."));
+    await asUser(getPool(), user.id, (c) =>
+      createRule(c, user.id, str(f, "companyId"), {
+        name: str(f, "name"), locationId: str(f, "locationId") || null, children: num("children"), ratio: num("ratio"),
+        from: str(f, "from"), to: str(f, "to"), weekdays: f.getAll("wd").map(Number), minQualified: Number(str(f, "minQualified") || "0"),
+      }),
+    );
+    refresh();
+    return { ok: "Regel angelegt." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function deleteRuleAction(f: FormData) {
+  const user = await requireUser();
+  await asUser(getPool(), user.id, (c) => deleteRule(c, user.id, str(f, "companyId"), str(f, "id"))).catch(console.error);
   refresh();
 }

@@ -12,8 +12,12 @@ import {
   copyWeekAction, createLocationAction, createShiftAction, createTemplateAction, deleteLocationAction, deleteTemplateAction, publishWeekAction,
 } from "../../plan-actions";
 import { ZeitNav } from "../zeit/nav";
+import { coverage, freeSpringers, requiredStaff, type StaffShift } from "@/lib/staffing";
+import { listRules, listStaffInfo } from "@/lib/rules";
+import { teamAbsences } from "@/lib/absence";
+import { createRuleAction, deleteRuleAction } from "../../plan-actions";
 
-const VIEWS = [["plan", "Plan"], ["schicht", "Schicht anlegen"], ["woche", "Woche"], ["vorlagen", "Vorlagen"], ["orte", "Standorte"]] as const;
+const VIEWS = [["plan", "Plan"], ["schicht", "Schicht anlegen"], ["woche", "Woche"], ["vorlagen", "Vorlagen"], ["besetzung", "Besetzung"], ["orte", "Standorte"]] as const;
 
 export const metadata = { title: "Dienstplan" };
 export const dynamic = "force-dynamic";
@@ -41,10 +45,18 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       lead ? listTemplates(c, current.companyId) : Promise.resolve([]),
       lead ? Promise.resolve([]) : listMyUpcoming(c, user.id, now, 8),
     ]);
-    return { memberships, current, lead, locations, ort, people, shifts, templates, mine };
+    const besetzung = lead && sp.ansicht === "besetzung"
+      ? {
+          rules: await listRules(c, current.companyId),
+          info: await listStaffInfo(c, current.companyId),
+          shifts: ort ? await listShifts(c, current.companyId, monday, 7, null) : shifts,
+          away: await teamAbsences(c, current.companyId, monday, addDays(monday, 6)),
+        }
+      : null;
+    return { memberships, current, lead, locations, ort, people, shifts, templates, mine, besetzung };
   });
   if (!data) return <div className="card"><p>Sie gehören noch zu keiner Firma. <Link href="/app">Zur Übersicht</Link></p></div>;
-  const { current, lead, locations, ort, people, shifts, templates, mine } = data;
+  const { current, lead, locations, ort, people, shifts, templates, mine, besetzung } = data;
   const view = lead && VIEWS.some(([k]) => k === sp.ansicht) ? sp.ansicht! : "plan";
 
   const locName = new Map(locations.map((l) => [l.id, l.name]));
@@ -225,6 +237,110 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             </section>
         </div>
       )}
+
+      {view === "besetzung" && besetzung && (() => {
+        const { rules, info, away } = besetzung;
+        const staff: StaffShift[] = besetzung.shifts.map((s) => ({ userId: s.userId, start: s.startsAt, end: s.endsAt, locationId: s.locationId }));
+        const absentOn = (d: string) => new Set(away.filter((a) => a.from <= d && a.to >= d).map((a) => a.userId));
+        const cells = rules.map((r) => ({ r, days: days.map((d) => ({ d, c: coverage(r, d.day, staff, { qualified: info.qualified, absent: absentOn(d.day) }) })) }));
+        const problems = cells.flatMap(({ r, days: ds }) => ds.flatMap(({ d, c }) => c.gaps.map((g) => ({ r, d, g }))));
+        return (
+          <>
+            <div className="week-nav">
+              <Link className="btn small" href={q({ woche: addDays(monday, -7) })}>← Vorwoche</Link>
+              <strong>KW {isoWeek(monday)} · {fmtDay(monday)} – {fmtDay(addDays(monday, 6))}</strong>
+              <Link className="btn small" href={q({ woche: addDays(monday, 7) })}>Folgewoche →</Link>
+            </div>
+            {rules.length === 0 ? (
+              <p className="muted">Noch keine Regel. Legen Sie unten fest, wie viele Kinder (oder Bewohner) in welcher Zeit betreut werden und wie viele je Kraft. Der Plan zeigt dann Lücken.</p>
+            ) : (
+              <>
+                <div className="card tablewrap">
+                  <table>
+                    <thead><tr><th>Regel</th>{days.map((d) => <th key={d.day} className={d.today ? "today" : undefined}>{d.label}</th>)}</tr></thead>
+                    <tbody>
+                      {cells.map(({ r, days: ds }) => (
+                        <tr key={r.id}>
+                          <td><strong>{r.name}</strong><br /><span className="muted">{r.children} Kinder, 1:{String(r.ratio).replace(".", ",")} · {r.from}–{r.to}{r.locationId && locName.get(r.locationId) ? ` · ${locName.get(r.locationId)}` : ""}</span></td>
+                          {ds.map(({ d, c }) => (
+                            <td key={d.day}>{!c.applies ? <span className="muted">–</span> : c.ok ? <span className="badge">Besetzt</span> : <span className="badge warn">{c.gaps.length} {c.gaps.length === 1 ? "Lücke" : "Lücken"}</span>}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {problems.length > 0 && (
+                  <section className="card" style={{ marginTop: "1rem" }}>
+                    <h2>Lücken in dieser Woche</h2>
+                    <ul className="list">
+                      {problems.map(({ r, d, g }, i) => {
+                        const free = freeSpringers(d.day, g, staff, info.springers, absentOn(d.day)).map((u) => info.names.get(u) ?? "");
+                        return (
+                          <li key={i}>
+                            <strong>{d.label}</strong> · {r.name} · {g.from}–{g.to}: {g.have} von {g.need} Kräften
+                            {g.qualNeed > 0 && <>, Fachkräfte {g.qualHave} von {g.qualNeed}</>}
+                            <br /><span className="muted">{free.length > 0 ? `Springer frei: ${free.join(", ")}` : "Kein Springer frei."}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                )}
+              </>
+            )}
+            <div className="cards-two" style={{ marginTop: "1rem" }}>
+              <section className="card">
+                <h2>Regeln</h2>
+                <ul className="list">
+                  {rules.map((r) => (
+                    <li key={r.id} className="row between">
+                      <span>{r.name} <span className="muted">{r.children} Kinder, {requiredStaff(r.children, r.ratio)} Kräfte nötig{r.minQualified > 0 ? `, davon ${r.minQualified} Fachkraft` : ""}</span></span>
+                      <form action={deleteRuleAction}>
+                        <input type="hidden" name="companyId" value={current.companyId} /><input type="hidden" name="id" value={r.id} />
+                        <button className="small danger">Löschen</button>
+                      </form>
+                    </li>
+                  ))}
+                  {rules.length === 0 && <li className="muted">Noch keine Regel.</li>}
+                </ul>
+                <p className="muted hint">Wer Fachkraft oder Springer ist, stellen Sie unter Mitarbeiter ein. Abwesende (Urlaub, krank) zählen nicht mit.</p>
+              </section>
+              <section className="card">
+                <h2>Regel anlegen</h2>
+                <ActionForm action={createRuleAction} submit="Regel anlegen">
+                  <input type="hidden" name="companyId" value={current.companyId} />
+                  <label htmlFor="r-name">Name (z. B. Krippe Gruppe 1)</label>
+                  <input id="r-name" name="name" required maxLength={80} />
+                  {locations.length > 0 && (
+                    <>
+                      <label htmlFor="r-loc">Standort</label>
+                      <select id="r-loc" name="locationId" defaultValue=""><option value="">Alle Standorte</option>{locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
+                    </>
+                  )}
+                  <div className="two">
+                    <div><label htmlFor="r-children">Kinder (oder Bewohner)</label><input id="r-children" name="children" type="number" min={0} max={500} required defaultValue={10} /></div>
+                    <div><label htmlFor="r-ratio">Je Kraft</label><input id="r-ratio" name="ratio" inputMode="decimal" required defaultValue="10" /></div>
+                  </div>
+                  <div className="two">
+                    <div><label htmlFor="r-from">Von</label><input id="r-from" name="from" type="time" required defaultValue="07:00" /></div>
+                    <div><label htmlFor="r-to">Bis</label><input id="r-to" name="to" type="time" required defaultValue="16:00" /></div>
+                  </div>
+                  <label htmlFor="r-minq">Davon mindestens Fachkräfte</label>
+                  <input id="r-minq" name="minQualified" type="number" min={0} max={100} defaultValue={0} />
+                  <fieldset style={{ border: 0, padding: 0, margin: ".75rem 0 0" }}>
+                    <legend style={{ fontWeight: 600, padding: 0 }}>Wochentage</legend>
+                    <div className="days-check">
+                      {[1, 2, 3, 4, 5, 6, 0].map((w) => <label key={w}><input type="checkbox" name="wd" value={w} defaultChecked={w >= 1 && w <= 5} />{WEEKDAY_SHORT[w]}</label>)}
+                    </div>
+                  </fieldset>
+                  <p className="muted hint">Die Regeln geben Sie nach dem Betreuungsschlüssel Ihres Bundeslands bzw. Ihrer Einrichtung an. Stundling schlägt keinen Schlüssel vor.</p>
+                </ActionForm>
+              </section>
+            </div>
+          </>
+        );
+      })()}
 
       {view === "orte" && (
         <div className="stack narrowcol">
