@@ -42,3 +42,35 @@ jobs:
       - run: bun run typecheck
       - run: bun run test
       - run: bun run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git fetch --depth=1 origin "${{ github.head_ref || github.ref_name }}"
+          git checkout --detach FETCH_HEAD
+      - name: Docker-Images bauen (Dockerfile prüfen)
+        run: |
+          docker build --target app -t stundling-app:ci .
+          docker build --target migrate -t stundling-migrate:ci .
+
+  # Setzt den Branch "live" auf den getesteten Stand von main. Der Server holt nur "live" (deploy/auto-deploy.sh).
+  live:
+    needs: [check, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: live auf diesen Commit setzen
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git fetch --depth=1 origin "${{ github.sha }}"
+          auth="$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c "http.extraheader=Authorization: Basic $auth" push --force origin FETCH_HEAD:refs/heads/live

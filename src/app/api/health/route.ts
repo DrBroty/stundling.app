@@ -10,8 +10,8 @@ export async function GET() {
   try {
     pool = getPool();
   } catch {
-    return NextResponse.json({ ok: false }, { status: 503, headers: { "cache-control": "no-store" } });
+    return NextResponse.json({ ok: false, commit: process.env.GIT_SHA ?? "unknown" }, { status: 503, headers: { "cache-control": "no-store" } });
   }
   const r = await checkHealth(pool);
-  return NextResponse.json(r.body, { status: r.status, headers: { "cache-control": "no-store" } });
+  return NextResponse.json({ ...r.body, commit: process.env.GIT_SHA ?? "unknown" }, { status: r.status, headers: { "cache-control": "no-store" } });
 }

@@ -1,0 +1,11 @@
+# Automatisches HTTPS. Welche Farbe online ist, steht in aktiv.caddy (schreibt blau-gruen.sh).
+import /etc/caddy/aktiv.caddy
+
+{$APP_HOST}, {$WEB_HOST} {
+	encode zstd gzip
+	import app_ziel
+}
+
+www.{$WEB_HOST} {
+	redir https://{$WEB_HOST}{uri} permanent
+}

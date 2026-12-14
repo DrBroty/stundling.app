@@ -1,0 +1,29 @@
+# Zwei Ziele: "app" (Next.js, läuft unter Node) und "migrate" (Migrationen mit Bun).
+FROM oven/bun:1 AS deps
+WORKDIR /w
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
+
+FROM deps AS build
+COPY . .
+ARG GIT_SHA=unknown
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN bun run build
+
+FROM deps AS migrate
+COPY scripts ./scripts
+COPY src/lib/migrate.ts ./src/lib/migrate.ts
+COPY migrations ./migrations
+CMD ["bun", "scripts/migrate.ts"]
+
+FROM node:22-slim AS app
+WORKDIR /app
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+COPY --from=build /w/.next/standalone ./
+COPY --from=build /w/.next/static ./.next/static
+COPY --from=build /w/public ./public
+ARG GIT_SHA=unknown
+ENV GIT_SHA=$GIT_SHA
+USER node
+EXPOSE 3000
+CMD ["node", "server.js"]
