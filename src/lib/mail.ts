@@ -66,12 +66,12 @@ export function mailHtml(o: { titel: string; absaetze: string[]; knopf?: { text:
 <body style="margin:0;padding:24px 12px;background:#f3f4f6;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#ffffff;border-radius:16px;overflow:hidden">
-<tr><td style="background:#0f766e;padding:16px 28px"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="padding-right:12px"><img src="${esc(appUrl())}/icon-192.png" width="40" height="40" alt="" style="display:block;border-radius:10px"></td><td style="font-size:22px;font-weight:700;color:#ffffff;letter-spacing:.2px">Stundling</td></tr></table></td></tr>
+<tr><td style="background:#0f766e;padding:16px 28px"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="padding-right:12px"><img src="${esc(appUrl())}/icon-192.png" width="40" height="40" alt="" style="display:block;border-radius:10px"></td><td style="font-size:22px;font-weight:700;color:#ffffff;letter-spacing:.2px">Stundling<span style="font-weight:400;opacity:.85">.app</span></td></tr></table></td></tr>
 <tr><td style="padding:28px">
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:#111827">${esc(o.titel)}</h1>
 ${p}${knopf}${hinweis}
 </td></tr>
-<tr><td style="padding:16px 28px;background:#f9fafb;font-size:12px;line-height:1.5;color:#6b7280">Stundling · Arbeitszeit, Dienstplan und Urlaub für Teams<br>Fragen? <a href="mailto:kontakt@stundling.app" style="color:#0f766e">kontakt@stundling.app</a></td></tr>
+<tr><td style="padding:16px 28px;background:#f9fafb;font-size:12px;line-height:1.5;color:#6b7280">Stundling.app · Arbeitszeit, Dienstplan und Urlaub für Teams<br>Fragen? <a href="mailto:kontakt@stundling.app" style="color:#0f766e">kontakt@stundling.app</a></td></tr>
 </table></td></tr></table></body></html>`;
 }
 
