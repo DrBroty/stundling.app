@@ -1,6 +1,8 @@
+@font-face { font-family: "Nunito"; font-style: normal; font-weight: 200 1000; font-display: swap; src: url("/fonts/nunito-latin-ext-wght-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Nunito"; font-style: normal; font-weight: 200 1000; font-display: swap; src: url("/fonts/nunito-latin-wght-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 :root {
   --bg: #f6f7f9; --card: #fff; --text: #14181f; --muted: #5b6573; --border: #d9dee6;
-  --primary: #0f766e; --primary-text: #fff; --danger: #c62828; --ok: #1b7f3b; color-scheme: light dark;
+  --primary: #0f766e; --primary-text: #fff; --danger: #c62828; --ok: #1b7f3b; --font-head: "Nunito", system-ui, sans-serif; color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root { --bg: #0e1116; --card: #171b22; --text: #e7ebf1; --muted: #98a2b3; --border: #2b323d;
@@ -11,9 +13,10 @@ body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--bg); c
 a { color: var(--primary); }
 main { max-width: 760px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
 header.top { display: flex; justify-content: space-between; align-items: center; padding: .75rem 1rem; border-bottom: 1px solid var(--border); background: var(--card); }
-header.top .brand { display: inline-flex; align-items: center; gap: .5rem; font-weight: 800; letter-spacing: -.01em; text-decoration: none; color: var(--text); }
+header.top .brand { font-family: var(--font-head); font-size: 1.2rem; display: inline-flex; align-items: center; gap: .5rem; font-weight: 800; letter-spacing: -.01em; text-decoration: none; color: var(--text); }
 footer { text-align: center; color: var(--muted); font-size: .875rem; padding: 2rem 1rem; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; }
+h1, h2, h3 { font-family: var(--font-head); font-weight: 800; letter-spacing: -.01em; }
 h1 { font-size: 1.6rem; margin: 0 0 1rem; } h2 { font-size: 1.2rem; margin: 0 0 .75rem; }
 label { display: block; font-weight: 600; margin: .75rem 0 .25rem; }
 input, select { width: 100%; padding: .65rem .75rem; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
