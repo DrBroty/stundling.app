@@ -7,14 +7,15 @@ import { currentUser } from "@/lib/session";
 
 export const metadata = { title: "Anmelden" };
 
-export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const { next } = await searchParams;
+export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string; reset?: string }> }) {
+  const { next, reset } = await searchParams;
   const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/app";
   if (await currentUser()) redirect(safeNext);
   return (
     <div className="narrow">
       <div className="card">
         <h1>Anmelden</h1>
+        {reset && <p className="ok" role="status">Passwort geändert. Bitte neu anmelden.</p>}
         <PasskeyLogin next={safeNext} />
         <hr style={{ margin: "1.25rem 0", border: 0, borderTop: "1px solid var(--border)" }} />
         <ActionForm action={loginAction} submit="Mit Passwort anmelden">
@@ -25,6 +26,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
           <input id="password" name="password" type="password" autoComplete="current-password" required />
         </ActionForm>
       </div>
+      <p className="muted"><Link href="/forgot">Passwort vergessen?</Link></p>
       <p className="muted">Noch kein Konto? <Link href="/register">Firma anlegen</Link></p>
     </div>
   );

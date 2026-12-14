@@ -1,0 +1,34 @@
+import Link from "next/link";
+import { resetAction } from "../../actions";
+import { ActionForm } from "@/components/ActionForm";
+import { getPool } from "@/lib/db";
+import { isResetTokenValid } from "@/lib/service";
+
+export const metadata = { title: "Neues Passwort", robots: { index: false } };
+
+export default async function Reset({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  if (!(await isResetTokenValid(getPool(), token)))
+    return (
+      <div className="card narrow">
+        <h1>Link ungültig</h1>
+        <p className="muted">Der Link ist abgelaufen oder wurde schon benutzt.</p>
+        <Link className="btn" href="/forgot">Neuen Link anfordern</Link>
+      </div>
+    );
+  return (
+    <div className="narrow">
+      <div className="card">
+        <h1>Neues Passwort</h1>
+        <ActionForm action={resetAction} submit="Passwort speichern">
+          <input type="hidden" name="token" value={token} />
+          <label htmlFor="password">Neues Passwort (mind. 10 Zeichen)</label>
+          <input id="password" name="password" type="password" autoComplete="new-password" minLength={10} required />
+          <label htmlFor="password2">Wiederholen</label>
+          <input id="password2" name="password2" type="password" autoComplete="new-password" minLength={10} required />
+        </ActionForm>
+        <p className="muted">Alle angemeldeten Geräte werden danach abgemeldet.</p>
+      </div>
+    </div>
+  );
+}

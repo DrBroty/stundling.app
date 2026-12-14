@@ -280,3 +280,51 @@ export async function changeRole(db: Db, actorId: string, companyId: string, tar
     throw new AppError("last_owner", "Es muss mindestens ein Inhaber bleiben");
   await db.query("update memberships set role=$3 where company_id=$1 and user_id=$2", [companyId, targetId, role]);
 }
+
+
+export const RESET_MINUTES = 60;
+
+/** Legt einen Reset-Token an. Gibt null zurück, wenn es die Adresse nicht gibt (Aufrufer verrät das nie nach außen). */
+export async function createPasswordReset(db: Db, emailRaw: string): Promise<{ token: string; email: string } | null> {
+  const email = emailSchema.safeParse(emailRaw);
+  if (!email.success) return null;
+  const u = await db.query("select id from auth_user_by_email($1)", [email.data]);
+  const userId: string | undefined = u.rows[0]?.id;
+  if (!userId) return null;
+  await db.query("delete from password_resets where user_id=$1", [userId]);
+  const token = newToken();
+  await db.query(
+    "insert into password_resets(token_hash,user_id,expires_at) values ($1,$2, now() + ($3 || ' minutes')::interval)",
+    [hashToken(token), userId, String(RESET_MINUTES)],
+  );
+  return { token, email: email.data };
+}
+
+export async function isResetTokenValid(db: Db, token: string): Promise<boolean> {
+  const r = await db.query(
+    "select 1 from password_resets where token_hash=$1 and used_at is null and expires_at > now()",
+    [hashToken(token)],
+  );
+  return r.rows.length > 0;
+}
+
+/** Setzt das Passwort, macht den Token unbrauchbar und beendet alle Sitzungen. */
+export async function resetPassword(db: Db, token: string, newPassword: string) {
+  const p = passwordSchema.safeParse(newPassword);
+  if (!p.success) throw new AppError("invalid", firstError(p.error));
+  const hash = await hashPassword(p.data);
+  await inTx(db, async (c) => {
+    const r = await c.query(
+      `update password_resets set used_at=now()
+       where token_hash=$1 and used_at is null and expires_at > now() returning user_id`,
+      [hashToken(token)],
+    );
+    const userId: string | undefined = r.rows[0]?.user_id;
+    if (!userId) throw new AppError("reset_invalid", "Link ungültig oder abgelaufen");
+    await setUser(c, userId);
+    const u = await c.query("update users set password_hash=$2 where id=$1", [userId, hash]);
+    if (u.rowCount !== 1) throw new AppError("reset_invalid", "Link ungültig oder abgelaufen");
+    await c.query("delete from sessions where user_id=$1", [userId]);
+    await c.query("delete from password_resets where user_id=$1", [userId]);
+  });
+}

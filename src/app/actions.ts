@@ -7,11 +7,11 @@ import { asUser, getPool } from "@/lib/db";
 import { rateLimited } from "@/lib/ratelimit";
 import { endSession, requireUser, startSession } from "@/lib/session";
 import {
-  AppError, acceptInvitationAsUser, acceptInvitationNewUser, changeRole, createInvitation,
-  loginWithPassword, registerOwner, removeMember, revokeInvitation,
+  AppError, getMemberships, acceptInvitationAsUser, acceptInvitationNewUser, changeRole, createInvitation,
+  createPasswordReset, loginWithPassword, registerOwner, removeMember, resetPassword, revokeInvitation,
 } from "@/lib/service";
 import { deletePasskey } from "@/lib/webauthn";
-import { inviteLink } from "@/lib/mail";
+import { inviteLink, mailTexts, resetLink, sendMail } from "@/lib/mail";
 import type { Role } from "@/lib/roles";
 
 export type FormState = { error?: string; ok?: string; link?: string } | undefined;
@@ -75,9 +75,16 @@ export async function inviteAction(_: FormState, f: FormData): Promise<FormState
       createInvitation(c, user.id, companyId, { email: str(f, "email"), role }),
     );
     const link = inviteLink(token);
-    console.log(`[Einladung] ${email}: ${link}`);
+    const company = (await getMemberships(getPool(), user.id).catch(() => [])).find((m) => m.companyId === companyId);
+    const sent = await sendMail({ to: email, ...mailTexts.invite(company?.companyName ?? "Ihrem Team", link) }).catch((e) => {
+      console.error("Mailversand fehlgeschlagen", e);
+      return false;
+    });
     revalidatePath("/app");
-    return { ok: `Einladung für ${email} erstellt. Link weitergeben:`, link };
+    return {
+      ok: sent ? `Einladung per E-Mail an ${email} gesendet. Link zum Weitergeben:` : `Einladung für ${email} erstellt. E-Mail-Versand ist nicht aktiv, bitte Link weitergeben:`,
+      link,
+    };
   } catch (e) {
     return fail(e);
   }
@@ -130,4 +137,32 @@ export async function acceptInviteAction(_: FormState, f: FormData): Promise<For
     return fail(e);
   }
   redirect("/app");
+}
+
+export async function forgotAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const email = str(f, "email").trim().toLowerCase();
+    await guard("forgot", email, 3, 15 * 60_000);
+    const r = await createPasswordReset(getPool(), email);
+    if (r) {
+      await sendMail({ to: r.email, ...mailTexts.reset(resetLink(r.token)) }).catch((e) =>
+        console.error("Mailversand fehlgeschlagen", e),
+      );
+    }
+    // Immer dieselbe Antwort, damit niemand herausfinden kann, welche Adressen es gibt.
+    return { ok: "Wenn es ein Konto mit dieser Adresse gibt, haben wir einen Link geschickt." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function resetAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    await guard("reset", "", 10, 15 * 60_000);
+    if (str(f, "password") !== str(f, "password2")) return { error: "Die Passwörter sind nicht gleich" };
+    await resetPassword(getPool(), str(f, "token"), str(f, "password"));
+  } catch (e) {
+    return fail(e);
+  }
+  redirect("/login?reset=1");
 }
