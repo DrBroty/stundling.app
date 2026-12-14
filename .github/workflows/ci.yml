@@ -24,10 +24,13 @@ jobs:
       DATABASE_MIGRATE_URL: postgres://stundling:stundling@localhost:5432/stundling_test
       APP_URL: http://localhost:3000
     steps:
-      - uses: actions/checkout@v4
-        with:
-          # Repo nutzt SHA-256: der Merge-Commit (refs/pull/N/merge) ist nicht abrufbar, daher Branch direkt holen.
-          ref: ${{ github.head_ref || github.ref_name }}
+      # actions/checkout kann (noch) keine SHA-256-Repos. Öffentliches Repo, daher ohne Token.
+      - name: Checkout
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git fetch --depth=1 origin "${{ github.head_ref || github.ref_name }}"
+          git checkout --detach FETCH_HEAD
       - uses: actions/setup-node@v4
         with:
           node-version: 22
