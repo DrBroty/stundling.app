@@ -3,6 +3,10 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import type { FormState } from "@/app/actions";
 import { HoldButton } from "./HoldButton";
 
+function snapshot(form: HTMLFormElement) {
+  return JSON.stringify([...new FormData(form).entries()].filter(([, v]) => typeof v === "string"));
+}
+
 export function ActionForm({
   action, children, submit, className, hold, quiet, auto,
 }: {
@@ -31,20 +35,17 @@ export function ActionForm({
     return () => clearTimeout(t);
   }, [state, auto]);
 
-  function snapshot() {
-    return JSON.stringify([...new FormData(ref.current!).entries()].filter(([, v]) => typeof v === "string"));
-  }
   function save() {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     const form = ref.current;
     if (!form || !form.checkValidity()) return form?.reportValidity();
-    const now = snapshot();
+    const now = snapshot(form);
     if (now === last.current) return;
     last.current = now;
     form.requestSubmit();
   }
-  useEffect(() => { if (auto && ref.current) last.current = snapshot(); }, [auto]);
+  useEffect(() => { if (auto && ref.current) last.current = snapshot(ref.current); }, [auto]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   const autoProps = auto ? {
