@@ -51,19 +51,20 @@ function isUniqueViolation(e: unknown): boolean {
   return typeof e === "object" && e !== null && (e as { code?: string }).code === "23505";
 }
 
-export async function createSession(db: Db, userId: string): Promise<{ token: string; expires: Date }> {
+export async function createSession(db: Db, userId: string, device = ""): Promise<{ token: string; expires: Date }> {
   const token = newToken();
   const expires = new Date(Date.now() + SESSION_DAYS * 86400_000);
-  await db.query("insert into sessions(token_hash, user_id, expires_at) values ($1,$2,$3)", [
+  await db.query("insert into sessions(token_hash, user_id, expires_at, device) values ($1,$2,$3,$4)", [
     hashToken(token),
     userId,
     expires,
+    device.slice(0, 80),
   ]);
   return { token, expires };
 }
 
 export async function deleteSession(db: Db, token: string) {
-  await db.query("delete from sessions where token_hash=$1", [hashToken(token)]);
+  await db.query("select auth_delete_session($1)", [hashToken(token)]);
 }
 
 export type SessionUser = { id: string; email: string; name: string };

@@ -1,12 +1,13 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getPool } from "./db";
+import { deviceLabel } from "./account";
 import { createSession, deleteSession, getSessionUser, SESSION_DAYS, type SessionUser } from "./service";
 
 export const SESSION_COOKIE = "stundling_session";
 
 export async function startSession(userId: string) {
-  const { token, expires } = await createSession(getPool(), userId);
+  const { token, expires } = await createSession(getPool(), userId, deviceLabel((await headers()).get("user-agent")));
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",

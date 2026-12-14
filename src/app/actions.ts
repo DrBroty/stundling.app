@@ -11,7 +11,10 @@ import {
   createPasswordReset, loginWithPassword, registerOwner, removeMember, resetPassword, revokeInvitation,
 } from "@/lib/service";
 import { deletePasskey } from "@/lib/webauthn";
-import { appUrl, inviteLink, mailTexts, resetLink, sendMail } from "@/lib/mail";
+import { changePassword, confirmEmailChange, deleteAccount, requestEmailChange, revokeOtherSessions, revokeSession, updateName } from "@/lib/account";
+import { hashToken } from "@/lib/crypto";
+import { SESSION_COOKIE } from "@/lib/session";
+import { appUrl, emailChangeLink, inviteLink, mailTexts, resetLink, sendMail } from "@/lib/mail";
 import type { Role } from "@/lib/roles";
 
 export type FormState = { error?: string; ok?: string; link?: string } | undefined;
@@ -178,4 +181,97 @@ export async function themeAction() {
   const next = cur === "light" ? "dark" : cur === "dark" ? "auto" : "light";
   jar.set("theme", next, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax", secure: process.env.NODE_ENV === "production" });
   revalidatePath("/", "layout");
+}
+
+// ---------- Nutzerkonto ----------
+
+async function sessionToken(): Promise<string | null> {
+  return (await cookies()).get(SESSION_COOKIE)?.value ?? null;
+}
+
+/** ID der aktuellen Sitzung (damit sie beim Abmelden anderer Geräte bleibt). */
+async function currentSessionId(userId: string): Promise<string | null> {
+  const t = await sessionToken();
+  if (!t) return null;
+  const r = await asUser(getPool(), userId, (c) => c.query("select id from sessions where token_hash=$1 and user_id=$2", [hashToken(t), userId]));
+  return r.rows[0]?.id ?? null;
+}
+
+export async function updateNameAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await asUser(getPool(), user.id, (c) => updateName(c, user.id, str(f, "name")));
+    revalidatePath("/app", "layout");
+    return { ok: "Name gespeichert." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function changePasswordAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await guard("pwchange", user.id, 5, 15 * 60_000);
+    if (str(f, "password") !== str(f, "password2")) return { error: "Die neuen Passwörter sind nicht gleich" };
+    const keep = await currentSessionId(user.id);
+    await asUser(getPool(), user.id, (c) => changePassword(c, user.id, str(f, "current"), str(f, "password"), keep));
+    await sendMail({ to: user.email, ...mailTexts.passwordChanged() }).catch((e) => console.error("Mail fehlgeschlagen", e));
+    revalidatePath("/app/konto");
+    return { ok: "Passwort geändert. Andere Geräte sind abgemeldet." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function requestEmailChangeAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await guard("emailchange", user.id, 5, 15 * 60_000);
+    const r = await asUser(getPool(), user.id, (c) => requestEmailChange(c, user.id, str(f, "email"), str(f, "password")));
+    if (r) await sendMail({ to: r.email, ...mailTexts.emailChange(emailChangeLink(r.token)) }).catch((e) => console.error("Mail fehlgeschlagen", e));
+    // Gleiche Antwort, ob die Adresse frei ist oder nicht (kein Verraten, wer ein Konto hat).
+    return { ok: "Wir haben einen Link an die neue Adresse geschickt. Die Adresse ändert sich erst nach dem Klick." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function confirmEmailAction(f: FormData) {
+  const user = await requireUser();
+  let to = "/app/konto?email=ok";
+  try {
+    const r = await asUser(getPool(), user.id, (c) => confirmEmailChange(c, user.id, str(f, "token")));
+    await sendMail({ to: r.oldEmail, ...mailTexts.emailChanged(r.email) }).catch((e) => console.error("Mail fehlgeschlagen", e));
+  } catch (e) {
+    to = "/app/konto?email=fehler";
+    if (!(e instanceof AppError)) console.error(e);
+  }
+  redirect(to);
+}
+
+export async function revokeSessionAction(f: FormData) {
+  const user = await requireUser();
+  await asUser(getPool(), user.id, (c) => revokeSession(c, user.id, str(f, "id"))).catch(console.error);
+  revalidatePath("/app/konto");
+}
+
+export async function revokeOtherSessionsAction() {
+  const user = await requireUser();
+  const t = await sessionToken();
+  await asUser(getPool(), user.id, (c) => revokeOtherSessions(c, user.id, t)).catch(console.error);
+  revalidatePath("/app/konto");
+}
+
+export async function deleteAccountAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await guard("accdelete", user.id, 5, 15 * 60_000);
+    if (str(f, "confirm").trim().toLowerCase() !== "löschen") return { error: "Bitte „löschen“ eintippen" };
+    await asUser(getPool(), user.id, (c) => deleteAccount(c, user.id, str(f, "password")));
+    await sendMail({ to: user.email, ...mailTexts.accountDeleted() }).catch((e) => console.error("Mail fehlgeschlagen", e));
+    await endSession();
+  } catch (e) {
+    return fail(e);
+  }
+  redirect("/abgemeldet");
 }

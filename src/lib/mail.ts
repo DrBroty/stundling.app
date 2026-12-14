@@ -8,6 +8,10 @@ export function inviteLink(token: string): string {
   return `${appUrl()}/invite/${token}`;
 }
 
+export function emailChangeLink(token: string): string {
+  return `${appUrl()}/app/konto/email/${token}`;
+}
+
 export function resetLink(token: string): string {
   return `${appUrl()}/reset/${token}`;
 }
@@ -95,6 +99,42 @@ export const mailTexts = {
       absaetze: ["Über den Knopf können Sie ein neues Passwort setzen. Der Link ist 1 Stunde gültig."],
       knopf: { text: "Neues Passwort setzen", link },
       hinweis: "Wenn Sie das nicht angefordert haben, ignorieren Sie diese Mail. Ihr Passwort bleibt dann unverändert.",
+    }),
+  }),
+  emailChange: (link: string): Teile => ({
+    subject: "Stundling: neue E-Mail-Adresse bestätigen",
+    text: `Hallo,\n\nbitte bestätigen Sie diese Adresse als neue Anmelde-Adresse (24 Stunden gültig, Anmeldung nötig):\n${link}\n\nWenn Sie das nicht angefordert haben, ignorieren Sie diese Mail.\n\nStundling`,
+    html: mailHtml({
+      titel: "Neue E-Mail-Adresse bestätigen",
+      absaetze: ["Bitte bestätigen Sie diese Adresse als neue Anmelde-Adresse. Der Link ist 24 Stunden gültig, Sie müssen dafür angemeldet sein."],
+      knopf: { text: "Adresse bestätigen", link },
+      hinweis: "Wenn Sie das nicht angefordert haben, ignorieren Sie diese Mail.",
+    }),
+  }),
+  emailChanged: (newEmail: string): Teile => ({
+    subject: "Stundling: E-Mail-Adresse geändert",
+    text: `Hallo,\n\nIhre Anmelde-Adresse bei Stundling ist jetzt ${newEmail}. Waren Sie das nicht, melden Sie sich bitte sofort bei kontakt@stundling.app.\n\nStundling`,
+    html: mailHtml({
+      titel: "E-Mail-Adresse geändert",
+      absaetze: [`Ihre Anmelde-Adresse bei Stundling ist jetzt ${newEmail}.`],
+      hinweis: "Waren Sie das nicht, melden Sie sich bitte sofort bei kontakt@stundling.app.",
+    }),
+  }),
+  passwordChanged: (): Teile => ({
+    subject: "Stundling: Passwort geändert",
+    text: "Hallo,\n\nIhr Passwort bei Stundling wurde geändert, alle anderen Geräte wurden abgemeldet. Waren Sie das nicht, setzen Sie das Passwort über „Passwort vergessen“ zurück und schreiben Sie an kontakt@stundling.app.\n\nStundling",
+    html: mailHtml({
+      titel: "Passwort geändert",
+      absaetze: ["Ihr Passwort bei Stundling wurde geändert. Alle anderen Geräte wurden abgemeldet."],
+      hinweis: "Waren Sie das nicht, setzen Sie das Passwort über „Passwort vergessen“ zurück und schreiben Sie an kontakt@stundling.app.",
+    }),
+  }),
+  accountDeleted: (): Teile => ({
+    subject: "Stundling: Konto gelöscht",
+    text: "Hallo,\n\nIhr Stundling-Konto wurde gelöscht. Arbeitszeitnachweise bleiben bei der Firma (gesetzliche Aufbewahrung), ohne Ihren Namen.\n\nStundling",
+    html: mailHtml({
+      titel: "Konto gelöscht",
+      absaetze: ["Ihr Stundling-Konto wurde gelöscht.", "Arbeitszeitnachweise bleiben bei der Firma (gesetzliche Aufbewahrung), ohne Ihren Namen."],
     }),
   }),
   invite: (company: string, link: string): Teile => ({
