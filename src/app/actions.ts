@@ -11,7 +11,7 @@ import {
   createPasswordReset, loginWithPassword, registerOwner, removeMember, resetPassword, revokeInvitation,
 } from "@/lib/service";
 import { deletePasskey } from "@/lib/webauthn";
-import { inviteLink, mailTexts, resetLink, sendMail } from "@/lib/mail";
+import { appUrl, inviteLink, mailTexts, resetLink, sendMail } from "@/lib/mail";
 import type { Role } from "@/lib/roles";
 
 export type FormState = { error?: string; ok?: string; link?: string } | undefined;
@@ -41,6 +41,11 @@ export async function registerAction(_: FormState, f: FormData): Promise<FormSta
       email: str(f, "email"), name: str(f, "name"), password: str(f, "password"), companyName: str(f, "companyName"),
     });
     await startSession(userId);
+    // Willkommensmail: ein Fehler beim Senden darf die Registrierung nie scheitern lassen
+    await sendMail({
+      to: str(f, "email").trim().toLowerCase(),
+      ...mailTexts.welcome(str(f, "name").trim(), str(f, "companyName").trim(), `${appUrl()}/app`),
+    }).catch((e) => console.error("Willkommensmail fehlgeschlagen", e));
   } catch (e) {
     return fail(e);
   }
