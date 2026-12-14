@@ -74,6 +74,13 @@ describe("Mail", () => {
     expect(sent[0].text).toContain("/reset/tok123");
     expect(sent[0].subject).toContain("Passwort");
   });
+  it("Willkommensmail nennt Name, Firma und Link", () => {
+    const m = mailTexts.welcome("Max", "Muster GmbH", "https://mein.stundling.app/app");
+    expect(m.subject).toContain("Willkommen");
+    expect(m.text).toContain("Max");
+    expect(m.text).toContain("Muster GmbH");
+    expect(m.text).toContain("https://mein.stundling.app/app");
+  });
   it("ohne SMTP-Konfiguration: loggt und meldet false", async () => {
     delete process.env.EMAIL_SMTP_URL;
     expect(await sendMail({ to: "a@a.test", subject: "x", text: "y" })).toBe(false);

@@ -49,6 +49,10 @@ export async function sendMail(m: Mail): Promise<boolean> {
 }
 
 export const mailTexts = {
+  welcome: (name: string, company: string, link: string): Pick<Mail, "subject" | "text"> => ({
+    subject: "Willkommen bei Stundling",
+    text: `Hallo ${name},\n\nIhr Konto und die Firma „${company}“ sind angelegt. Hier geht es zur App:\n${link}\n\nIhre Zeiten erfassen Sie direkt nach der Anmeldung. Kollegen laden Sie unter „Team“ per Link ein.\n\nStundling`,
+  }),
   reset: (link: string): Pick<Mail, "subject" | "text"> => ({
     subject: "Stundling: Passwort zurücksetzen",
     text: `Hallo,\n\nüber diesen Link können Sie ein neues Passwort setzen (1 Stunde gültig):\n${link}\n\nWenn Sie das nicht angefordert haben, ignorieren Sie diese Mail. Ihr Passwort bleibt dann unverändert.\n\nStundling`,
