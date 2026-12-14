@@ -8,7 +8,7 @@ function snapshot(form: HTMLFormElement) {
 }
 
 export function ActionForm({
-  action, children, submit, className, hold, quiet, auto,
+  action, children, submit, className, hold, quiet, auto, onSuccess,
 }: {
   action: (s: FormState, f: FormData) => Promise<FormState>;
   children: React.ReactNode;
@@ -20,6 +20,8 @@ export function ActionForm({
   quiet?: boolean;
   /** Speichert von selbst, kein Knopf. Nur für Felder, die man gefahrlos wiederholen kann. */
   auto?: boolean;
+  /** Wird nach einer erfolgreichen Aktion aufgerufen (z. B. Dialog schließen) */
+  onSuccess?: (message: string) => void;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   const ref = useRef<HTMLFormElement>(null);
@@ -27,6 +29,8 @@ export function ActionForm({
   const last = useRef<string | null>(null);
   const [hidden, setHidden] = useState<FormState>(undefined);
   const toast = state?.ok && !auto && hidden !== state ? state.ok : null;
+
+  useEffect(() => { if (state?.ok) onSuccess?.(state.ok); }, [state]); // eslint-disable-line
 
   // Erfolg als kurze Meldung unten (4 s), außer bei Auto-Save (dort steht "Gespeichert" am Feld)
   useEffect(() => {

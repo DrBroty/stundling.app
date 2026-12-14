@@ -105,7 +105,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         <Link className="btn small no-print" href={q({ woche: today })}>Diese Woche</Link>
       </div>
 
-      <PlanBoard companyId={current.companyId} days={days} rows={rows} shifts={board} canEdit={lead} woche={monday} />
+      <PlanBoard companyId={current.companyId} days={days} rows={rows} shifts={board} canEdit={lead} woche={monday} people={lead ? people : undefined} locations={lead ? locations : undefined} templates={lead ? templates : undefined} ort={ort} />
 
       {lead && (
         <p className="muted hint">

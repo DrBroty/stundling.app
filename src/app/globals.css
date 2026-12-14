@@ -271,3 +271,12 @@ body:has(.with-rail) .to-app { display: none; }
 .autostate { margin: .35rem 0 0; font-size: .85rem; min-height: 1.3em; }
 /* Knöpfe in Tabellenzeilen: klein und rechts, nicht über die ganze Zelle */
 td form { margin: 0; } td form > div { margin-top: 0 !important; } td form button.primary { width: auto; min-height: 36px; padding: .3rem .9rem; }
+
+/* Dialog */
+.dialog { border: 1px solid var(--border); border-radius: 12px; background: var(--card); color: var(--text); padding: 0; width: min(520px, calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem); box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+.dialog::backdrop { background: rgba(10, 20, 19, .55); }
+.dialog-body { padding: 1.25rem; display: grid; gap: .5rem; } .dialog-body .row.between { margin-bottom: .5rem; }
+/* Plan: Anlegen-Knopf in der Zelle erst bei Hover/Fokus, auf Touch immer */
+.cell-add { display: block; width: 100%; margin-top: .25rem; padding: .2rem; min-height: 28px; font-size: .8rem; font-weight: 700; color: var(--muted); background: transparent; border: 1px dashed transparent; border-radius: 6px; opacity: 0; }
+.plan td:hover .cell-add, .cell-add:focus-visible { opacity: 1; border-color: var(--border-in); color: var(--primary); }
+@media (hover: none) { .cell-add { opacity: 1; border-color: var(--border); } }
