@@ -11,7 +11,7 @@ import { getProfile, listSessions } from "@/lib/account";
 import { PasskeyAdd } from "@/components/Passkey";
 import { ActionForm } from "@/components/ActionForm";
 import {
-  changePasswordAction, deleteAccountAction, deletePasskeyAction, logoutAction, requestEmailChangeAction,
+  changePasswordAction, deleteAccountAction, deletePasskeyAction, requestEmailChangeAction,
   revokeOtherSessionsAction, revokeSessionAction, setThemeAction,
 } from "../../actions";
 import { updateProfileAction } from "../../profile-actions";
@@ -69,7 +69,6 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
             <input id="birthday" name="birthday" type="date" defaultValue={profile.birthday} autoComplete="bday" />
           </ActionForm>
           <p className="muted hint">Alles außer dem Namen ist freiwillig. Leitung und Inhaber Ihrer Firmen sehen diese Daten (z. B. für Lohn und Verträge), Kollegen nicht.</p>
-          <form action={logoutAction} style={{ marginTop: "1rem" }}><button>Abmelden</button></form>
         </section>
         </div>
       )}
