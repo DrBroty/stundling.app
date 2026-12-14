@@ -42,3 +42,7 @@ Das Repo nutzt SHA-256 als Hash. Lokal `git init --object-format=sha256`. In der
 ## Noch offen in diesem Meilenstein
 - Impressum/Datenschutz/AVV: Betreiberdaten stehen drin, Texte rechtlich prüfen lassen
 - Rate-Limit liegt im Speicher (eine Instanz)
+
+## Releases
+Jede neue Version bekommt einen GitHub-Release: Notizen in `docs/releases/vX.Y.Z.W.md` anlegen, dann Tag `vX.Y.Z.W` pushen.
+Der Workflow `release.yml` erstellt den Release (bis 1.0.0 als „Pre-release“).
