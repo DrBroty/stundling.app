@@ -3,6 +3,7 @@ import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { ROLE_LABEL } from "@/lib/roles";
 import { getMemberships } from "@/lib/service";
+import { listMyUpcoming, type Shift } from "@/lib/plan";
 import { getRunning, listEntries, loadMonth } from "@/lib/worktime";
 import { netSeconds } from "@/lib/calc";
 import { addDays, fmtMinutes, fmtTime, localDay, WEEKDAY_SHORT, weekday, zonedToUtc } from "@/lib/time";
@@ -21,9 +22,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     const week = current ? await listEntries(c, current.companyId, user.id, zonedToUtc(monday, "00:00")!, zonedToUtc(addDays(monday, 7), "00:00")!) : [];
     const running = await getRunning(c, user.id);
     const month = current ? await loadMonth(c, current.companyId, user.id, today.slice(0, 7), new Date()) : null;
-    return { memberships, current, week, monday, today, running, balance: month?.overview.balanceMin ?? null };
+    const shifts: Shift[] = current ? (await listMyUpcoming(c, user.id, new Date(), 5)).filter((x) => x.companyId === current.companyId) : [];
+    return { memberships, current, week, monday, today, running, shifts, balance: month?.overview.balanceMin ?? null };
   });
-  const { memberships, current, week, monday, today, running, balance } = data;
+  const { memberships, current, week, monday, today, running, shifts, balance } = data;
   const recent = [...week].filter((e) => e.endedAt).reverse().slice(0, 5);
   const now = new Date();
   const hour = Number(new Intl.DateTimeFormat("de-DE", { hour: "numeric", hour12: false, timeZone: "Europe/Berlin" }).format(now));
@@ -61,6 +63,19 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <div className="card"><span className="muted">Diese Woche</span><strong>{fmtMinutes(weekMin)}</strong></div>
             {balance !== null && <div className="card"><span className="muted">Überstundenkonto</span><strong className={balance < 0 ? "neg" : undefined}>{fmtMinutes(balance, true)}</strong></div>}
           </div>
+          <section className="card">
+            <div className="row between"><h2 style={{ margin: 0 }}>Nächste Schichten</h2><Link className="btn small ghost" href={`/app/plan?firma=${current.companyId}`}>Dienstplan</Link></div>
+            {shifts.length === 0 ? <p className="muted" style={{ margin: ".75rem 0 0" }}>Keine veröffentlichten Schichten.</p> : (
+              <ul className="list" style={{ marginTop: ".5rem" }}>
+                {shifts.map((x) => (
+                  <li key={x.id} className="row between">
+                    <span>{new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "Europe/Berlin" }).format(x.startsAt)} · {fmtTime(x.startsAt)} – {fmtTime(x.endsAt)}</span>
+                    <span className="muted">{x.title}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
           <section className="card">
             <div className="row between"><h2 style={{ margin: 0 }}>Letzte Buchungen</h2><Link className="btn small ghost" href={`/app/zeit/monat?firma=${current.companyId}`}>Monat ansehen</Link></div>
             {recent.length === 0 ? <p className="muted" style={{ margin: ".75rem 0 0" }}>Diese Woche noch nichts gebucht.</p> : (
