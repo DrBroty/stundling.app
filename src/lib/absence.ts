@@ -28,18 +28,42 @@ export async function companyState(db: Db, companyId: string): Promise<string> {
   return r.rows[0]?.state ?? "";
 }
 
+export type HolidayRules = { state: string; extras: ReadonlySet<string> };
+export type HolidayBook = { company: HolidayRules; of: (userId: string) => HolidayRules };
+
+/**
+ * Feiertagsregeln einer Firma: Bundesland je Person nach ihrem Standort (leer = wie Firma) plus die Zusatztage, die der Betrieb gewählt hat.
+ * Mitarbeiter sehen nur ihren eigenen Standort, für andere gilt dann das Bundesland der Firma.
+ */
+export async function holidayBook(db: Db, companyId: string): Promise<HolidayBook> {
+  const [c, o, m] = await Promise.all([
+    db.query("select state from companies where id=$1", [companyId]),
+    db.query("select key from holiday_options where company_id=$1 and enabled", [companyId]),
+    db.query(
+      `select s.user_id, l.state from member_settings s join locations l on l.id = s.location_id
+       where s.company_id=$1 and l.state <> ''`,
+      [companyId],
+    ),
+  ]);
+  const extras = new Set<string>(o.rows.map((x) => x.key));
+  const company = { state: (c.rows[0]?.state ?? "") as string, extras };
+  const byUser = new Map<string, string>(m.rows.map((x) => [x.user_id, x.state]));
+  return { company, of: (userId) => ({ state: byUser.get(userId) ?? company.state, extras }) };
+}
+
 type Row = Record<string, unknown>;
 const SELECT = `a.id, a.company_id, a.user_id, u.name as user_name, a.type, a.from_day::text as from_day, a.to_day::text as to_day,
   a.status, a.note, a.attest, a.decision_note, d.name as decided_by_name, a.created_at`;
 const FROM = `from absences a join users u on u.id = a.user_id left join users d on d.id = a.decided_by`;
 
-function map(r: Row, state: string): Absence {
+function map(r: Row, book: HolidayBook): Absence {
+  const hr = book.of(r.user_id as string);
   return {
     id: r.id as string, companyId: r.company_id as string, userId: r.user_id as string, userName: r.user_name as string,
     type: r.type as AbsenceType, from: r.from_day as string, to: r.to_day as string, status: r.status as AbsenceStatus,
     note: r.note as string, attest: r.attest as Attest, decisionNote: r.decision_note as string,
     decidedByName: (r.decided_by_name as string) ?? null, createdAt: r.created_at as Date,
-    days: workdays(r.from_day as string, r.to_day as string, state),
+    days: workdays(r.from_day as string, r.to_day as string, hr.state, hr.extras),
   };
 }
 
@@ -47,7 +71,7 @@ export type VacationBalance = { year: number; entitlement: number; carryover: nu
 
 /** Resturlaub eines Jahres: Anspruch + Übertrag − genommen (genehmigt) − beantragt. */
 export async function vacationBalance(db: Db, companyId: string, userId: string, year: number): Promise<VacationBalance> {
-  const state = await companyState(db, companyId);
+  const hr = (await holidayBook(db, companyId)).of(userId);
   const s = await db.query("select vacation_days from member_settings where company_id=$1 and user_id=$2", [companyId, userId]);
   const entitlement = Number(s.rows[0]?.vacation_days ?? 30);
   const c = await db.query("select days from vacation_carryover where company_id=$1 and user_id=$2 and year=$3", [companyId, userId, year]);
@@ -62,7 +86,7 @@ export async function vacationBalance(db: Db, companyId: string, userId: string,
   for (const r of a.rows) {
     const f = r.f < `${year}-01-01` ? `${year}-01-01` : r.f;
     const t = r.t > `${year}-12-31` ? `${year}-12-31` : r.t;
-    const n = workdays(f, t, state);
+    const n = workdays(f, t, hr.state, hr.extras);
     if (r.status === "genehmigt") taken += n; else planned += n;
   }
   return { year, entitlement, carryover, taken, planned, remaining: entitlement + carryover - taken - planned };
@@ -94,7 +118,8 @@ export async function createAbsence(db: PoolClient, actorId: string, companyId: 
   if (!p.success) throw new AppError("invalid", p.error.issues[0].message);
   const { type, from, to, note } = p.data;
   if (to < from) throw new AppError("invalid", "Das Ende liegt vor dem Beginn");
-  if (workdays(from, to, await companyState(db, companyId)) === 0) throw new AppError("invalid", "Der Zeitraum enthält keinen Arbeitstag");
+  const hr = (await holidayBook(db, companyId)).of(target);
+  if (workdays(from, to, hr.state, hr.extras) === 0) throw new AppError("invalid", "Der Zeitraum enthält keinen Arbeitstag");
   const self = target === actorId;
   const status: AbsenceStatus = type === "krank" ? "gemeldet" : self ? "beantragt" : "genehmigt";
   if (type === "urlaub") {
@@ -103,7 +128,7 @@ export async function createAbsence(db: PoolClient, actorId: string, companyId: 
       for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) {
         const b = await vacationBalance(db, companyId, target, y);
         const f = from < `${y}-01-01` ? `${y}-01-01` : from, t = to > `${y}-12-31` ? `${y}-12-31` : to;
-        const need = workdays(f, t, await companyState(db, companyId));
+        const need = workdays(f, t, hr.state, hr.extras);
         if (need > b.remaining) throw new AppError("no_balance", `Nicht genug Resturlaub in ${y}: ${fmtDays(b.remaining)} frei, ${fmtDays(need)} beantragt`);
       }
     }
@@ -173,7 +198,7 @@ export async function setAttest(db: PoolClient, actorId: string, companyId: stri
 }
 
 export async function listAbsences(db: Db, companyId: string, opts: { userId?: string; status?: AbsenceStatus[]; fromDay?: string; limit?: number } = {}): Promise<Absence[]> {
-  const state = await companyState(db, companyId);
+  const book = await holidayBook(db, companyId);
   const r = await db.query(
     `select ${SELECT} ${FROM}
      where a.company_id=$1 and ($2::uuid is null or a.user_id=$2) and ($3::text[] is null or a.status = any($3))
@@ -181,7 +206,7 @@ export async function listAbsences(db: Db, companyId: string, opts: { userId?: s
      order by a.from_day desc, a.created_at desc limit $5`,
     [companyId, opts.userId ?? null, opts.status ?? null, opts.fromDay ?? null, opts.limit ?? 200],
   );
-  return r.rows.map((x) => map(x, state));
+  return r.rows.map((x) => map(x, book));
 }
 
 export type TeamAbsence = { userId: string; name: string; kind: AbsenceType | "abwesend"; from: string; to: string };
@@ -204,9 +229,9 @@ export async function setCarryover(db: Db, actorId: string, companyId: string, u
 
 /** Tage mit Abwesenheit oder Feiertag, an denen kein Soll anfällt: Tag → Beschriftung. */
 export async function freeDays(db: Db, companyId: string, userId: string, from: string, to: string): Promise<Map<string, string>> {
-  const state = await companyState(db, companyId);
+  const hr = (await holidayBook(db, companyId)).of(userId);
   const out = new Map<string, string>();
-  for (const [d, n] of holidaysBetween(from, to, state)) if (d >= from && d <= to) out.set(d, n);
+  for (const [d, n] of holidaysBetween(from, to, hr.state, hr.extras)) if (d >= from && d <= to) out.set(d, n);
   const r = await db.query(
     `select type, from_day::text as f, to_day::text as t from absences
      where company_id=$1 and user_id=$2 and status in ('genehmigt','gemeldet') and from_day <= $4 and to_day >= $3`,

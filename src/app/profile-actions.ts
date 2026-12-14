@@ -39,7 +39,7 @@ export async function saveEmploymentAction(_: FormState, f: FormData): Promise<F
     if (Object.values(n).some((v) => !Number.isFinite(v))) throw new AppError("invalid", "Bitte Zahlen eingeben");
     await asUser(getPool(), user.id, (c) =>
       saveEmployment(c, user.id, str(f, "companyId"), str(f, "userId"), {
-        ...n, carryoverYear: Number(str(f, "year")), startDay: str(f, "startDay"), personnelNo: str(f, "personnelNo"), jobTitle: str(f, "jobTitle"), entryDate: str(f, "entryDate"), qualification: str(f, "qualification"), springer: f.get("springer") === "on",
+        ...n, carryoverYear: Number(str(f, "year")), startDay: str(f, "startDay"), personnelNo: str(f, "personnelNo"), jobTitle: str(f, "jobTitle"), entryDate: str(f, "entryDate"), qualification: str(f, "qualification"), springer: f.get("springer") === "on", locationId: str(f, "locationId") || null,
       }),
     );
     revalidatePath("/app", "layout");

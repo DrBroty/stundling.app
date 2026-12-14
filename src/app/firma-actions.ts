@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { AppError, removeMember } from "@/lib/service";
-import { addLocation, createCompany, deleteCompany, transferOwnership, updateCompany, updateLocation } from "@/lib/company";
+import { setHolidayOptions, addLocation, createCompany, deleteCompany, transferOwnership, updateCompany, updateLocation } from "@/lib/company";
 import { rateLimited } from "@/lib/ratelimit";
 import type { FormState } from "./actions";
 
@@ -49,7 +49,7 @@ export async function createCompanyAction(_: FormState, f: FormData): Promise<Fo
 export async function addLocationAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) => addLocation(c, user.id, str(f, "companyId"), { name: str(f, "name"), address: str(f, "address") }));
+    await asUser(getPool(), user.id, (c) => addLocation(c, user.id, str(f, "companyId"), { name: str(f, "name"), address: str(f, "address"), state: str(f, "state") }));
     refresh();
     return { ok: "Standort angelegt." };
   } catch (e) {
@@ -61,7 +61,7 @@ export async function updateLocationAction(_: FormState, f: FormData): Promise<F
   try {
     const user = await requireUser();
     await asUser(getPool(), user.id, (c) =>
-      updateLocation(c, user.id, str(f, "companyId"), str(f, "id"), { name: str(f, "name"), address: str(f, "address") }),
+      updateLocation(c, user.id, str(f, "companyId"), str(f, "id"), { name: str(f, "name"), address: str(f, "address"), state: str(f, "state") }),
     );
     refresh();
     return { ok: "Gespeichert." };
@@ -104,4 +104,15 @@ export async function deleteCompanyAction(_: FormState, f: FormData): Promise<Fo
   }
   refresh();
   redirect("/app");
+}
+
+export async function setHolidayOptionsAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await asUser(getPool(), user.id, (c) => setHolidayOptions(c, user.id, str(f, "companyId"), f.getAll("extra").map(String)));
+    revalidatePath("/app", "layout");
+    return { ok: "Gespeichert." };
+  } catch (e) {
+    return fail(e);
+  }
 }

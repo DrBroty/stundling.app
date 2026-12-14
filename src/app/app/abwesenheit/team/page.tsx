@@ -3,7 +3,7 @@ import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { getMemberships } from "@/lib/service";
 import { canSeeMembers } from "@/lib/roles";
-import { companyState, fmtDays, listAbsences, TYPE_LABEL, teamAbsences } from "@/lib/absence";
+import { holidayBook, fmtDays, listAbsences, TYPE_LABEL, teamAbsences } from "@/lib/absence";
 import { holidaysBetween } from "@/lib/holidays";
 import { addDays, fmtDay, localDay, MONTH_NAMES, monthRange, shiftMonth, WEEKDAY_SHORT, weekday } from "@/lib/time";
 import { ActionForm } from "@/components/ActionForm";
@@ -29,15 +29,17 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ f
     const cid = current.companyId;
     return {
       current, lead,
-      state: await companyState(c, cid),
+      book: await holidayBook(c, cid),
       cal: await teamAbsences(c, cid, range.first, range.last),
       pending: lead ? await listAbsences(c, cid, { status: ["beantragt"], limit: 100 }) : [],
     };
   });
   if (!data) return <div className="card"><p>Sie gehören noch zu keiner Firma.</p></div>;
-  const { current, lead, state, cal, pending } = data;
+  const { current, lead, book, cal, pending } = data;
+  const state = book.company.state;
   const cid = current.companyId;
-  const hol = holidaysBetween(range.first, range.last, state);
+  const hol = holidaysBetween(range.first, range.last, state, book.company.extras);
+  const holOf = (uid: string) => { const r = book.of(uid); return r.state === state ? hol : holidaysBetween(range.first, range.last, r.state, r.extras); };
   const days = Array.from({ length: range.count }, (_, i) => addDays(range.first, i));
   const people = [...new Map(cal.map((a) => [a.userId, a.name])).entries()];
   const q = (m: string) => `/app/abwesenheit/team?firma=${cid}&monat=${m}`;
@@ -87,16 +89,19 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ f
               ))}</tr>
             </thead>
             <tbody>
-              {people.map(([uid, name]) => (
+              {people.map(([uid, name]) => {
+                const ph = holOf(uid);
+                return (
                 <tr key={uid}>
                   <th scope="row">{name}</th>
                   {days.map((d) => {
                     const a = cal.find((x) => x.userId === uid && x.from <= d && x.to >= d);
-                    const free = [0, 6].includes(weekday(d)) || hol.has(d);
-                    return <td key={d} className={a ? a.kind : free ? ([0, 6].includes(weekday(d)) ? "we" : "hol") : undefined} title={a ? `${name}: ${KIND_LABEL[a.kind]}` : hol.get(d)}>{a ? <span className="sr-only">{KIND_LABEL[a.kind]}</span> : null}</td>;
+                    const free = [0, 6].includes(weekday(d)) || ph.has(d);
+                    return <td key={d} className={a ? a.kind : free ? ([0, 6].includes(weekday(d)) ? "we" : "hol") : undefined} title={a ? `${name}: ${KIND_LABEL[a.kind]}` : ph.get(d)}>{a ? <span className="sr-only">{KIND_LABEL[a.kind]}</span> : null}</td>;
                   })}
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

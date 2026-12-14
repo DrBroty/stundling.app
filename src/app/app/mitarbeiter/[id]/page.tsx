@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/session";
 import { canSeeMembers, ROLE_LABEL } from "@/lib/roles";
 import { getMemberships } from "@/lib/service";
 import { getEmployment } from "@/lib/employment";
+import { listLocationInfos, STATES } from "@/lib/company";
 import { getSettings } from "@/lib/worktime";
 import { QUAL_LABEL, type Qualification } from "@/lib/rules";
 import { fmtDays, vacationBalance } from "@/lib/absence";
@@ -29,11 +30,12 @@ export default async function Person({ params, searchParams }: { params: Promise
     if (!current || !canSeeMembers(current.role)) return null;
     const e = await getEmployment(c, current.companyId, id, year);
     if (!e) return undefined;
-    return { current, e, settings: await getSettings(c, current.companyId, id), b: await vacationBalance(c, current.companyId, id, year) };
+    const locs = await listLocationInfos(c, current.companyId);
+    return { current, e, locs, settings: await getSettings(c, current.companyId, id), b: await vacationBalance(c, current.companyId, id, year) };
   });
   if (data === null) redirect("/app");
   if (!data) notFound();
-  const { current, e, settings, b } = data;
+  const { current, e, locs, settings, b } = data;
   const cid = current.companyId;
   const addr = [e.street, [e.zip, e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   return (
@@ -73,6 +75,15 @@ export default async function Person({ params, searchParams }: { params: Promise
             <input id="personnelNo" name="personnelNo" maxLength={40} defaultValue={e.personnelNo} />
             <label htmlFor="jobTitle">Position</label>
             <input id="jobTitle" name="jobTitle" maxLength={80} defaultValue={e.jobTitle} />
+            {locs.length > 0 && (
+              <>
+                <label htmlFor="locationId">Standort (bestimmt die Feiertage)</label>
+                <select id="locationId" name="locationId" defaultValue={e.locationId ?? ""}>
+                  <option value="">Firmenstandort</option>
+                  {locs.map((l) => <option key={l.id} value={l.id}>{l.name}{l.state ? ` (${STATES[l.state]})` : ""}</option>)}
+                </select>
+              </>
+            )}
             <label htmlFor="qualification">Qualifikation (für Mindestbesetzung)</label>
             <select id="qualification" name="qualification" defaultValue={e.qualification}>
               {(Object.keys(QUAL_LABEL) as Qualification[]).map((k) => <option key={k} value={k}>{QUAL_LABEL[k]}</option>)}

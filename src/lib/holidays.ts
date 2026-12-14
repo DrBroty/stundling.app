@@ -10,14 +10,26 @@ export function easter(year: number): string {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
+const NONE: ReadonlySet<string> = new Set();
+
+/** Tage, die der Betrieb zusätzlich als frei wählen kann. `hint`: wo sie gesetzlich gelten. */
+export const EXTRA_DAYS: { key: string; label: string; hint: string }[] = [
+  { key: "mariae_himmelfahrt", label: "Mariä Himmelfahrt (15.8.)", hint: "Bayern, nur in überwiegend katholischen Gemeinden" },
+  { key: "friedensfest", label: "Augsburger Friedensfest (8.8.)", hint: "nur Stadt Augsburg" },
+  { key: "fronleichnam_regional", label: "Fronleichnam", hint: "Sachsen und Thüringen, nur in bestimmten Gemeinden" },
+  { key: "heiligabend", label: "Heiligabend (24.12.)", hint: "kein gesetzlicher Feiertag, betrieblich frei" },
+  { key: "silvester", label: "Silvester (31.12.)", hint: "kein gesetzlicher Feiertag, betrieblich frei" },
+];
+
 const has = (list: string, state: string) => list.split(" ").includes(state);
 
 /**
  * Gesetzliche Feiertage eines Bundeslands (Kürzel wie „BE“) in einem Jahr, Tag → Name.
  * Ohne Bundesland (leer) gelten nur die bundesweiten Feiertage.
- * Nicht enthalten: Mariä Himmelfahrt in Bayern (nur in überwiegend katholischen Gemeinden), Augsburger Friedensfest.
+ * Regionale und betriebliche Tage (Mariä Himmelfahrt in Bayern, Augsburger Friedensfest, Fronleichnam in Teilen von Sachsen/Thüringen,
+ * Heiligabend, Silvester) kommen nur dazu, wenn sie in `extras` stehen (Auswahl des Betriebs, siehe EXTRA_DAYS).
  */
-export function holidays(year: number, state: string): Map<string, string> {
+export function holidays(year: number, state: string, extras: ReadonlySet<string> = NONE): Map<string, string> {
   const y = String(year);
   const e = easter(year);
   const out = new Map<string, string>([
@@ -39,6 +51,11 @@ export function holidays(year: number, state: string): Map<string, string> {
   if (has("BB HB HH MV NI SN ST SH TH", state)) out.set(`${y}-10-31`, "Reformationstag");
   if (has("BW BY NW RP SL", state)) out.set(`${y}-11-01`, "Allerheiligen");
   if (state === "SN") out.set(bussUndBettag(year), "Buß- und Bettag");
+  if (extras.has("mariae_himmelfahrt")) out.set(`${y}-08-15`, "Mariä Himmelfahrt");
+  if (extras.has("friedensfest")) out.set(`${y}-08-08`, "Augsburger Friedensfest");
+  if (extras.has("fronleichnam_regional")) out.set(addDays(e, 60), "Fronleichnam");
+  if (extras.has("heiligabend")) out.set(`${y}-12-24`, "Heiligabend");
+  if (extras.has("silvester")) out.set(`${y}-12-31`, "Silvester");
   return out;
 }
 
@@ -50,15 +67,15 @@ function bussUndBettag(year: number): string {
 }
 
 /** Feiertage aller Jahre zwischen zwei Tagen. */
-export function holidaysBetween(from: string, to: string, state: string): Map<string, string> {
+export function holidaysBetween(from: string, to: string, state: string, extras: ReadonlySet<string> = NONE): Map<string, string> {
   const out = new Map<string, string>();
-  for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) for (const [d, n] of holidays(y, state)) out.set(d, n);
+  for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) for (const [d, n] of holidays(y, state, extras)) out.set(d, n);
   return out;
 }
 
 /** Arbeitstage (Mo–Fr ohne Feiertage) von … bis … einschließlich. */
-export function workdays(from: string, to: string, state: string): number {
-  const hol = holidaysBetween(from, to, state);
+export function workdays(from: string, to: string, state: string, extras: ReadonlySet<string> = NONE): number {
+  const hol = holidaysBetween(from, to, state, extras);
   let n = 0;
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const w = weekday(d);
