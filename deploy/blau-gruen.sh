@@ -49,7 +49,7 @@ pruefen() {
   farbe="$1"; commit="${2:-}"; antwort=""
   ende=$(( $(date +%s) + PRUEF_SEKUNDEN ))
   while [ "$(date +%s)" -lt "$ende" ]; do
-    antwort="$(dc exec -T "app-$farbe" node -e "fetch('http://localhost:3000/api/health').then(r=>r.text()).then(t=>console.log(t))" 2>/dev/null || true)"
+    antwort="$(dc exec -T "app-$farbe" bun -e "fetch('http://localhost:3000/api/health').then(r=>r.text()).then(t=>console.log(t))" 2>/dev/null || true)"
     if echo "$antwort" | grep -q '"ok":true' \
       && { [ -z "$commit" ] || echo "$antwort" | grep -q "\"commit\":\"$commit\""; }; then
       return 0

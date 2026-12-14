@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { addMember, app, admin, closeDb, makeCompany, PW, resetDb, setupDb } from "./helpers";
 import { asUser } from "../src/lib/db";
 import {

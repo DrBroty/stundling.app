@@ -1,4 +1,4 @@
-# Zwei Ziele: "app" (Next.js, läuft unter Node) und "migrate" (Migrationen mit Bun).
+# Zwei Ziele: "app" (Next.js, läuft unter Bun) und "migrate" (Migrationen mit Bun).
 FROM oven/bun:1 AS deps
 WORKDIR /w
 COPY package.json bun.lock ./
@@ -16,7 +16,7 @@ COPY src/lib/migrate.ts ./src/lib/migrate.ts
 COPY migrations ./migrations
 CMD ["bun", "scripts/migrate.ts"]
 
-FROM node:22-slim AS app
+FROM oven/bun:1-slim AS app
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build /w/.next/standalone ./
@@ -24,6 +24,6 @@ COPY --from=build /w/.next/static ./.next/static
 COPY --from=build /w/public ./public
 ARG GIT_SHA=unknown
 ENV GIT_SHA=$GIT_SHA
-USER node
+USER bun
 EXPOSE 3000
-CMD ["node", "server.js"]
+CMD ["bun", "--bun", "server.js"]
