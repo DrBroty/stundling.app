@@ -1,0 +1,34 @@
+# Stundling
+
+Arbeitszeit, Dienstplan und Urlaub für Teams. Mandantenfähige PWA (Handy, Tablet, Desktop), Hosting in der EU geplant.
+Lizenz: AGPL-3.0. Roadmap: Versionen 0.0.X.X bis zum Feature-Stand 1.0.0.
+
+## Stand: 0.0.1.0
+Registrierung/Login (E-Mail + Passwort, Passkey), Firmen (Mandanten), Rollen (Inhaber, Leitung, Mitarbeiter),
+Einladungen per Link, PWA (installierbar, Dunkelmodus, Deutsch), Platzhalter für Impressum und Datenschutz.
+
+## Stack
+Next.js 16 (App Router), TypeScript, PostgreSQL 16, `pg`, `@simplewebauthn`. Kein ORM, SQL-Migrationen in `migrations/`.
+
+## Mandantentrennung
+Doppelt abgesichert: App-Logik **und** Postgres Row-Level-Security (`migrations/002_rls.sql`).
+- Die App verbindet sich als Rolle `stundling_app` (kein Superuser, kein Eigentümer, `NOBYPASSRLS`).
+- Jede Abfrage auf Firmendaten läuft über `asUser(pool, userId, fn)` (`src/lib/db.ts`). Das setzt `app.user_id` nur für die Transaktion.
+- Anmeldung und Einladungslinks laufen über gezielte `SECURITY DEFINER`-Funktionen.
+- `tests/tenant-isolation.test.ts` belegt: kein Lesen, Schreiben, Ändern oder Löschen über Firmengrenzen, auch mit rohem SQL ohne Filter.
+- **Neue Tabellen mit Firmendaten brauchen immer RLS-Policies und einen Isolationstest.**
+
+## Entwicklung
+```bash
+cp .env.example .env          # Werte anpassen
+npm ci
+npm run db:migrate            # als Eigentümer (DATABASE_MIGRATE_URL); mit APP_DB_PASSWORD wird die App-Rolle aktiviert
+npm run dev
+npm test                      # braucht Postgres, siehe TEST_* in tests/helpers.ts
+```
+Variablen: `DATABASE_URL` (App-Rolle), `DATABASE_MIGRATE_URL` (Eigentümer), `APP_DB_PASSWORD`, `APP_URL` (für Passkeys und Links; `rpID` ist der Hostname).
+
+## Noch offen in diesem Meilenstein
+- E-Mail-Versand (Einladung wird als Link angezeigt), Passwort-Zurücksetzen
+- Impressum, Datenschutz, AVV: Platzhaltertexte, rechtlich prüfen lassen
+- Rate-Limit liegt im Speicher (eine Instanz)
