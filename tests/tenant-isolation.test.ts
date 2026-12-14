@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { addMember, app, admin, closeDb, makeCompany, PW, resetDb, setupDb } from "./helpers";
+import { addMember, app, admin, closeDb, makeCompany, resetDb, setupDb } from "./helpers";
 import { asUser } from "../src/lib/db";
 import { AppError, createInvitation, listInvitations, listMembers, removeMember, changeRole, revokeInvitation } from "../src/lib/service";
 

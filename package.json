@@ -8,10 +8,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint .",
+    "lint": "oxlint --deny-warnings",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "db:migrate": "tsx scripts/migrate.ts"
+    "db:migrate": "bun scripts/migrate.ts"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^14.2.0",
@@ -29,9 +29,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "eslint": "^9.39.5",
-    "eslint-config-next": "^16.5.1",
-    "tsx": "^4.23.16",
+    "oxlint": "^1.97.0",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   }

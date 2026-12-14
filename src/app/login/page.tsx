@@ -15,7 +15,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
     <div className="narrow">
       <div className="card">
         <h1>Anmelden</h1>
-        {reset && <p className="ok" role="status">Passwort geändert. Bitte neu anmelden.</p>}
+        {reset && <output className="ok" style={{ display: "block" }}>Passwort geändert. Bitte neu anmelden.</output>}
         <PasskeyLogin next={safeNext} />
         <hr style={{ margin: "1.25rem 0", border: 0, borderTop: "1px solid var(--border)" }} />
         <ActionForm action={loginAction} submit="Mit Passwort anmelden">

@@ -1,4 +1,4 @@
-import nodemailer, { type Transporter } from "nodemailer";
+import { createTransport, type Transporter } from "nodemailer";
 
 export function appUrl(): string {
   return process.env.APP_URL ?? "http://localhost:3000";
@@ -38,7 +38,7 @@ export async function sendMail(m: Mail): Promise<boolean> {
     console.log(`[Mail nicht konfiguriert] An: ${m.to}\nBetreff: ${m.subject}\n${m.text}`);
     return false;
   }
-  transport ??= nodemailer.createTransport(url);
+  transport ??= createTransport(url);
   await transport.sendMail({
     from: process.env.MAIL_FROM ?? "Stundling <no-reply@stundling.app>",
     to: m.to,
