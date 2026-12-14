@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { hashPassword, hashToken, newToken, verifyPassword } from "../src/lib/crypto";
 
 // Zufällige Testwerte statt fester Passwörter im Code (Secret-Scanner).

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { canChangeRole, canInvite, canRemove, canSeeMembers } from "../src/lib/roles";
 
 describe("Rollen", () => {

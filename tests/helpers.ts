@@ -27,8 +27,8 @@ export async function resetDb() {
 }
 
 export async function closeDb() {
-  await app.end();
-  await admin.end();
+  // await app.end();
+  // await admin.end();
 }
 
 export const PW = randomBytes(12).toString("hex");
