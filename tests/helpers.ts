@@ -22,7 +22,7 @@ export async function setupDb() {
 
 export async function resetDb() {
   await admin.query(
-    "truncate users, sessions, passkeys, webauthn_challenges, companies, memberships, invitations, work_entries, work_audit, member_settings restart identity cascade",
+    "truncate users, sessions, passkeys, webauthn_challenges, companies, memberships, invitations, work_entries, work_audit, member_settings, month_approvals restart identity cascade",
   );
 }
 
