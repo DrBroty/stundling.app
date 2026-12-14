@@ -17,13 +17,14 @@ export function netSeconds(e: EntryLike, now: Date): number {
 
 export type Settings = { weeklyMinutes: number; balanceStartMinutes: number; startDay: string };
 
-/** Soll-Minuten eines Tages: Wochenstunden / 5, Montag bis Freitag. Feiertage kommen mit 0.0.5.0. */
+/** Soll-Minuten eines Tages: Wochenstunden / 5, Montag bis Freitag. Feiertage und Abwesenheit nimmt `overview` heraus. */
 export function sollMinutes(day: string, weeklyMinutes: number): number {
   const w = weekday(day);
   return w >= 1 && w <= 5 ? Math.round(weeklyMinutes / 5) : 0;
 }
 
-export type DayRow = { day: string; sollMin: number; istMin: number; count: number };
+/** `label`: Feiertag oder Abwesenheit an diesem Tag (dann kein Soll). */
+export type DayRow = { day: string; sollMin: number; istMin: number; count: number; label?: string };
 
 export type MonthOverview = {
   days: DayRow[];
@@ -46,8 +47,11 @@ export function overview(opts: {
   settings: Settings;
   now: Date;
   tz?: string;
+  /** Feiertage und Abwesenheiten: an diesen Tagen fällt kein Soll an (Tag → Beschriftung). */
+  freeDays?: Map<string, string>;
 }): MonthOverview {
   const { month, entries, settings, now } = opts;
+  const free = opts.freeDays ?? new Map<string, string>();
   const today = localDay(now, opts.tz);
   const perDay = new Map<string, { sec: number; count: number }>();
   for (const e of entries) {
@@ -62,9 +66,10 @@ export function overview(opts: {
     const p = perDay.get(d);
     return {
       day: d,
-      sollMin: counted(d) ? sollMinutes(d, settings.weeklyMinutes) : 0,
+      sollMin: counted(d) && !free.has(d) ? sollMinutes(d, settings.weeklyMinutes) : 0,
       istMin: p ? Math.round(p.sec / 60) : 0,
       count: p?.count ?? 0,
+      ...(free.has(d) ? { label: free.get(d) } : {}),
     };
   };
   const days: DayRow[] = [];

@@ -17,11 +17,13 @@ export function ActionForm({
   return (
     <form action={formAction} className={className}>
       {children}
-      <div style={{ marginTop: "1rem" }}>
-        {hold
-          ? <HoldButton label={hold} disabled={pending} />
-          : <button className="primary" disabled={pending}>{pending ? "Bitte warten …" : submit}</button>}
-      </div>
+      {(hold || submit) && (
+        <div style={{ marginTop: "1rem" }}>
+          {hold
+            ? <HoldButton label={hold} disabled={pending} />
+            : <button className="primary" disabled={pending}>{pending ? "Bitte warten …" : submit}</button>}
+        </div>
+      )}
       <div aria-live="polite">
         {state?.error && <p className="error" role="alert">{state.error}</p>}
         {state?.ok && <p className="ok">{state.ok}</p>}
