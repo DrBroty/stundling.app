@@ -16,12 +16,15 @@ import {
 } from "../../actions";
 import { updateProfileAction } from "../../profile-actions";
 
+const TABS = [["profil", "Profil"], ["firmen", "Firmen"], ["sicherheit", "Sicherheit"], ["daten", "Daten"]] as const;
+
 export const metadata = { title: "Konto" };
 export const dynamic = "force-dynamic";
 
-export default async function Konto({ searchParams }: { searchParams: Promise<{ email?: string }> }) {
+export default async function Konto({ searchParams }: { searchParams: Promise<{ email?: string; ansicht?: string }> }) {
   const user = await requireUser();
-  const { email } = await searchParams;
+  const { email, ansicht } = await searchParams;
+  const view = TABS.some(([k]) => k === ansicht) ? ansicht! : email ? "sicherheit" : "profil";
   const token = (await cookies()).get(SESSION_COOKIE)?.value ?? null;
   const year = Number(localDay(new Date()).slice(0, 4));
   const { passkeys, sessions, memberships, profile, contracts } = await asUser(getPool(), user.id, async (c) => {
@@ -38,10 +41,14 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
   return (
     <>
       <h1>Konto</h1>
+      <nav className="subtabs" aria-label="Konto Bereiche">
+        {TABS.map(([k, label]) => <Link key={k} href={k === "profil" ? "/app/konto" : `/app/konto?ansicht=${k}`} aria-current={view === k}>{label}</Link>)}
+      </nav>
       {email === "ok" && <p className="ok">Die neue E-Mail-Adresse ist aktiv.</p>}
       {email === "fehler" && <p className="error" role="alert">Der Link ist ungültig oder abgelaufen. Bitte die Änderung neu anfordern.</p>}
-      <div className="grid">
-        <section className="card">
+      {view === "profil" && (
+        <div className="grid">
+          <section className="card">
           <h2>Persönliche Daten</h2>
           <p className="muted">{user.email}</p>
           <ActionForm action={updateProfileAction} submit="" auto>
@@ -61,8 +68,11 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
           <p className="muted hint">Alles außer dem Namen ist freiwillig. Leitung und Inhaber Ihrer Firmen sehen diese Daten (z. B. für Lohn und Verträge), Kollegen nicht.</p>
           <form action={logoutAction} style={{ marginTop: "1rem" }}><button>Abmelden</button></form>
         </section>
-
-        <section className="card">
+        </div>
+      )}
+      {view === "firmen" && (
+        <div className="grid">
+          <section className="card">
           <h2>Meine Firmen</h2>
           <ul className="list">
             {memberships.map((m) => (
@@ -76,8 +86,11 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
           </ul>
           <div style={{ marginTop: ".75rem" }}><Link className="btn" href="/app/firma">Weitere Firma anlegen</Link></div>
         </section>
-
-        <section className="card">
+        </div>
+      )}
+      {view === "sicherheit" && (
+        <div className="grid">
+          <section className="card">
           <h2>E-Mail-Adresse ändern</h2>
           <p className="muted">Wir schicken einen Bestätigungs-Link an die neue Adresse. Erst danach gilt sie.</p>
           <ActionForm action={requestEmailChangeAction} submit="Link senden">
@@ -87,8 +100,7 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
             <input id="emailpw" name="password" type="password" autoComplete="current-password" required />
           </ActionForm>
         </section>
-
-        <section className="card">
+          <section className="card">
           <h2>Passwort ändern</h2>
           <ActionForm action={changePasswordAction} submit="Passwort ändern">
             <label htmlFor="current">Aktuelles Passwort</label>
@@ -100,8 +112,7 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
           </ActionForm>
           <p className="muted hint">Alle anderen Geräte werden danach abgemeldet.</p>
         </section>
-
-        <section className="card">
+          <section className="card">
           <h2>Anmeldung per Passkey</h2>
           <p className="muted">Mit Fingerabdruck, Gesicht oder Gerätecode anmelden, ohne Passwort.</p>
           <ul className="list">
@@ -117,8 +128,7 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
           </ul>
           <div style={{ marginTop: ".75rem" }}><PasskeyAdd /></div>
         </section>
-
-        <section className="card">
+          <section className="card">
           <h2>Angemeldete Geräte</h2>
           <ul className="list">
             {sessions.map((s) => (
@@ -135,14 +145,16 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
           </ul>
           {sessions.length > 1 && <form action={revokeOtherSessionsAction} style={{ marginTop: ".75rem" }}><button>Alle anderen abmelden</button></form>}
         </section>
-
-        <section className="card">
+        </div>
+      )}
+      {view === "daten" && (
+        <div className="grid">
+          <section className="card">
           <h2>Meine Daten</h2>
           <p className="muted">Alle Daten, die zu Ihrem Konto gespeichert sind (Profil, Zeiten, Schichten), als Datei.</p>
           <a className="btn" href="/api/konto/export" download>Daten herunterladen</a>
         </section>
-
-        <section className="card">
+          <section className="card">
           <h2>Konto löschen</h2>
           <p className="muted">Name, E-Mail, Passwort, Passkeys und Geräte werden entfernt. Arbeitszeitnachweise bleiben bei der Firma, wie gesetzlich vorgeschrieben, ohne Ihren Namen. Sind Sie das einzige Mitglied einer Firma, wird auch diese Firma gelöscht.</p>
           <ActionForm action={deleteAccountAction} submit="" hold="Konto löschen (halten)">
@@ -152,7 +164,8 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
             <input id="delconfirm" name="confirm" autoComplete="off" required />
           </ActionForm>
         </section>
-      </div>
+        </div>
+      )}
     </>
   );
 }
