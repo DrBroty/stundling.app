@@ -1,0 +1,98 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { asUser, getPool } from "@/lib/db";
+import { requireUser } from "@/lib/session";
+import { getEntry, listAudit } from "@/lib/worktime";
+import { netSeconds } from "@/lib/calc";
+import { fmtDay, fmtMinutes, fmtTime, localDay } from "@/lib/time";
+import { ActionForm } from "@/components/ActionForm";
+import { ManualFields } from "@/components/ManualFields";
+import { cancelEntryAction, correctEntryAction } from "../../../../zeit-actions";
+import { ZeitNav } from "../../nav";
+
+export const metadata = { title: "Eintrag" };
+export const dynamic = "force-dynamic";
+
+const ACTION: Record<string, string> = { nachtrag: "Nachgetragen", korrektur: "Korrigiert", storno: "Storniert" };
+const dt = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "short" });
+
+function snap(s: Record<string, unknown> | null): string {
+  if (!s) return "–";
+  const a = new Date(String(s.startedAt));
+  const b = s.endedAt ? new Date(String(s.endedAt)) : null;
+  return `${fmtDay(localDay(a))} ${fmtTime(a)}–${b ? fmtTime(b) : "?"}, Pause ${Math.round(Number(s.breakSeconds) / 60)} min${s.note ? `, „${s.note}“` : ""}`;
+}
+
+export default async function EintragPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireUser();
+  const { id } = await params;
+  const data = await asUser(getPool(), user.id, async (c) => {
+    const entry = await getEntry(c, id);
+    if (!entry) return null;
+    const audit = await listAudit(c, id);
+    const who = await c.query("select name from users where id = $1", [entry.userId]);
+    return { entry, audit, who: (who.rows[0]?.name as string) ?? "" };
+  });
+  if (!data) notFound();
+  const { entry, audit, who } = data;
+  const editable = !entry.deletedAt && !!entry.endedAt;
+
+  return (
+    <>
+      <h1>Eintrag</h1>
+      <ZeitNav active="monat" companyId={entry.companyId} />
+      <div className="grid">
+        <section className="card">
+          <h2>{fmtDay(localDay(entry.startedAt))}{entry.userId !== user.id && ` · ${who}`}</h2>
+          <p>
+            {fmtTime(entry.startedAt)} – {entry.endedAt ? fmtTime(entry.endedAt) : "läuft"} Uhr<br />
+            Pause {Math.round(entry.breakSeconds / 60)} min · gearbeitet {fmtMinutes(netSeconds(entry, new Date()) / 60)}
+            {entry.note && <><br />Notiz: {entry.note}</>}
+            {entry.deletedAt && <><br /><strong>Storniert</strong></>}
+          </p>
+          <p><Link className="btn small" href={`/app/zeit/monat?firma=${entry.companyId}&person=${entry.userId}&monat=${localDay(entry.startedAt).slice(0, 7)}`}>Zur Monatsübersicht</Link></p>
+        </section>
+
+        {editable && (
+          <section className="card">
+            <h2>Korrigieren</h2>
+            <ActionForm action={correctEntryAction} submit="Korrektur speichern">
+              <input type="hidden" name="entryId" value={entry.id} />
+              <ManualFields v={{
+                day: localDay(entry.startedAt), start: fmtTime(entry.startedAt), end: fmtTime(entry.endedAt!),
+                breakMinutes: Math.round(entry.breakSeconds / 60), note: entry.note,
+              }} />
+            </ActionForm>
+          </section>
+        )}
+
+        {editable && (
+          <section className="card">
+            <h2>Stornieren</h2>
+            <p className="muted">Der Eintrag zählt dann nicht mehr. Er bleibt im Protokoll sichtbar.</p>
+            <ActionForm action={cancelEntryAction} submit="Eintrag stornieren">
+              <input type="hidden" name="entryId" value={entry.id} />
+              <label htmlFor="reason-c">Begründung (Pflicht)</label>
+              <input id="reason-c" name="reason" required minLength={3} maxLength={500} />
+            </ActionForm>
+          </section>
+        )}
+
+        <section className="card">
+          <h2>Protokoll</h2>
+          {audit.length === 0 && <p className="muted">Direkt gestempelt, keine Änderungen.</p>}
+          <ul className="list">
+            {audit.map((a) => (
+              <li key={a.id}>
+                <strong>{ACTION[a.action]}</strong> · {dt.format(a.createdAt)} · {a.actorName ?? "gelöschtes Konto"}
+                <br /><span className="muted">Grund: {a.reason}</span>
+                {a.before && <><br /><span className="muted">Vorher: {snap(a.before)}</span></>}
+                {a.after && <><br /><span className="muted">Nachher: {snap(a.after)}</span></>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </>
+  );
+}
