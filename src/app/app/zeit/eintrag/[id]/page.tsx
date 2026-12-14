@@ -47,6 +47,7 @@ export default async function EintragPage({ params }: { params: Promise<{ id: st
       <h1>Eintrag</h1>
       <ZeitNav active="monat" companyId={entry.companyId} lead={lead} />
       <div className="grid">
+        <div className="stack">
         <section className="card">
           <h2>{fmtDay(localDay(entry.startedAt))}{entry.userId !== user.id && ` · ${who}`}</h2>
           <p>
@@ -59,6 +60,22 @@ export default async function EintragPage({ params }: { params: Promise<{ id: st
           <p><Link className="btn small" href={`/app/zeit/monat?firma=${entry.companyId}&person=${entry.userId}&monat=${localDay(entry.startedAt).slice(0, 7)}`}>Zur Monatsübersicht</Link></p>
         </section>
 
+        <section className="card">
+          <h2>Protokoll</h2>
+          {audit.length === 0 && <p className="muted">Direkt gestempelt, keine Änderungen.</p>}
+          <ul className="list">
+            {audit.map((a) => (
+              <li key={a.id}>
+                <strong>{ACTION[a.action]}</strong> · {dt.format(a.createdAt)} · {a.actorName ?? "gelöschtes Konto"}
+                <br /><span className="muted">Grund: {a.reason}</span>
+                {a.before && <><br /><span className="muted">Vorher: {snap(a.before)}</span></>}
+                {a.after && <><br /><span className="muted">Nachher: {snap(a.after)}</span></>}
+              </li>
+            ))}
+          </ul>
+        </section>
+        </div>
+        <div className="stack">
         {editable && (
           <section className="card">
             <h2>Korrigieren</h2>
@@ -83,21 +100,7 @@ export default async function EintragPage({ params }: { params: Promise<{ id: st
             </ActionForm>
           </section>
         )}
-
-        <section className="card">
-          <h2>Protokoll</h2>
-          {audit.length === 0 && <p className="muted">Direkt gestempelt, keine Änderungen.</p>}
-          <ul className="list">
-            {audit.map((a) => (
-              <li key={a.id}>
-                <strong>{ACTION[a.action]}</strong> · {dt.format(a.createdAt)} · {a.actorName ?? "gelöschtes Konto"}
-                <br /><span className="muted">Grund: {a.reason}</span>
-                {a.before && <><br /><span className="muted">Vorher: {snap(a.before)}</span></>}
-                {a.after && <><br /><span className="muted">Nachher: {snap(a.after)}</span></>}
-              </li>
-            ))}
-          </ul>
-        </section>
+        </div>
       </div>
     </>
   );
