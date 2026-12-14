@@ -1,24 +1,67 @@
-import { requireUser } from "@/lib/session";
+import { cookies } from "next/headers";
+import { requireUser, SESSION_COOKIE } from "@/lib/session";
 import { asUser, getPool } from "@/lib/db";
 import { listPasskeys } from "@/lib/webauthn";
+import { listSessions } from "@/lib/account";
 import { PasskeyAdd } from "@/components/Passkey";
-import { deletePasskeyAction, logoutAction } from "../../actions";
+import { ActionForm } from "@/components/ActionForm";
+import {
+  changePasswordAction, deleteAccountAction, deletePasskeyAction, logoutAction, requestEmailChangeAction,
+  revokeOtherSessionsAction, revokeSessionAction, updateNameAction,
+} from "../../actions";
 
 export const metadata = { title: "Konto" };
 export const dynamic = "force-dynamic";
 
-export default async function Konto() {
+export default async function Konto({ searchParams }: { searchParams: Promise<{ email?: string }> }) {
   const user = await requireUser();
-  const passkeys = await asUser(getPool(), user.id, (c) => listPasskeys(c, user.id));
+  const { email } = await searchParams;
+  const token = (await cookies()).get(SESSION_COOKIE)?.value ?? null;
+  const { passkeys, sessions } = await asUser(getPool(), user.id, async (c) => ({
+    passkeys: await listPasskeys(c, user.id),
+    sessions: await listSessions(c, user.id, token),
+  }));
+  const when = (d: Date) => new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(d);
   return (
     <>
       <h1>Konto</h1>
+      {email === "ok" && <p className="ok">Die neue E-Mail-Adresse ist aktiv.</p>}
+      {email === "fehler" && <p className="error" role="alert">Der Link ist ungültig oder abgelaufen. Bitte die Änderung neu anfordern.</p>}
       <div className="grid">
         <section className="card">
-          <h2>{user.name}</h2>
+          <h2>Profil</h2>
           <p className="muted">{user.email}</p>
-          <form action={logoutAction}><button>Abmelden</button></form>
+          <ActionForm action={updateNameAction} submit="Name speichern">
+            <label htmlFor="name">Name</label>
+            <input id="name" name="name" defaultValue={user.name} autoComplete="name" maxLength={100} required />
+          </ActionForm>
+          <form action={logoutAction} style={{ marginTop: "1rem" }}><button>Abmelden</button></form>
         </section>
+
+        <section className="card">
+          <h2>E-Mail-Adresse ändern</h2>
+          <p className="muted">Wir schicken einen Bestätigungs-Link an die neue Adresse. Erst danach gilt sie.</p>
+          <ActionForm action={requestEmailChangeAction} submit="Link senden">
+            <label htmlFor="newemail">Neue E-Mail-Adresse</label>
+            <input id="newemail" name="email" type="email" autoComplete="email" required />
+            <label htmlFor="emailpw">Passwort zur Bestätigung</label>
+            <input id="emailpw" name="password" type="password" autoComplete="current-password" required />
+          </ActionForm>
+        </section>
+
+        <section className="card">
+          <h2>Passwort ändern</h2>
+          <ActionForm action={changePasswordAction} submit="Passwort ändern">
+            <label htmlFor="current">Aktuelles Passwort</label>
+            <input id="current" name="current" type="password" autoComplete="current-password" required />
+            <label htmlFor="pw">Neues Passwort (mind. 10 Zeichen)</label>
+            <input id="pw" name="password" type="password" autoComplete="new-password" minLength={10} required />
+            <label htmlFor="pw2">Wiederholen</label>
+            <input id="pw2" name="password2" type="password" autoComplete="new-password" minLength={10} required />
+          </ActionForm>
+          <p className="muted hint">Alle anderen Geräte werden danach abgemeldet.</p>
+        </section>
+
         <section className="card">
           <h2>Anmeldung per Passkey</h2>
           <p className="muted">Mit Fingerabdruck, Gesicht oder Gerätecode anmelden, ohne Passwort.</p>
@@ -34,6 +77,41 @@ export default async function Konto() {
             ))}
           </ul>
           <div style={{ marginTop: ".75rem" }}><PasskeyAdd /></div>
+        </section>
+
+        <section className="card">
+          <h2>Angemeldete Geräte</h2>
+          <ul className="list">
+            {sessions.map((s) => (
+              <li key={s.id} className="row between">
+                <span>{s.device || "Unbekanntes Gerät"}{s.current && <span className="badge" style={{ marginLeft: ".5rem" }}>dieses Gerät</span>}<br /><span className="muted">seit {when(s.createdAt)}</span></span>
+                {!s.current && (
+                  <form action={revokeSessionAction}>
+                    <input type="hidden" name="id" value={s.id} />
+                    <button className="small">Abmelden</button>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+          {sessions.length > 1 && <form action={revokeOtherSessionsAction} style={{ marginTop: ".75rem" }}><button>Alle anderen abmelden</button></form>}
+        </section>
+
+        <section className="card">
+          <h2>Meine Daten</h2>
+          <p className="muted">Alle Daten, die zu Ihrem Konto gespeichert sind (Profil, Zeiten, Schichten), als Datei.</p>
+          <a className="btn" href="/api/konto/export" download>Daten herunterladen</a>
+        </section>
+
+        <section className="card">
+          <h2>Konto löschen</h2>
+          <p className="muted">Name, E-Mail, Passwort, Passkeys und Geräte werden entfernt. Arbeitszeitnachweise bleiben bei der Firma, wie gesetzlich vorgeschrieben, ohne Ihren Namen. Sind Sie das einzige Mitglied einer Firma, wird auch diese Firma gelöscht.</p>
+          <ActionForm action={deleteAccountAction} submit="" hold="Konto löschen (halten)">
+            <label htmlFor="delpw">Passwort</label>
+            <input id="delpw" name="password" type="password" autoComplete="current-password" required />
+            <label htmlFor="delconfirm">Zur Sicherheit „löschen“ eintippen</label>
+            <input id="delconfirm" name="confirm" autoComplete="off" required />
+          </ActionForm>
         </section>
       </div>
     </>
