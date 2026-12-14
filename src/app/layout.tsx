@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import "./globals.css";
 import { RegisterSW } from "@/components/RegisterSW";
@@ -7,7 +8,7 @@ export const metadata: Metadata = {
   title: { default: "Stundling", template: "%s · Stundling" },
   description: "Arbeitszeit, Dienstplan und Urlaub für Ihr Team.",
   manifest: "/manifest.webmanifest",
-  icons: { icon: "/icon.svg", apple: "/icon-192.png" },
+  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {
@@ -22,7 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="de">
       <body>
         <header className="top">
-          <Link href="/" className="brand">Stundling</Link>
+          <Link href="/" className="brand"><Image src="/icon.svg" alt="" width={28} height={28} unoptimized />Stundling</Link>
         </header>
         <main>{children}</main>
         <footer>
