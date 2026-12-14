@@ -2,7 +2,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { moveShiftAction } from "@/app/plan-actions";
+import { createShiftAction, moveShiftAction } from "@/app/plan-actions";
+import type { Location, Person, Template } from "@/lib/plan";
+import { ActionForm } from "./ActionForm";
+import { Dialog } from "./Dialog";
+import { ShiftFields } from "./ShiftFields";
 
 export type BoardShift = {
   id: string; userId: string | null; day: string; start: string; end: string; minutes: number;
@@ -17,14 +21,17 @@ const fmt = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStar
  * Wochenplan: Zeilen = Personen (oben "Offen"), Spalten = Tage.
  * Verschieben: Karte mit der Maus ziehen, oder auf dem Handy/Tablet Karte antippen und dann das Zielfeld antippen.
  */
-export function PlanBoard({ companyId, days, rows, shifts, canEdit, woche }: {
+export function PlanBoard({ companyId, days, rows, shifts, canEdit, woche, people, locations, templates, ort }: {
   companyId: string; days: BoardDay[]; rows: BoardRow[]; shifts: BoardShift[]; canEdit: boolean; woche: string;
+  people?: Person[]; locations?: Location[]; templates?: Template[]; ort?: string | null;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<string | null>(null);
   const [overCell, setOverCell] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
+  const [create, setCreate] = useState<{ day: string; userId: string | null } | null>(null);
+  const [notice, setNotice] = useState("");
 
   function move(shiftId: string, userId: string | null, day: string) {
     setError("");
@@ -88,6 +95,9 @@ export function PlanBoard({ companyId, days, rows, shifts, canEdit, woche }: {
                           {canEdit && <Link className="shift-edit" href={`/app/plan/schicht/${s.id}?firma=${companyId}&woche=${woche}`} aria-label={`Schicht ${s.start}–${s.end} bearbeiten`}>Bearbeiten</Link>}
                         </div>
                       ))}
+                      {canEdit && !selected && people && (
+                        <button type="button" className="cell-add" aria-label={`Schicht anlegen, ${row.name}, ${d.label}`} onClick={() => setCreate({ day: d.day, userId: row.userId })}>+ Schicht</button>
+                      )}
                       {canEdit && selected && (
                         <button type="button" className="here" onClick={() => move(selected, row.userId, d.day)}>Hierher</button>
                       )}
@@ -99,6 +109,17 @@ export function PlanBoard({ companyId, days, rows, shifts, canEdit, woche }: {
           </tbody>
         </table>
       </div>
+      {canEdit && people && locations && (
+        <Dialog open={create !== null} onClose={() => setCreate(null)} title="Schicht anlegen">
+          {create && (
+            <ActionForm action={createShiftAction} submit="Schicht anlegen" onSuccess={(m) => { setCreate(null); setNotice(m); router.refresh(); setTimeout(() => setNotice(""), 4000); }}>
+              <input type="hidden" name="companyId" value={companyId} />
+              <ShiftFields v={{ day: create.day, start: "08:00", end: "16:00", breakMinutes: 30, userId: create.userId ?? "", locationId: ort ?? "", title: "", note: "" }} people={people} locations={locations} templates={templates} />
+            </ActionForm>
+          )}
+        </Dialog>
+      )}
+      {notice && <output className="toast">{notice}</output>}
       <div aria-live="polite">
         {error && <p className="error" role="alert">{error}</p>}
         {canEdit && !selected && !error && <p className="muted hint">Schicht ziehen oder antippen, dann das Zielfeld wählen.</p>}
