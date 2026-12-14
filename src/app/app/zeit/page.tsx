@@ -39,7 +39,7 @@ export default async function ZeitPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <h1>Zeiterfassung</h1>
-      <ZeitNav active="stempeln" companyId={current.companyId} />
+      <ZeitNav active="stempeln" companyId={current.companyId} lead={canSeeMembers(current.role)} />
       {memberships.length > 1 && !running && (
         <nav className="row" aria-label="Firma wählen" style={{ marginBottom: "1rem" }}>
           {memberships.map((m) => (

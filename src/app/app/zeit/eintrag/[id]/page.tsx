@@ -2,6 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { canSeeMembers } from "@/lib/roles";
+import { getMemberships } from "@/lib/service";
+import { getApproval } from "@/lib/approval";
 import { getEntry, listAudit } from "@/lib/worktime";
 import { netSeconds } from "@/lib/calc";
 import { fmtDay, fmtMinutes, fmtTime, localDay } from "@/lib/time";
@@ -31,16 +34,18 @@ export default async function EintragPage({ params }: { params: Promise<{ id: st
     if (!entry) return null;
     const audit = await listAudit(c, id);
     const who = await c.query("select name from users where id = $1", [entry.userId]);
-    return { entry, audit, who: (who.rows[0]?.name as string) ?? "" };
+    const role = (await getMemberships(c, user.id)).find((m) => m.companyId === entry.companyId)?.role;
+    const locked = await getApproval(c, entry.companyId, entry.userId, localDay(entry.startedAt).slice(0, 7));
+    return { entry, audit, who: (who.rows[0]?.name as string) ?? "", lead: !!role && canSeeMembers(role), locked };
   });
   if (!data) notFound();
-  const { entry, audit, who } = data;
-  const editable = !entry.deletedAt && !!entry.endedAt;
+  const { entry, audit, who, lead, locked } = data;
+  const editable = !entry.deletedAt && !!entry.endedAt && !locked;
 
   return (
     <>
       <h1>Eintrag</h1>
-      <ZeitNav active="monat" companyId={entry.companyId} />
+      <ZeitNav active="monat" companyId={entry.companyId} lead={lead} />
       <div className="grid">
         <section className="card">
           <h2>{fmtDay(localDay(entry.startedAt))}{entry.userId !== user.id && ` · ${who}`}</h2>
@@ -50,6 +55,7 @@ export default async function EintragPage({ params }: { params: Promise<{ id: st
             {entry.note && <><br />Notiz: {entry.note}</>}
             {entry.deletedAt && <><br /><strong>Storniert</strong></>}
           </p>
+          {locked && <p className="warn">Dieser Monat ist freigegeben. Änderungen sind erst nach Aufheben der Freigabe möglich.</p>}
           <p><Link className="btn small" href={`/app/zeit/monat?firma=${entry.companyId}&person=${entry.userId}&monat=${localDay(entry.startedAt).slice(0, 7)}`}>Zur Monatsübersicht</Link></p>
         </section>
 

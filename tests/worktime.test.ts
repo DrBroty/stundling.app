@@ -69,6 +69,12 @@ describe("Überstundenkonto und Monat", () => {
     expect(o.sollMin).toBe(3 * 480);
     expect(o.balanceMin).toBe(120 + 480 - 3 * 480);
   });
+  it("Arbeit vor dem Startdatum zählt im Monat (Ist), aber nicht im Konto", () => {
+    const o = overview({ month: monthRange("2026-12")!, entries: [e("2026-12-03", 8)], settings: { ...settings, startDay: "2026-12-10" }, now: NOW });
+    expect(o.istMin).toBe(480);
+    expect(o.days.find((d) => d.day === "2026-12-03")?.sollMin).toBe(0);
+    expect(o.balanceMin).toBe(-3 * 480); // 10., 11., 14. ohne Arbeit
+  });
   it("Vergangener Monat: Konto bis Monatsende, danach nichts", () => {
     const o = overview({ month: monthRange("2026-12")!, entries: [], settings: { ...settings, startDay: "2026-11-01" }, now: new Date("2027-02-01T12:00:00Z") });
     // Nov: 21 Werktage, Dez: 23 Werktage -> bis 31.12.

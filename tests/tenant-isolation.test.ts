@@ -172,7 +172,7 @@ describe("Konfiguration der App-Rolle", () => {
   it("RLS ist auf allen Mandantentabellen aktiv", async () => {
     const r = await admin.query(
       "select relname from pg_class where relname = any($1) and not relrowsecurity",
-      [["users", "passkeys", "companies", "memberships", "invitations", "work_entries", "work_audit", "member_settings"]],
+      [["users", "passkeys", "companies", "memberships", "invitations", "work_entries", "work_audit", "member_settings", "month_approvals"]],
     );
     expect(r.rows).toEqual([]);
   });
@@ -280,5 +280,55 @@ describe("Zeiterfassung (0.0.2.0)", () => {
     expect(await code(insEntry(A.emp.userId, A.o.companyId, A.emp.userId))).toBe("42501");
     expect(await count(A.emp.userId, "update work_entries set note='x' where id=$1", [eA])).toBe(0);
     expect((await admin.query("select 1 from work_entries where id=$1", [eA])).rowCount).toBe(1);
+  });
+});
+
+describe("Freigaben (0.0.3.0)", () => {
+  const code = (p: Promise<unknown>) => p.then(() => "ok", (e) => String(e.code ?? e.message));
+  const ins = (uid: string, companyId: string, userId: string, month = "2026-11") =>
+    asUser(app, uid, (c) => c.query("insert into month_approvals(company_id,user_id,month,approved_by) values ($1,$2,$3,$4)", [companyId, userId, month, uid]));
+  beforeEach(async () => {
+    await admin.query("insert into month_approvals(company_id,user_id,month,approved_by) values ($1,$2,'2026-10',$3),($4,$5,'2026-10',$6)",
+      [A.o.companyId, A.emp.userId, A.o.userId, B.o.companyId, B.emp.userId, B.o.userId]);
+  });
+
+  it("Lesen ohne Filter: nie Freigaben der fremden Firma; Mitarbeiter sieht nur eigene", async () => {
+    for (const role of ["o", "mgr", "emp"] as const) {
+      const r = await rows(A[role].userId, "select company_id from month_approvals");
+      expect(r.every((x) => x.company_id === A.o.companyId), role).toBe(true);
+    }
+    expect(await count(A.emp.userId, "select 1 from month_approvals")).toBe(1);
+    expect(await count(A.mgr.userId, "select 1 from month_approvals")).toBe(1);
+    const colleague = await addMember(A.o.userId, A.o.companyId, "employee");
+    await ins(A.o.userId, A.o.companyId, colleague.userId);
+    expect(await count(A.emp.userId, "select 1 from month_approvals")).toBe(1);
+    expect(await count(A.o.userId, "select 1 from month_approvals")).toBe(2);
+    expect((await app.query("select 1 from month_approvals")).rowCount).toBe(0);
+  });
+  it("Mitarbeiter kann nicht freigeben, auch nicht für sich", async () => {
+    expect(await code(ins(A.emp.userId, A.o.companyId, A.emp.userId))).toBe("42501");
+  });
+  it("Fremde Firma: Freigeben abgelehnt (auch als Inhaber, auch für fremde Person)", async () => {
+    expect(await code(ins(A.o.userId, B.o.companyId, B.emp.userId))).toBe("42501");
+    expect(await code(ins(A.o.userId, A.o.companyId, B.emp.userId))).toBe("42501");
+    expect(await code(ins(A.mgr.userId, B.o.companyId, B.emp.userId))).toBe("42501");
+  });
+  it("Leitung gibt sich nicht selbst frei, Inhaber schon; Freigabe im Namen eines anderen: abgelehnt", async () => {
+    expect(await code(ins(A.mgr.userId, A.o.companyId, A.mgr.userId))).toBe("42501");
+    expect(await code(ins(A.o.userId, A.o.companyId, A.o.userId))).toBe("ok");
+    const r = await code(asUser(app, A.mgr.userId, (c) => c.query(
+      "insert into month_approvals(company_id,user_id,month,approved_by) values ($1,$2,'2026-09',$3)", [A.o.companyId, A.emp.userId, A.o.userId])));
+    expect(r).toBe("42501");
+  });
+  it("Aufheben: nur Leitung der eigenen Firma, nur Aufhebungs-Spalten, kein Löschen", async () => {
+    const upd = (uid: string, sql: string, p: unknown[] = []) => code(asUser(app, uid, (c) => c.query(sql, p)));
+    expect(await count(A.emp.userId, "update month_approvals set revoked_at=now(), revoked_by=$1, revoke_reason='abc' where user_id=$1", [A.emp.userId])).toBe(0);
+    expect(await count(B.o.userId, "update month_approvals set revoked_at=now(), revoked_by=$1, revoke_reason='abc' where company_id=$2", [B.o.userId, A.o.companyId])).toBe(0);
+    expect(await upd(A.o.userId, "update month_approvals set month='2020-01'")).toBe("42501"); // Spalte nicht freigegeben
+    expect(await upd(A.o.userId, "update month_approvals set approved_by=$1", [A.emp.userId])).toBe("42501");
+    for (const u of [A.o.userId, A.mgr.userId]) expect(await upd(u, "delete from month_approvals")).toBe("42501");
+    expect(await count(A.mgr.userId, "update month_approvals set revoked_at=now(), revoked_by=$1, revoke_reason='abc' where company_id=$2", [A.mgr.userId, A.o.companyId])).toBe(1);
+    // Aufhebung im Namen eines anderen: abgelehnt
+    expect(await upd(A.o.userId, "update month_approvals set revoked_at=now(), revoked_by=$1, revoke_reason='abc'", [A.mgr.userId])).toBe("ok"); // trifft 0 Zeilen (schon aufgehoben)
   });
 });

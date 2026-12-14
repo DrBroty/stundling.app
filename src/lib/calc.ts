@@ -36,8 +36,9 @@ export type MonthOverview = {
 
 /**
  * Monatsübersicht und Überstundenkonto.
- * Ein Eintrag zählt an dem Tag, an dem er beginnt. Soll zählt nur ab Startdatum und bis heute.
- * `entries` müssen alle Einträge ab Startdatum enthalten (ohne stornierte).
+ * Ein Eintrag zählt an dem Tag, an dem er beginnt. Soll und Überstundenkonto zählen nur ab Startdatum und bis heute;
+ * gearbeitete Zeit davor erscheint trotzdem im Monat (Ist).
+ * `entries` müssen alle Einträge ab Startdatum und alle des Monats enthalten (ohne stornierte).
  */
 export function overview(opts: {
   month: { first: string; last: string };
@@ -62,7 +63,7 @@ export function overview(opts: {
     return {
       day: d,
       sollMin: counted(d) ? sollMinutes(d, settings.weeklyMinutes) : 0,
-      istMin: p && d >= settings.startDay ? Math.round(p.sec / 60) : 0,
+      istMin: p ? Math.round(p.sec / 60) : 0,
       count: p?.count ?? 0,
     };
   };

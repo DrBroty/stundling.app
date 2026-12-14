@@ -1,8 +1,9 @@
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { AppError } from "./service";
-import { localDay, zonedToUtc } from "./time";
-import type { Settings } from "./calc";
+import { assertUnlocked, getApproval, type Approval } from "./approval";
+import { addDays, localDay, monthRange, zonedToUtc } from "./time";
+import { overview, type MonthOverview, type Settings } from "./calc";
 
 type Db = Pool | PoolClient;
 
@@ -82,6 +83,7 @@ export async function applyStampEvent(c: PoolClient, userId: string, raw: unknow
       const code = (e as { code?: string }).code;
       if (code === "42501") throw new AppError("forbidden", "Keine Berechtigung für diese Firma");
       if (code === "23505") return { status: "ignored", reason: "Es läuft schon ein anderer Eintrag" };
+      if (code === "23514") return { status: "ignored", reason: "Dieser Monat ist freigegeben" };
       throw e;
     }
     return { status: "ok" };
@@ -251,6 +253,7 @@ export async function createManualEntry(
   }
   const member = await c.query("select app_is_member($1,$2) as m", [companyId, targetUserId]);
   if (!member.rows[0].m) throw new AppError("forbidden", "Keine Berechtigung");
+  await assertUnlocked(c, companyId, targetUserId, [p.start]);
   await assertNoOverlap(c, targetUserId, p.start, p.end);
   const id = crypto.randomUUID();
   try {
@@ -279,6 +282,7 @@ async function loadEditable(c: Db, id: string): Promise<Entry> {
 export async function correctEntry(c: PoolClient, actorId: string, entryId: string, input: ManualInput, now = new Date()) {
   const before = await loadEditable(c, entryId);
   const p = parseManual(input, now);
+  await assertUnlocked(c, before.companyId, before.userId, [before.startedAt, p.start]);
   await assertNoOverlap(c, before.userId, p.start, p.end, entryId);
   const r = await c.query(
     `update work_entries set started_at=$2, ended_at=$3, break_seconds=$4, note=$5, updated_at=now()
@@ -294,6 +298,7 @@ export async function cancelEntry(c: PoolClient, actorId: string, entryId: strin
   const reason = reasonSchema.safeParse(reasonRaw);
   if (!reason.success) throw new AppError("invalid", reason.error.issues[0].message);
   const before = await loadEditable(c, entryId);
+  await assertUnlocked(c, before.companyId, before.userId, [before.startedAt]);
   const r = await c.query(
     "update work_entries set deleted_at = now(), updated_at = now() where id = $1 and deleted_at is null",
     [entryId],
@@ -330,4 +335,26 @@ export async function saveSettings(
     if ((e as { code?: string }).code === "42501") throw new AppError("forbidden", "Keine Berechtigung");
     throw e;
   }
+}
+
+// ---------- Monatsdaten (Seite, CSV, PDF) ----------
+
+export type MonthData = {
+  month: string;
+  settings: Settings;
+  overview: MonthOverview;
+  entries: Entry[];
+  approval: Approval | null;
+};
+
+/** Alles, was Monatsübersicht, CSV und PDF für eine Person brauchen. Null, wenn die Person nicht sichtbar ist. */
+export async function loadMonth(c: Db, companyId: string, userId: string, month: string, now = new Date()): Promise<MonthData | null> {
+  const range = monthRange(month);
+  if (!range) return null;
+  const settings = await getSettings(c, companyId, userId);
+  if (!settings) return null;
+  const since = await listEntriesSince(c, companyId, userId, settings.startDay < range.first ? settings.startDay : range.first);
+  const entries = await listEntries(c, companyId, userId, zonedToUtc(range.first, "00:00")!, zonedToUtc(addDays(range.last, 1), "00:00")!);
+  const approval = await getApproval(c, companyId, userId, month);
+  return { month, settings, overview: overview({ month: range, entries: since, settings, now }), entries, approval };
 }

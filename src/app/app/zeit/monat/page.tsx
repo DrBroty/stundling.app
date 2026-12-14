@@ -4,10 +4,11 @@ import { requireUser } from "@/lib/session";
 import { canSeeMembers } from "@/lib/roles";
 import { getMemberships, listMembers } from "@/lib/service";
 import { getSettings, listEntries, listEntriesSince } from "@/lib/worktime";
+import { getApproval } from "@/lib/approval";
 import { overview } from "@/lib/calc";
 import { fmtDay, fmtMinutes, fmtTime, localDay, MONTH_NAMES, monthRange, shiftMonth, WEEKDAY_SHORT, weekday, zonedToUtc, addDays } from "@/lib/time";
 import { ActionForm } from "@/components/ActionForm";
-import { saveSettingsAction } from "../../../zeit-actions";
+import { approveMonthAction, revokeApprovalAction, saveSettingsAction } from "../../../zeit-actions";
 import { ZeitNav } from "../nav";
 
 export const metadata = { title: "Monatsübersicht" };
@@ -30,12 +31,15 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
     const targetId = target?.userId ?? user.id;
     const settings = await getSettings(c, current.companyId, targetId);
     if (!settings) return null;
-    const since = await listEntriesSince(c, current.companyId, targetId, settings.startDay);
+    const since = await listEntriesSince(c, current.companyId, targetId, settings.startDay < range.first ? settings.startDay : range.first);
     const inMonth = await listEntries(c, current.companyId, targetId, zonedToUtc(range.first, "00:00")!, zonedToUtc(addDays(range.last, 1), "00:00")!);
-    return { current, isLead, members, targetId, targetName: target?.name ?? user.name, settings, since, inMonth };
+    const approval = await getApproval(c, current.companyId, targetId, month);
+    return { current, isLead, members, targetId, targetName: target?.name ?? user.name, settings, since, inMonth, approval };
   });
   if (!data) return <div className="card"><p>Keine Daten. <Link href="/app">Zur Übersicht</Link></p></div>;
-  const { current, isLead, members, targetId, targetName, settings, since, inMonth } = data;
+  const { current, isLead, members, targetId, targetName, settings, since, inMonth, approval } = data;
+  const monthEnded = range.last < localDay(now);
+  const exp = (art: string, person = targetId) => `/api/zeit/export?art=${art}&firma=${current.companyId}&monat=${month}&person=${person}`;
 
   const o = overview({ month: range, entries: since, settings, now });
   const q = (m: string) => `/app/zeit/monat?firma=${current.companyId}&person=${targetId}&monat=${m}`;
@@ -49,7 +53,7 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <h1>Monatsübersicht</h1>
-      <ZeitNav active="monat" companyId={current.companyId} />
+      <ZeitNav active="monat" companyId={current.companyId} lead={isLead} />
 
       <div className="row between" style={{ marginBottom: "1rem" }}>
         <Link className="btn small" href={q(shiftMonth(month, -1))} aria-label="Vormonat">← Zurück</Link>
@@ -109,6 +113,45 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
             })}
           </tbody>
         </table>
+      </div>
+
+      <div className="grid">
+        <section className="card">
+          <h2>Freigabe</h2>
+          {approval ? (
+            <p className="ok" style={{ margin: 0 }}>Freigegeben am {new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", dateStyle: "medium" }).format(approval.approvedAt)}{approval.approvedByName && <> von {approval.approvedByName}</>}. Der Monat ist gesperrt.</p>
+          ) : <p className="muted" style={{ margin: 0 }}>Noch nicht freigegeben.</p>}
+          {isLead && approval && (
+            <ActionForm action={revokeApprovalAction} submit="Freigabe aufheben">
+              <input type="hidden" name="companyId" value={current.companyId} />
+              <input type="hidden" name="userId" value={targetId} />
+              <input type="hidden" name="month" value={month} />
+              <label htmlFor="reason-r">Begründung (Pflicht)</label>
+              <input id="reason-r" name="reason" required minLength={3} maxLength={500} />
+            </ActionForm>
+          )}
+          {isLead && !approval && monthEnded && (
+            <ActionForm action={approveMonthAction} submit="Monat freigeben">
+              <input type="hidden" name="companyId" value={current.companyId} />
+              <input type="hidden" name="userId" value={targetId} />
+              <input type="hidden" name="month" value={month} />
+            </ActionForm>
+          )}
+          {isLead && !approval && !monthEnded && <p className="muted hint">Freigabe ist ab dem Monatsende möglich.</p>}
+        </section>
+        <section className="card">
+          <h2>Herunterladen</h2>
+          <div className="row">
+            <a className="btn" href={exp("pdf")}>PDF-Monatsnachweis</a>
+            <a className="btn" href={exp("csv")}>CSV Einträge</a>
+          </div>
+          {isLead && (
+            <div className="row" style={{ marginTop: ".5rem" }}>
+              <a className="btn" href={exp("csv", "alle")}>CSV alle Personen</a>
+              <a className="btn" href={exp("summen", "alle")}>CSV Summen (Lohn)</a>
+            </div>
+          )}
+        </section>
       </div>
 
       {isLead && (
