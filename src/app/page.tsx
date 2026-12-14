@@ -12,39 +12,52 @@ export default async function Home() {
   if (await currentUser()) redirect("/app");
   return (
     <>
-      <section className="hero-wrap">
-        <div className="hero-text">
-          <span className="pill">Arbeitszeit für Teams</span>
-          <h1>Arbeitszeit erfassen, <mark>einfach</mark> und ohne Papier.</h1>
-          <p className="lead">Stempeln, Pausen, Monatsübersicht und Überstunden. Für Handy, Tablet und Computer. Gehostet in der EU.</p>
-          <div className="row">
-            <Link className="btn primary big" href="/register">Kostenlos starten</Link>
-            <Link className="btn big" href="/login">Anmelden</Link>
+      <section className="hero-full">
+        <div className="hero-wrap">
+          <div className="hero-text">
+            <span className="pill">Arbeitszeit für Teams</span>
+            <h1>Feierabend. Die Stunden sind <mark>schon da</mark>.</h1>
+            <p className="lead">Stundling erfasst die Arbeitszeit deines Teams: stempeln, Pausen, Monatsübersicht und Überstunden. Ohne Zettel, auf Handy, Tablet und Computer.</p>
+            <div className="row">
+              <Link className="btn primary big" href="/register">Kostenlos starten</Link>
+              <Link className="btn ghost-light big" href="/login">Anmelden</Link>
+            </div>
+            <ul className="checks">
+              <li>Keine Installation nötig</li>
+              <li>Stempeln auch ohne Netz</li>
+              <li>Anmeldung mit Passkey</li>
+            </ul>
           </div>
-          <ul className="checks">
-            <li>Keine Installation nötig</li>
-            <li>Stempeln auch ohne Netz</li>
-            <li>Anmeldung mit Passkey</li>
-          </ul>
-        </div>
 
-        <div className="mock" aria-hidden="true">
-          <div className="mock-card">
-            <span className="muted">Bäckerei Sonnenschein</span>
-            <span className="mock-clock">06:42:18</span>
-            <span className="muted">Pause 15 min</span>
-            <div className="mock-btns"><span className="mock-btn">Pause</span><span className="mock-btn solid">Ausstempeln</span></div>
-          </div>
-          <div className="mock-card week">
-            <strong>Diese Woche · 34 h</strong>
-            {DAYS.map((x) => (
-              <div key={x.d} className="bar-row"><span>{x.d}</span><div className="bar"><i style={{ width: `${x.w}%` }} /></div><span className="num">{x.h.toString().replace(".", ",")} h</span></div>
-            ))}
+          <div className="devices" aria-hidden="true">
+            <div className="laptop">
+              <strong>Diese Woche · 34 h</strong>
+              {DAYS.map((x) => (
+                <div key={x.d} className="bar-row"><span>{x.d}</span><div className="bar"><i style={{ width: `${x.w}%` }} /></div><span className="num">{x.h.toString().replace(".", ",")} h</span></div>
+              ))}
+            </div>
+            <div className="phone">
+              <div className="phone-screen">
+                <span className="muted">Bäckerei Sonnenschein</span>
+                <span className="mock-clock">06:42:18</span>
+                <span className="muted">Pause 15 min</span>
+                <div className="mock-btns"><span className="mock-btn">Pause</span><span className="mock-btn solid">Aus</span></div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="features" aria-labelledby="f-titel">
+      <section className="steps" aria-labelledby="s-titel">
+        <h2 id="s-titel">So läuft dein Tag mit Stundling</h2>
+        <ol className="step-grid">
+          <li><span className="num-badge">1</span><h3>Morgens einstempeln</h3><p className="muted">Ein Tipp in der App. Der Zähler läuft, auch wenn das Netz weg ist.</p></li>
+          <li><span className="num-badge">2</span><h3>Pause machen</h3><p className="muted">Pause starten und beenden. Sie wird automatisch abgezogen.</p></li>
+          <li><span className="num-badge">3</span><h3>Feierabend</h3><p className="muted">Ausstempeln. Am Monatsende liegen alle Stunden bereit, mit Überstundenkonto.</p></li>
+        </ol>
+      </section>
+
+      <section className="features" id="funktionen" aria-labelledby="f-titel">
         <h2 id="f-titel">Alles, was der Arbeitstag braucht</h2>
         <div className="feature-grid">
           <article className="card feature"><span className="ico"><Icon name="clock" /></span><h3>Stempeluhr</h3><p className="muted">Ein Tipp zum Ein- und Ausstempeln, mit Pause. Läuft weiter, auch wenn das Netz weg ist.</p></article>

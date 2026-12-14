@@ -48,16 +48,38 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </>
             ) : (
               <>
+                <Link className="btn small ghost hide-m" href="/#funktionen">Funktionen</Link>
                 <Link className="btn small ghost" href="/login">Anmelden</Link>
-                <Link className="btn small primary" href="/register">Firma anlegen</Link>
+                <Link className="btn small primary hide-s" href="/register">Firma anlegen</Link>
               </>
             )}
           </nav>
         </header>
         <main id="inhalt">{children}</main>
         <footer>
-          <span className="brand-sm"><Image src="/icon.svg" alt="" width={20} height={20} unoptimized />Stundling</span>
-          <span className="row foot-links"><Link href="/impressum">Impressum</Link><Link href="/datenschutz">Datenschutz</Link><a href="https://github.com/DrBroty/stundling.app">Quellcode (AGPL-3.0)</a></span>
+          <div className="foot-grid">
+            <div className="foot-brand">
+              <span className="brand-sm"><Image src="/icon.svg" alt="" width={24} height={24} unoptimized />Stundling</span>
+              <p>Arbeitszeit für Teams. Gehostet in der EU.</p>
+            </div>
+            <nav aria-label="Produkt">
+              <h2>Produkt</h2>
+              <Link href={user ? "/app" : "/login"}>{user ? "Zur App" : "Anmelden"}</Link>
+              {!user && <Link href="/register">Firma anlegen</Link>}
+              <a href="https://status.stundling.app">Status</a>
+            </nav>
+            <nav aria-label="Rechtliches">
+              <h2>Rechtliches</h2>
+              <Link href="/impressum">Impressum</Link>
+              <Link href="/datenschutz">Datenschutz</Link>
+            </nav>
+            <nav aria-label="Kontakt">
+              <h2>Kontakt</h2>
+              <a href="mailto:kontakt@stundling.app">kontakt@stundling.app</a>
+              <a href="https://github.com/DrBroty/stundling.app">Quellcode (AGPL-3.0)</a>
+            </nav>
+          </div>
+          <p className="foot-copy">© {new Date().getFullYear()} Stundling</p>
         </footer>
         <RegisterSW />
       </body>
