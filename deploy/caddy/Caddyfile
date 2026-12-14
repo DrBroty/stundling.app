@@ -17,3 +17,10 @@ import /etc/caddy/aktiv.caddy
 www.{$WEB_HOST} {
 	redir https://{$WEB_HOST}{uri} permanent
 }
+
+# Support (eigenes Repo stundling.support, Container "support" im Netz stundling_default, Ordner /opt/stundling-support).
+# Läuft der Container nicht, antwortet Caddy mit 502.
+{$SUPPORT_HOST:support.stundling.app} {
+	encode zstd gzip
+	reverse_proxy support:3300
+}
