@@ -10,6 +10,7 @@ import {
   setPublished, updateShift, type ShiftInput,
 } from "@/lib/plan";
 import { createRule, deleteRule } from "@/lib/rules";
+import { applyPattern, createPattern, deletePattern } from "@/lib/patterns";
 import type { FormState } from "./actions";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -177,4 +178,37 @@ export async function deleteRuleAction(f: FormData) {
   const user = await requireUser();
   await asUser(getPool(), user.id, (c) => deleteRule(c, user.id, str(f, "companyId"), str(f, "id"))).catch(console.error);
   refresh();
+}
+
+export async function createPatternAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    const n = Math.min(56, Math.max(0, Number(str(f, "length"))));
+    const days = Array.from({ length: n }, (_x, i) => str(f, `d${i}`) || null);
+    await asUser(getPool(), user.id, (c) => createPattern(c, str(f, "companyId"), { name: str(f, "name"), days }));
+    refresh();
+    return { ok: "Schichtmodell angelegt." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function deletePatternAction(f: FormData) {
+  const user = await requireUser();
+  await asUser(getPool(), user.id, (c) => deletePattern(c, str(f, "companyId"), str(f, "id"))).catch(console.error);
+  refresh();
+}
+
+export async function applyPatternAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    const r = await asUser(getPool(), user.id, (c) =>
+      applyPattern(c, user.id, str(f, "companyId"), str(f, "patternId"), str(f, "userId"), str(f, "startDay"), Number(str(f, "weeks") || "0")),
+    );
+    refresh();
+    const skip = [r.skippedOverlap ? `${r.skippedOverlap} wegen Überschneidung` : "", r.skippedAbsence ? `${r.skippedAbsence} wegen Abwesenheit` : ""].filter(Boolean);
+    return { ok: `${r.created} Schichten angelegt (Entwurf).${skip.length ? ` Übersprungen: ${skip.join(", ")}.` : ""}` };
+  } catch (e) {
+    return fail(e);
+  }
 }

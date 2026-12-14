@@ -15,9 +15,10 @@ import { ZeitNav } from "../zeit/nav";
 import { coverage, freeSpringers, requiredStaff, type StaffShift } from "@/lib/staffing";
 import { listRules, listStaffInfo } from "@/lib/rules";
 import { teamAbsences } from "@/lib/absence";
-import { createRuleAction, deleteRuleAction } from "../../plan-actions";
+import { applyPatternAction, createPatternAction, createRuleAction, deletePatternAction, deleteRuleAction } from "../../plan-actions";
+import { listPatterns, patternLabel } from "@/lib/patterns";
 
-const VIEWS = [["plan", "Plan"], ["schicht", "Schicht anlegen"], ["woche", "Woche"], ["vorlagen", "Vorlagen"], ["besetzung", "Besetzung"], ["orte", "Standorte"]] as const;
+const VIEWS = [["plan", "Plan"], ["schicht", "Schicht anlegen"], ["woche", "Woche"], ["vorlagen", "Vorlagen"], ["modelle", "Schichtmodelle"], ["besetzung", "Besetzung"], ["orte", "Standorte"]] as const;
 
 export const metadata = { title: "Dienstplan" };
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ export const dynamic = "force-dynamic";
 const dayRe = /^\d{4}-\d{2}-\d{2}$/;
 const dtf = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-export default async function PlanPage({ searchParams }: { searchParams: Promise<{ firma?: string; woche?: string; ort?: string; ansicht?: string }> }) {
+export default async function PlanPage({ searchParams }: { searchParams: Promise<{ firma?: string; woche?: string; ort?: string; ansicht?: string; tage?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const now = new Date();
@@ -53,10 +54,11 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           away: await teamAbsences(c, current.companyId, monday, addDays(monday, 6)),
         }
       : null;
-    return { memberships, current, lead, locations, ort, people, shifts, templates, mine, besetzung };
+    const modelle = lead && sp.ansicht === "modelle" ? await listPatterns(c, current.companyId) : [];
+    return { memberships, current, lead, locations, ort, people, shifts, templates, mine, besetzung, modelle };
   });
   if (!data) return <div className="card"><p>Sie gehören noch zu keiner Firma. <Link href="/app">Zur Übersicht</Link></p></div>;
-  const { current, lead, locations, ort, people, shifts, templates, mine, besetzung } = data;
+  const { current, lead, locations, ort, people, shifts, templates, mine, besetzung, modelle } = data;
   const view = lead && VIEWS.some(([k]) => k === sp.ansicht) ? sp.ansicht! : "plan";
 
   const locName = new Map(locations.map((l) => [l.id, l.name]));
@@ -237,6 +239,78 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             </section>
         </div>
       )}
+
+      {view === "modelle" && (() => {
+        const tplName = new Map(templates.map((t) => [t.id, t.name]));
+        const len = [7, 14, 21, 28].includes(Number(sp.tage)) ? Number(sp.tage) : 7;
+        const base = `/app/plan?firma=${current.companyId}&ansicht=modelle`;
+        return (
+          <div className="stack narrowcol">
+            <section className="card">
+              <h2>Schichtmodelle</h2>
+              <p className="muted">Ein Muster aus Vorlagen, das sich wiederholt, z. B. Früh, Früh, Spät, Spät, frei. Es legt Entwürfe an, die Sie danach prüfen und veröffentlichen.</p>
+              <ul className="list">
+                {modelle.map((m) => (
+                  <li key={m.id} className="row between">
+                    <span>{m.name} <span className="muted">{m.length} Tage: {patternLabel(m, tplName)}</span></span>
+                    <form action={deletePatternAction}>
+                      <input type="hidden" name="companyId" value={current.companyId} />
+                      <input type="hidden" name="id" value={m.id} />
+                      <button className="small danger">Löschen</button>
+                    </form>
+                  </li>
+                ))}
+                {modelle.length === 0 && <li className="muted">Noch kein Schichtmodell.</li>}
+              </ul>
+            </section>
+            {modelle.length > 0 && (
+              <section className="card">
+                <h2>Auf Person anwenden</h2>
+                <ActionForm action={applyPatternAction} submit="Schichten anlegen">
+                  <input type="hidden" name="companyId" value={current.companyId} />
+                  <label htmlFor="a-pat">Modell</label>
+                  <select id="a-pat" name="patternId" required>{modelle.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
+                  <label htmlFor="a-user">Person</label>
+                  <select id="a-user" name="userId" required>{people.map((p) => <option key={p.userId} value={p.userId}>{p.name}</option>)}</select>
+                  <div className="two">
+                    <div><label htmlFor="a-start">Muster-Tag 1 am</label><input id="a-start" name="startDay" type="date" required defaultValue={monday} /></div>
+                    <div><label htmlFor="a-weeks">Wochen</label><input id="a-weeks" name="weeks" type="number" min={1} max={52} defaultValue={4} required /></div>
+                  </div>
+                </ActionForm>
+              </section>
+            )}
+            <section className="card">
+              <h2>Neues Modell</h2>
+              {templates.length === 0 ? (
+                <p className="muted">Legen Sie zuerst unter „Vorlagen“ Schichten an.</p>
+              ) : (
+                <>
+                  <p className="muted">Länge:{" "}
+                    {[7, 14, 21, 28].map((n) => (
+                      <Link key={n} href={`${base}&tage=${n}`} aria-current={n === len ? "true" : undefined} style={{ marginRight: 8, fontWeight: n === len ? 700 : 400 }}>{n} Tage</Link>
+                    ))}
+                  </p>
+                  <ActionForm action={createPatternAction} submit="Modell anlegen" key={len}>
+                    <input type="hidden" name="companyId" value={current.companyId} />
+                    <input type="hidden" name="length" value={len} />
+                    <label htmlFor="p-name">Name (z. B. Wechsel Früh/Spät)</label>
+                    <input id="p-name" name="name" required maxLength={80} />
+                    {Array.from({ length: len }, (_, i) => (
+                      <div key={i}>
+                        <label htmlFor={`p-d${i}`}>Tag {i + 1} ({WEEKDAY_SHORT[(i + 1) % 7]} in Woche 1)</label>
+                        <select id={`p-d${i}`} name={`d${i}`} defaultValue="">
+                          <option value="">frei</option>
+                          {templates.map((t) => <option key={t.id} value={t.id}>{t.name} {t.start}–{t.end}</option>)}
+                        </select>
+                      </div>
+                    ))}
+                  </ActionForm>
+                </>
+              )}
+            </section>
+          </div>
+        );
+      })()}
 
       {view === "besetzung" && besetzung && (() => {
         const { rules, info, away } = besetzung;

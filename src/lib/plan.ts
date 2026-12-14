@@ -24,7 +24,7 @@ const MAX_SERIES = 200;
 const dayRe = /^\d{4}-\d{2}-\d{2}$/;
 const uuidOrNull = z.union([z.uuid(), z.literal(""), z.null()]).transform((v) => (v ? v : null));
 
-async function requireLead(c: Db, companyId: string) {
+export async function requireLead(c: Db, companyId: string) {
   const r = await c.query("select app_role_in($1) as r", [companyId]);
   if (r.rows[0].r !== "owner" && r.rows[0].r !== "manager") throw new AppError("forbidden", "Nur Inhaber und Leitung dürfen den Dienstplan ändern");
 }
@@ -57,7 +57,7 @@ const inputSchema = z.object({
   note: z.string().trim().max(500, "Notiz ist zu lang"),
 });
 
-function times(day: string, start: string, end: string, breakMinutes: number) {
+export function times(day: string, start: string, end: string, breakMinutes: number) {
   const s = zonedToUtc(day, start);
   let e = zonedToUtc(day, end);
   if (!s || !e) throw new AppError("invalid", "Datum oder Uhrzeit ungültig");
@@ -308,7 +308,14 @@ export async function createTemplate(
 export async function deleteTemplate(c: PoolClient, companyId: string, id: string) {
   await requireLead(c, companyId);
   if (!z.uuid().safeParse(id).success) throw new AppError("invalid", "Vorlage ungültig");
-  await c.query("delete from shift_templates where id = $1 and company_id = $2", [id, companyId]);
+  await c.query("savepoint s");
+  try {
+    await c.query("delete from shift_templates where id = $1 and company_id = $2", [id, companyId]);
+  } catch (e) {
+    await c.query("rollback to savepoint s");
+    if ((e as { code?: string }).code === "23503") throw new AppError("invalid", "Die Vorlage wird in einem Schichtmodell verwendet");
+    throw e;
+  }
 }
 
 /** Netto-Minuten einer Schicht */
