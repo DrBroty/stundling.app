@@ -1,10 +1,10 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import type { FormState } from "@/app/actions";
 import { HoldButton } from "./HoldButton";
 
 export function ActionForm({
-  action, children, submit, className, hold, quiet,
+  action, children, submit, className, hold, quiet, auto,
 }: {
   action: (s: FormState, f: FormData) => Promise<FormState>;
   children: React.ReactNode;
@@ -14,12 +14,58 @@ export function ActionForm({
   hold?: string;
   /** Nebenaktion: leiser Knopf statt Hauptknopf */
   quiet?: boolean;
+  /** Speichert von selbst, kein Knopf. Nur für Felder, die man gefahrlos wiederholen kann. */
+  auto?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
+  const ref = useRef<HTMLFormElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const last = useRef<string | null>(null);
+  const [hidden, setHidden] = useState<FormState>(undefined);
+  const toast = state?.ok && !auto && hidden !== state ? state.ok : null;
+
+  // Erfolg als kurze Meldung unten (4 s), außer bei Auto-Save (dort steht "Gespeichert" am Feld)
+  useEffect(() => {
+    if (!state?.ok || auto) return;
+    const t = setTimeout(() => setHidden(state), 4000);
+    return () => clearTimeout(t);
+  }, [state, auto]);
+
+  function snapshot() {
+    return JSON.stringify([...new FormData(ref.current!).entries()].filter(([, v]) => typeof v === "string"));
+  }
+  function save() {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const form = ref.current;
+    if (!form || !form.checkValidity()) return form?.reportValidity();
+    const now = snapshot();
+    if (now === last.current) return;
+    last.current = now;
+    form.requestSubmit();
+  }
+  useEffect(() => { if (auto && ref.current) last.current = snapshot(); }, [auto]);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+
+  const autoProps = auto ? {
+    onChange: (e: React.ChangeEvent<HTMLFormElement>) => {
+      const t = e.target as HTMLElement;
+      if (t instanceof HTMLInputElement && ["text", "search", "email", "tel", "url", "number"].includes(t.type) || t instanceof HTMLTextAreaElement) {
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(save, 800);
+      } else save();
+    },
+    onBlur: () => { if (timer.current) save(); },
+  } : {};
+
   return (
-    <form action={formAction} className={className}>
+    <form ref={ref} action={formAction} className={className} {...autoProps}>
       {children}
-      {(hold || submit) && (
+      {auto ? (
+        <p className="autostate muted" aria-live="polite">
+          {pending ? "Speichert …" : state?.error ? "" : state?.ok ? "✓ Gespeichert" : "Speichert automatisch"}
+        </p>
+      ) : (hold || submit) && (
         <div style={{ marginTop: "1rem" }}>
           {hold
             ? <HoldButton label={hold} disabled={pending} />
@@ -28,9 +74,9 @@ export function ActionForm({
       )}
       <div aria-live="polite">
         {state?.error && <p className="error" role="alert">{state.error}</p>}
-        {state?.ok && <p className="ok">{state.ok}</p>}
         {state?.link && <code className="link">{state.link}</code>}
       </div>
+      {toast && <output className="toast">{toast}</output>}
     </form>
   );
 }

@@ -35,7 +35,7 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
         <section className="card">
           <h2>Profil</h2>
           <p className="muted">{user.email}</p>
-          <ActionForm action={updateNameAction} submit="Name speichern">
+          <ActionForm action={updateNameAction} submit="" auto>
             <label htmlFor="name">Name</label>
             <input id="name" name="name" defaultValue={user.name} autoComplete="name" maxLength={100} required />
           </ActionForm>
