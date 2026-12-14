@@ -4,7 +4,7 @@ import type { FormState } from "@/app/actions";
 import { HoldButton } from "./HoldButton";
 
 export function ActionForm({
-  action, children, submit, className, hold,
+  action, children, submit, className, hold, quiet,
 }: {
   action: (s: FormState, f: FormData) => Promise<FormState>;
   children: React.ReactNode;
@@ -12,6 +12,8 @@ export function ActionForm({
   className?: string;
   /** Riskante Aktion: Knopf muss gedrückt gehalten werden (Text = Beschriftung) */
   hold?: string;
+  /** Nebenaktion: leiser Knopf statt Hauptknopf */
+  quiet?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   return (
@@ -21,7 +23,7 @@ export function ActionForm({
         <div style={{ marginTop: "1rem" }}>
           {hold
             ? <HoldButton label={hold} disabled={pending} />
-            : <button className="primary" disabled={pending}>{pending ? "Bitte warten …" : submit}</button>}
+            : <button className={quiet ? "" : "primary"} disabled={pending}>{pending ? "Bitte warten …" : submit}</button>}
         </div>
       )}
       <div aria-live="polite">
