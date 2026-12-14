@@ -183,6 +183,13 @@ export async function themeAction() {
   revalidatePath("/", "layout");
 }
 
+export async function setThemeAction(formData: FormData) {
+  const v = formData.get("theme");
+  const next = v === "light" || v === "dark" ? v : "auto";
+  (await cookies()).set("theme", next, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax", secure: process.env.NODE_ENV === "production" });
+  revalidatePath("/", "layout");
+}
+
 // ---------- Nutzerkonto ----------
 
 async function sessionToken(): Promise<string | null> {

@@ -12,11 +12,11 @@ import { PasskeyAdd } from "@/components/Passkey";
 import { ActionForm } from "@/components/ActionForm";
 import {
   changePasswordAction, deleteAccountAction, deletePasskeyAction, logoutAction, requestEmailChangeAction,
-  revokeOtherSessionsAction, revokeSessionAction,
+  revokeOtherSessionsAction, revokeSessionAction, setThemeAction,
 } from "../../actions";
 import { updateProfileAction } from "../../profile-actions";
 
-const TABS = [["profil", "Profil"], ["firmen", "Firmen"], ["sicherheit", "Sicherheit"], ["daten", "Daten"]] as const;
+const TABS = [["profil", "Profil"], ["firmen", "Firmen"], ["sicherheit", "Sicherheit"], ["darstellung", "Darstellung"], ["daten", "Daten"]] as const;
 
 export const metadata = { title: "Konto" };
 export const dynamic = "force-dynamic";
@@ -25,7 +25,10 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
   const user = await requireUser();
   const { email, ansicht } = await searchParams;
   const view = TABS.some(([k]) => k === ansicht) ? ansicht! : email ? "sicherheit" : "profil";
-  const token = (await cookies()).get(SESSION_COOKIE)?.value ?? null;
+  const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value ?? null;
+  const t = jar.get("theme")?.value;
+  const theme = t === "light" || t === "dark" ? t : "auto";
   const year = Number(localDay(new Date()).slice(0, 4));
   const { passkeys, sessions, memberships, profile, contracts } = await asUser(getPool(), user.id, async (c) => {
     const ms = await getMemberships(c, user.id);
@@ -145,6 +148,19 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
           </ul>
           {sessions.length > 1 && <form action={revokeOtherSessionsAction} style={{ marginTop: ".75rem" }}><button>Alle anderen abmelden</button></form>}
         </section>
+        </div>
+      )}
+      {view === "darstellung" && (
+        <div className="grid">
+          <section className="card">
+            <h2>Darstellung</h2>
+            <p className="muted">Gilt für dieses Gerät. „Automatisch“ folgt der Einstellung deines Geräts.</p>
+            <form action={setThemeAction} className="theme-choice">
+              {([["auto", "Automatisch"], ["light", "Hell"], ["dark", "Dunkel"]] as const).map(([k, label]) => (
+                <button key={k} name="theme" value={k} aria-pressed={theme === k} className={theme === k ? "primary" : ""}>{label}</button>
+              ))}
+            </form>
+          </section>
         </div>
       )}
       {view === "daten" && (

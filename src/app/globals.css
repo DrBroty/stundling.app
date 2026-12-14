@@ -280,3 +280,7 @@ td form { margin: 0; } td form > div { margin-top: 0 !important; } td form butto
 .cell-add { display: block; width: 100%; margin-top: .25rem; padding: .2rem; min-height: 28px; font-size: .8rem; font-weight: 700; color: var(--muted); background: transparent; border: 1px dashed transparent; border-radius: 6px; opacity: 0; }
 .plan td:hover .cell-add, .cell-add:focus-visible { opacity: 1; border-color: var(--border-in); color: var(--primary); }
 @media (hover: none) { .cell-add { opacity: 1; border-color: var(--border); } }
+
+.theme-choice { display: flex; gap: .5rem; flex-wrap: wrap; } .theme-choice button { min-width: 7.5rem; } form.theme-choice button.primary { width: auto; }
+/* Footer liegt sonst unter der festen App-Leiste */
+@media (min-width: 900px) { body:has(.with-rail) > footer { padding-left: 5.5rem; } }
