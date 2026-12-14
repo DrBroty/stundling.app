@@ -3,6 +3,7 @@ import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { canSeeMembers } from "@/lib/roles";
 import { getMemberships, listMembers } from "@/lib/service";
+import { freeDays } from "@/lib/absence";
 import { getSettings, listEntries, listEntriesSince } from "@/lib/worktime";
 import { getApproval } from "@/lib/approval";
 import { currentMonthHash, listSignatures } from "@/lib/signature";
@@ -38,14 +39,15 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
     const inMonth = await listEntries(c, current.companyId, targetId, zonedToUtc(range.first, "00:00")!, zonedToUtc(addDays(range.last, 1), "00:00")!);
     const approval = await getApproval(c, current.companyId, targetId, month);
     const signatures = await listSignatures(c, current.companyId, targetId, month, await currentMonthHash(c, current.companyId, targetId, month));
-    return { signatures, current, isLead, members, targetId, targetName: target?.name ?? user.name, settings, since, inMonth, approval };
+    const free = await freeDays(c, current.companyId, targetId, settings.startDay < range.first ? settings.startDay : range.first, range.last);
+    return { signatures, current, isLead, members, targetId, targetName: target?.name ?? user.name, settings, since, inMonth, approval, free };
   });
   if (!data) return <div className="card"><p>Keine Daten. <Link href="/app">Zur Übersicht</Link></p></div>;
-  const { current, isLead, members, targetId, targetName, settings, since, inMonth, approval, signatures } = data;
+  const { current, isLead, members, targetId, targetName, settings, since, inMonth, approval, signatures, free } = data;
   const monthEnded = range.last < localDay(now);
   const exp = (art: string, person = targetId) => `/api/zeit/export?art=${art}&firma=${current.companyId}&monat=${month}&person=${person}`;
 
-  const o = overview({ month: range, entries: since, settings, now });
+  const o = overview({ month: range, entries: since, settings, now, freeDays: free });
   const q = (m: string) => `/app/zeit/monat?firma=${current.companyId}&person=${targetId}&monat=${m}`;
   const [y, mm] = month.split("-").map(Number);
   const byDay = new Map<string, typeof inMonth>();
@@ -100,6 +102,7 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
                 <tr key={d.day} className={wd === 0 || wd === 6 ? "weekend" : undefined}>
                   <td>{WEEKDAY_SHORT[wd]} {d.day.slice(8)}.</td>
                   <td>
+                    {d.label && <span className="badge">{d.label}</span>}
                     {es.map((e) => (
                       <div key={e.id}>
                         {e.endedAt
