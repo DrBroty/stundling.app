@@ -13,13 +13,15 @@ import {
 } from "../../plan-actions";
 import { ZeitNav } from "../zeit/nav";
 
+const VIEWS = [["plan", "Plan"], ["schicht", "Schicht anlegen"], ["woche", "Woche"], ["vorlagen", "Vorlagen"], ["orte", "Standorte"]] as const;
+
 export const metadata = { title: "Dienstplan" };
 export const dynamic = "force-dynamic";
 
 const dayRe = /^\d{4}-\d{2}-\d{2}$/;
 const dtf = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-export default async function PlanPage({ searchParams }: { searchParams: Promise<{ firma?: string; woche?: string; ort?: string }> }) {
+export default async function PlanPage({ searchParams }: { searchParams: Promise<{ firma?: string; woche?: string; ort?: string; ansicht?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const now = new Date();
@@ -43,6 +45,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   });
   if (!data) return <div className="card"><p>Sie gehören noch zu keiner Firma. <Link href="/app">Zur Übersicht</Link></p></div>;
   const { current, lead, locations, ort, people, shifts, templates, mine } = data;
+  const view = lead && VIEWS.some(([k]) => k === sp.ansicht) ? sp.ansicht! : "plan";
 
   const locName = new Map(locations.map((l) => [l.id, l.name]));
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((d) => ({
@@ -63,6 +66,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const q = (extra: Record<string, string | null>) => {
     const p = new URLSearchParams({ firma: current.companyId, woche: monday });
     if (ort) p.set("ort", ort);
+    if (view !== "plan") p.set("ansicht", view);
     for (const [k, v] of Object.entries(extra)) { if (v === null) p.delete(k); else p.set(k, v); }
     return `/app/plan?${p}`;
   };
@@ -72,7 +76,14 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
     <>
       <h1>Dienstplan</h1>
       <ZeitNav active="plan" companyId={current.companyId} lead={lead} />
+      {lead && (
+        <nav className="subtabs" aria-label="Dienstplan Bereiche">
+          {VIEWS.map(([k, label]) => <Link key={k} href={q({ ansicht: k === "plan" ? null : k })} aria-current={view === k}>{label}</Link>)}
+        </nav>
+      )}
 
+      {view === "plan" && (
+        <>
       <div className="week-nav">
         <Link className="btn small" href={q({ woche: addDays(monday, -7) })}>← Vorwoche</Link>
         <strong>KW {isoWeek(monday)} · {fmtDay(monday)} – {fmtDay(addDays(monday, 6))}</strong>
@@ -115,9 +126,11 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           </ul>
         </section>
       )}
+        </>
+      )}
 
-      {lead && (
-        <div className="cards-two" style={{ marginTop: "1rem" }}>
+      {view === "schicht" && (
+        <div className="stack narrowcol">
           <section className="card">
             <h2>Schicht anlegen</h2>
             <ActionForm action={createShiftAction} submit="Schicht anlegen">
@@ -136,9 +149,12 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
               </fieldset>
             </ActionForm>
           </section>
+        </div>
+      )}
 
-          <div>
-            <section className="card">
+      {view === "woche" && (
+        <div className="stack narrowcol">
+          <section className="card">
               <h2>Veröffentlichen</h2>
               <p className="muted hint" style={{ marginTop: 0 }}>Gilt für KW {isoWeek(monday)}{ort ? " und den gewählten Standort" : ""}. Entwürfe sieht nur die Leitung.</p>
               <div className="row">
@@ -148,7 +164,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                   <input type="hidden" name="ort" value={ort ?? ""} />
                   <input type="hidden" name="publish" value="1" />
                 </ActionForm>
-                <ActionForm action={publishWeekAction} submit="Zurücknehmen">
+                <ActionForm action={publishWeekAction} submit="Zurücknehmen" quiet>
                   <input type="hidden" name="companyId" value={current.companyId} />
                   <input type="hidden" name="woche" value={monday} />
                   <input type="hidden" name="ort" value={ort ?? ""} />
@@ -156,8 +172,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                 </ActionForm>
               </div>
             </section>
-
-            <section className="card">
+          <section className="card">
               <h2>Woche kopieren</h2>
               <ActionForm action={copyWeekAction} submit="Kopieren">
                 <input type="hidden" name="companyId" value={current.companyId} />
@@ -170,8 +185,12 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                 <p className="muted hint">Kopien sind Entwürfe. Überschneidet sich eine Person, wird die Schicht offen angelegt.</p>
               </ActionForm>
             </section>
+        </div>
+      )}
 
-            <section className="card">
+      {view === "vorlagen" && (
+        <div className="stack narrowcol">
+          <section className="card">
               <h2>Vorlagen</h2>
               <ul className="list">
                 {templates.map((t) => (
@@ -204,8 +223,12 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                 )}
               </ActionForm>
             </section>
+        </div>
+      )}
 
-            <section className="card">
+      {view === "orte" && (
+        <div className="stack narrowcol">
+          <section className="card">
               <h2>Standorte</h2>
               <ul className="list">
                 {locations.map((l) => (
@@ -226,9 +249,9 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                 <input id="l-name" name="name" required maxLength={80} />
               </ActionForm>
             </section>
-          </div>
         </div>
       )}
+
     </>
   );
 }

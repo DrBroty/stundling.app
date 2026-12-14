@@ -26,10 +26,12 @@ export function entriesCsv(items: PersonMonth[], now = new Date()): string {
 
 /** Eine Zeile je Person: Soll, Ist, Differenz, Überstundenkonto. */
 export function summaryCsv(items: PersonMonth[], month: string): string {
-  const rows: Cell[][] = [["Name", "E-Mail", "Monat", "Soll (Std)", "Ist (Std)", "Differenz (Std)", "Überstundenkonto (Std)", "Freigegeben"]];
+  const rows: Cell[][] = [["Name", "E-Mail", "Monat", "Soll (Std)", "Ist (Std)", "Differenz (Std)", "Überstundenkonto (Std)", "Freigegeben", "Nacht (Std)", "Sonntag (Std)", "Feiertag (Std)", "ArbZG-Verstöße"]];
   for (const { person, data } of items) {
     const o = data.overview;
-    rows.push([person.name, person.email, month, hoursDecimal(o.sollMin), hoursDecimal(o.istMin), hoursDecimal(o.diffMin), hoursDecimal(o.balanceMin), data.approval ? "ja" : "nein"]);
+    rows.push([person.name, person.email, month, hoursDecimal(o.sollMin), hoursDecimal(o.istMin), hoursDecimal(o.diffMin), hoursDecimal(o.balanceMin), data.approval ? "ja" : "nein",
+      hoursDecimal(data.surcharge.nightMin), hoursDecimal(data.surcharge.sundayMin), hoursDecimal(data.surcharge.holidayMin),
+      { num: String(data.findings.filter((f) => f.severity === "verstoss").length) }]);
   }
   return toCsv(rows);
 }

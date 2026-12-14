@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/session";
 import { canSeeMembers } from "@/lib/roles";
 import { getMemberships } from "@/lib/service";
 import { getApproval } from "@/lib/approval";
-import { getEntry, listAudit } from "@/lib/worktime";
+import { getEntry, listAudit, snapText } from "@/lib/worktime";
 import { netSeconds } from "@/lib/calc";
 import { fmtDay, fmtMinutes, fmtTime, localDay } from "@/lib/time";
 import { ActionForm } from "@/components/ActionForm";
@@ -18,13 +18,6 @@ export const dynamic = "force-dynamic";
 
 const ACTION: Record<string, string> = { nachtrag: "Nachgetragen", korrektur: "Korrigiert", storno: "Storniert" };
 const dt = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "short" });
-
-function snap(s: Record<string, unknown> | null): string {
-  if (!s) return "–";
-  const a = new Date(String(s.startedAt));
-  const b = s.endedAt ? new Date(String(s.endedAt)) : null;
-  return `${fmtDay(localDay(a))} ${fmtTime(a)}–${b ? fmtTime(b) : "?"}, Pause ${Math.round(Number(s.breakSeconds) / 60)} min${s.note ? `, „${s.note}“` : ""}`;
-}
 
 export default async function EintragPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
@@ -68,8 +61,8 @@ export default async function EintragPage({ params }: { params: Promise<{ id: st
               <li key={a.id}>
                 <strong>{ACTION[a.action]}</strong> · {dt.format(a.createdAt)} · {a.actorName ?? "gelöschtes Konto"}
                 <br /><span className="muted">Grund: {a.reason}</span>
-                {a.before && <><br /><span className="muted">Vorher: {snap(a.before)}</span></>}
-                {a.after && <><br /><span className="muted">Nachher: {snap(a.after)}</span></>}
+                {a.before && <><br /><span className="muted">Vorher: {snapText(a.before)}</span></>}
+                {a.after && <><br /><span className="muted">Nachher: {snapText(a.after)}</span></>}
               </li>
             ))}
           </ul>

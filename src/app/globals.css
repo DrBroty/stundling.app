@@ -256,3 +256,16 @@ main > * + h2 { margin-top: var(--s-5); }
 /* In der App führt die Leiste schon zur Übersicht: kein zweites "Zur App" oben */
 body:has(.with-rail) .to-app { display: none; }
 .stack { display: grid; gap: 1rem; align-content: start; min-width: 0; } .stack > .card { margin-bottom: 0; }
+
+/* Unterreiter (z. B. Dienstplan): gleiche Optik wie .tabs, aber auch neben der App-Leiste sichtbar */
+.subtabs { display: flex; gap: .25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border); overflow-x: auto; }
+.subtabs a { padding: .6rem 1rem; text-decoration: none; color: var(--muted); font-weight: 700; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.subtabs a:hover { color: var(--primary); } .subtabs a[aria-current="true"] { color: var(--primary); border-bottom-color: var(--primary); }
+.with-rail > .narrowcol, .narrowcol { max-width: 640px; }
+/* Hauptknopf und Nebenknopf nebeneinander: gleiche Höhe, oben bündig */
+.narrowcol .row { align-items: flex-start; } .narrowcol .row > form > div { margin-top: 0 !important; }
+
+/* Kurze Erfolgsmeldung: unten mittig, über der Leiste am Handy, verschwindet von selbst */
+.toast { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: 5.5rem; max-width: calc(100vw - 2rem); padding: .7rem 1.1rem; background: var(--text); color: var(--bg); border-radius: 8px; font-weight: 700; box-shadow: var(--shadow); }
+@media (min-width: 900px) { .toast { bottom: 1.5rem; } }
+.autostate { margin: .35rem 0 0; font-size: .85rem; min-height: 1.3em; }
