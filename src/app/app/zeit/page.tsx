@@ -48,6 +48,7 @@ export default async function ZeitPage({ searchParams }: { searchParams: Promise
         </nav>
       )}
       <div className="grid">
+        <div className="stack">
         <Stempeluhr
           userId={user.id}
           companyId={current.companyId}
@@ -73,6 +74,7 @@ export default async function ZeitPage({ searchParams }: { searchParams: Promise
             ))}
           </ul>
         </section>
+        </div>
 
         <section className="card">
           <h2>Nachtragen</h2>

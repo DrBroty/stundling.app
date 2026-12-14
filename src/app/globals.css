@@ -185,7 +185,8 @@ html[data-theme="dark"] .hero-full { background: #0b2e2b; }
   .rail-item.main { color: var(--primary-text); background: var(--primary); } .rail-item.main:hover, .rail-item.main[aria-current="page"] { background: var(--primary-d); color: var(--primary-text); }
 }
 @media (min-width: 900px) {
-  .with-rail { padding: 0 0 0 5.5rem; } .with-rail main { max-width: 1680px; padding-left: 2rem; padding-right: 2rem; }
+  main:has(> .with-rail) { max-width: none; padding-inline: 0; }
+  .with-rail { padding: 0 2rem 0 7.5rem; } .with-rail > :not(.rail) { max-width: 1680px; }
   .rail { top: 56px; bottom: 0; right: auto; width: 4.75rem; flex-direction: column; justify-content: flex-start; padding: .75rem .4rem; border-width: 0 1px 0 0; gap: .35rem; }
   .rail-item { flex: none; }
 }
@@ -254,3 +255,4 @@ main > * + h2 { margin-top: var(--s-5); }
 
 /* In der App führt die Leiste schon zur Übersicht: kein zweites "Zur App" oben */
 body:has(.with-rail) .to-app { display: none; }
+.stack { display: grid; gap: 1rem; align-content: start; min-width: 0; } .stack > .card { margin-bottom: 0; }
