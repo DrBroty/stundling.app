@@ -1,0 +1,4 @@
+# Wird von blau-gruen.sh überschrieben (Standard: blau).
+(app_ziel) {
+	reverse_proxy app-blau:3000
+}

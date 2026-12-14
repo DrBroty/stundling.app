@@ -1,0 +1,11 @@
+# Automatisches Update von Stundling (startet deploy/auto-deploy.sh)
+[Unit]
+Description=Stundling: automatisches Update (Blau/Grün)
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /opt/stundling/deploy/auto-deploy.sh
+TimeoutStartSec=30min

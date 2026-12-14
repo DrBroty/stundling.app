@@ -1,0 +1,74 @@
+# Stundling auf dem Server (/opt/stundling). Blau/Grün: app-blau und app-gruen, nur eine ist online.
+# Gestartet wird alles über deploy/blau-gruen.sh, nicht von Hand.
+name: stundling
+
+x-app: &app
+  restart: unless-stopped
+  env_file: ../.env
+  environment:
+    DATABASE_URL: postgres://stundling_app:${APP_DB_PASSWORD}@postgres:5432/stundling
+    GIT_SHA: ${GIT_SHA:-unknown}
+  depends_on:
+    postgres: { condition: service_healthy }
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: stundling
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: stundling
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stundling -d stundling"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # nur im Docker-Netz erreichbar, nicht aus dem Internet
+
+  migrate:
+    profiles: ["tools"]
+    image: stundling-migrate:latest
+    build: { context: .., target: migrate }
+    env_file: ../.env
+    environment:
+      DATABASE_MIGRATE_URL: postgres://stundling:${POSTGRES_PASSWORD}@postgres:5432/stundling
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  app-blau:
+    <<: *app
+    image: stundling-app:blau
+    build: { context: .., target: app, args: { GIT_SHA: "${GIT_SHA:-unknown}" } }
+
+  app-gruen:
+    <<: *app
+    image: stundling-app:gruen
+    build: { context: .., target: app, args: { GIT_SHA: "${GIT_SHA:-unknown}" } }
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      APP_HOST: ${APP_HOST:-mein.stundling.app}
+      WEB_HOST: ${WEB_HOST:-stundling.app}
+    volumes:
+      - ./caddy:/etc/caddy:ro   # Ordner (nicht Datei), damit Änderungen von aktiv.caddy ankommen
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
