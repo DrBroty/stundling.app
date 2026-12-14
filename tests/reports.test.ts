@@ -13,7 +13,7 @@ const person = { userId: "u1", name: "Müller, Jörg", email: "joerg@x.test" };
 function mkEntries(days: string[], note = ""): Entry[] {
   return days.map((d, i) => ({
     id: String(i), companyId: "c", userId: "u1", startedAt: zonedToUtc(d, "08:00")!, endedAt: zonedToUtc(d, "16:30")!,
-    breakSeconds: 1800, breakStartedAt: null, note, source: i % 2 ? "manual" : "timer", deletedAt: null,
+    breakSeconds: 1800, breakStartedAt: null, note, source: i % 2 ? "manual" : "timer", deletedAt: null, offline: false, timeFlag: null,
   }));
 }
 function mkData(entries: Entry[], approved = false): MonthData {

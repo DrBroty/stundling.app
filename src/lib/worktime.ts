@@ -19,9 +19,13 @@ export type Entry = {
   note: string;
   source: "timer" | "manual";
   deletedAt: Date | null;
+  /** Zeit kam von einem Gerät ohne Server-Kontakt */
+  offline: boolean;
+  /** "unsicher": Gerätezeit wich ab oder die Uhr lief rückwärts */
+  timeFlag: "unsicher" | null;
 };
 
-const COLS = "id, company_id, user_id, started_at, ended_at, break_seconds, break_started_at, note, source, deleted_at";
+const COLS = "id, company_id, user_id, started_at, ended_at, break_seconds, break_started_at, note, source, deleted_at, offline, time_flag";
 
 function mapEntry(r: Record<string, unknown>): Entry {
   return {
@@ -35,11 +39,16 @@ function mapEntry(r: Record<string, unknown>): Entry {
     note: r.note as string,
     source: r.source as Entry["source"],
     deletedAt: (r.deleted_at as Date) ?? null,
+    offline: (r.offline as boolean) ?? false,
+    timeFlag: (r.time_flag as Entry["timeFlag"]) ?? null,
   };
 }
 
-const MAX_FUTURE_MS = 5 * 60_000;
-const MAX_PAST_MS = 14 * 86400_000;
+/** Abweichung, ab der eine Gerätezeit als unsicher gilt */
+export const CLOCK_TOLERANCE_MS = 2 * 60_000;
+/** So lange darf ein Gerät offline stempeln. Älteres nur als Nachtrag mit Begründung. */
+export const OFFLINE_MAX_MS = 48 * 3600_000;
+const MAX_FUTURE_MS = 5 * 60_000; // Nachtrag: Ende höchstens 5 Min. in der Zukunft
 const MAX_ENTRY_MS = 24 * 3600_000;
 
 // ---------- Stempeln (auch offline gesammelt und später gesendet) ----------
@@ -49,22 +58,67 @@ export const stampEventSchema = z.object({
   entryId: z.uuid(),
   at: z.iso.datetime(),
   companyId: z.uuid().optional(),
+  /** true: Ereignis wurde ohne Server-Kontakt erfasst. Nur ein ausdrückliches false gilt als live. */
+  offline: z.boolean().optional(),
+  deviceId: z.string().max(64).optional(),
+  /** Gerät hat bemerkt, dass seine Uhr rückwärts lief */
+  clockBack: z.boolean().optional(),
 });
 export type StampEvent = z.infer<typeof stampEventSchema>;
 export type StampResult = { status: "ok" | "ignored"; reason?: string };
 
+export type StampTime = { at: Date; offline: boolean; flag: boolean };
+
+/**
+ * Welche Zeit gilt für ein Stempel-Ereignis?
+ * - Live (offline === false): immer die Serverzeit. Die Gerätezeit dient nur zum Vergleich.
+ * - Offline: Gerätezeit, aber nie in der Zukunft, nie älter als 48 h und nie vor dem letzten Serverkontakt.
+ */
+export function resolveStampTime(ev: StampEvent, now: Date, lastSyncAt: Date | null): StampTime {
+  const claimed = new Date(ev.at);
+  if (ev.offline === false) {
+    return { at: now, offline: false, flag: Math.abs(now.getTime() - claimed.getTime()) > CLOCK_TOLERANCE_MS || !!ev.clockBack };
+  }
+  if (claimed.getTime() > now.getTime() + CLOCK_TOLERANCE_MS) throw new AppError("invalid", "Zeitpunkt liegt in der Zukunft");
+  if (lastSyncAt && claimed.getTime() < lastSyncAt.getTime() - 60_000)
+    throw new AppError("invalid", "Zeitpunkt liegt vor dem letzten Serverkontakt. Bitte nachtragen.");
+  if (claimed.getTime() < now.getTime() - OFFLINE_MAX_MS) throw new AppError("invalid", "Zeitpunkt ist zu lange her (über 48 Stunden). Bitte nachtragen.");
+  return { at: claimed.getTime() > now.getTime() ? now : claimed, offline: true, flag: !!ev.clockBack };
+}
+
+export async function getLastSync(c: Db, userId: string): Promise<Date | null> {
+  const r = await c.query("select last_sync_at from stamp_sync where user_id = $1", [userId]);
+  return r.rows[0]?.last_sync_at ?? null;
+}
+
+export async function touchSync(c: Db, userId: string, now = new Date()) {
+  await c.query(
+    `insert into stamp_sync(user_id, last_sync_at) values ($1, $2)
+     on conflict (user_id) do update set last_sync_at = greatest(stamp_sync.last_sync_at, excluded.last_sync_at)`,
+    [userId, now],
+  );
+}
+
 /**
  * Wendet ein Stempel-Ereignis an. Läuft idempotent: Dasselbe Ereignis zweimal zu senden
  * (z. B. nach Verbindungsabbruch) ändert nichts. Muss in `asUser` laufen.
+ * `lastSyncAt` ist der letzte Serverkontakt vor dem Senden (einmal je Stapel lesen).
  */
-export async function applyStampEvent(c: PoolClient, userId: string, raw: unknown, now = new Date()): Promise<StampResult> {
+export async function applyStampEvent(
+  c: PoolClient, userId: string, raw: unknown, now = new Date(), lastSyncAt: Date | null = null,
+): Promise<StampResult> {
   const p = stampEventSchema.safeParse(raw);
   if (!p.success) throw new AppError("invalid", "Ungültiges Stempel-Ereignis");
   const ev = p.data;
-  const at = new Date(ev.at);
-  if (at.getTime() > now.getTime() + MAX_FUTURE_MS) throw new AppError("invalid", "Zeitpunkt liegt in der Zukunft");
-  if (at.getTime() < now.getTime() - MAX_PAST_MS) throw new AppError("invalid", "Zeitpunkt ist zu lange her. Bitte nachtragen.");
-  const atIso = at.toISOString();
+  const t = resolveStampTime(ev, now, lastSyncAt);
+  const atIso = t.at.toISOString();
+  const mark = async () => {
+    if (t.offline || t.flag)
+      await c.query(
+        "update work_entries set offline = offline or $2, time_flag = case when $3 then 'unsicher' else time_flag end where id = $1 and user_id = $4",
+        [ev.entryId, t.offline, t.flag, userId],
+      );
+  };
 
   if (ev.type === "start") {
     if (!ev.companyId) throw new AppError("invalid", "Firma fehlt");
@@ -75,9 +129,9 @@ export async function applyStampEvent(c: PoolClient, userId: string, raw: unknow
     await c.query("savepoint s");
     try {
       await c.query(
-        `insert into work_entries(id, company_id, user_id, started_at, source, created_by)
-         values ($1,$2,$3,$4,'timer',$3)`,
-        [ev.entryId, ev.companyId, userId, atIso],
+        `insert into work_entries(id, company_id, user_id, started_at, source, created_by, device_id, offline, time_flag)
+         values ($1,$2,$3,$4,'timer',$3,$5,$6,$7)`,
+        [ev.entryId, ev.companyId, userId, atIso, ev.deviceId ?? null, t.offline, t.flag ? "unsicher" : null],
       );
     } catch (e) {
       await c.query("rollback to savepoint s");
@@ -97,6 +151,7 @@ export async function applyStampEvent(c: PoolClient, userId: string, raw: unknow
        where ${own} and ended_at is null and break_started_at is null and started_at <= $3::timestamptz`,
       [ev.entryId, userId, atIso],
     );
+    if (r.rowCount) await mark();
     return r.rowCount ? { status: "ok" } : { status: "ignored" };
   }
   if (ev.type === "resume") {
@@ -107,6 +162,7 @@ export async function applyStampEvent(c: PoolClient, userId: string, raw: unknow
        where ${own} and ended_at is null and break_started_at is not null`,
       [ev.entryId, userId, atIso],
     );
+    if (r.rowCount) await mark();
     return r.rowCount ? { status: "ok" } : { status: "ignored" };
   }
   // stop: Ende mindestens 1 s nach dem Start; offene Pause wird mit beendet
@@ -119,6 +175,7 @@ export async function applyStampEvent(c: PoolClient, userId: string, raw: unknow
      where ${own} and ended_at is null`,
     [ev.entryId, userId, atIso],
   );
+  if (r.rowCount) await mark();
   return r.rowCount ? { status: "ok" } : { status: "ignored" };
 }
 
