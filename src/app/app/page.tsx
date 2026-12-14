@@ -42,7 +42,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <>
       <p className="muted" style={{ margin: 0 }}>{new Intl.DateTimeFormat("de-DE", { dateStyle: "full", timeZone: "Europe/Berlin" }).format(now)}</p>
       <h1 style={{ marginBottom: ".25rem" }}>{greeting}, {user.name.split(" ")[0]}</h1>
-      <p className="muted row" style={{ gap: ".5rem" }}>{current ? current.companyName : "Übersicht"}{current && <span className="badge">{ROLE_LABEL[current.role]}</span>}</p>
+      <p className="muted row" style={{ gap: ".5rem" }}>{current ? <Link href={`/app/firma?firma=${current.companyId}`}>{current.companyName}</Link> : "Übersicht"}{current && <span className="badge">{ROLE_LABEL[current.role]}</span>}</p>
 
       {current && (
         <>

@@ -24,7 +24,7 @@ export async function updateName(db: Db, userId: string, nameRaw: string) {
   await db.query("update users set name=$2 where id=$1", [userId, n.data]);
 }
 
-async function checkPassword(db: Db, userId: string, password: string) {
+export async function checkPassword(db: Db, userId: string, password: string) {
   const r = await db.query("select password_hash from users where id=$1", [userId]);
   const ok = await verifyPassword(password, (r.rows[0]?.password_hash as string | null) ?? null);
   if (!ok) throw new AppError("bad_password", "Aktuelles Passwort ist falsch");
