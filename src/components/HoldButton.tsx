@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 const HOLD_MS = 900;
 
@@ -12,6 +12,7 @@ export function HoldButton({ label, disabled, pendingLabel }: { label: string; d
   const [hint, setHint] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ref = useRef<HTMLButtonElement>(null);
+  const hintId = useId();
 
   const stop = () => {
     if (timer.current) clearTimeout(timer.current);
@@ -37,7 +38,7 @@ export function HoldButton({ label, disabled, pendingLabel }: { label: string; d
         type="button"
         className={`hold danger${holding ? " holding" : ""}`}
         disabled={disabled}
-        aria-describedby="hold-hint"
+        aria-describedby={hintId}
         onPointerDown={(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); start(); }}
         onPointerUp={() => { if (timer.current) setHint(true); stop(); }}
         onPointerCancel={stop}
@@ -49,7 +50,7 @@ export function HoldButton({ label, disabled, pendingLabel }: { label: string; d
         <span className="hold-fill" aria-hidden="true" />
         <span className="hold-label">{disabled ? (pendingLabel ?? "Bitte warten …") : label}</span>
       </button>
-      <p id="hold-hint" className={hint ? "error hint" : "muted hint"} aria-live="polite">
+      <p id={hintId} className={hint ? "error hint" : "muted hint"} aria-live="polite">
         {hint ? "Zu kurz. Bitte gedrückt halten." : "Zum Bestätigen gedrückt halten."}
       </p>
     </>

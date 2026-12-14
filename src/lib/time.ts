@@ -51,6 +51,22 @@ export function addDays(day: string, n: number): string {
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
 
+/** Montag der Woche, in der `day` liegt */
+export function mondayOf(day: string): string {
+  const w = weekday(day);
+  return addDays(day, w === 0 ? -6 : 1 - w);
+}
+
+/** ISO-Kalenderwoche (1–53) des Tages */
+export function isoWeek(day: string): number {
+  const [y, m, d] = day.split("-").map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  const dayNum = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return Math.ceil(((t.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+}
+
 /** 0 = Sonntag … 6 = Samstag */
 export function weekday(day: string): number {
   const [y, m, d] = day.split("-").map(Number);
