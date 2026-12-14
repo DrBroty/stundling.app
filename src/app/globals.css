@@ -269,3 +269,5 @@ body:has(.with-rail) .to-app { display: none; }
 .toast { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: 5.5rem; max-width: calc(100vw - 2rem); padding: .7rem 1.1rem; background: var(--text); color: var(--bg); border-radius: 8px; font-weight: 700; box-shadow: var(--shadow); }
 @media (min-width: 900px) { .toast { bottom: 1.5rem; } }
 .autostate { margin: .35rem 0 0; font-size: .85rem; min-height: 1.3em; }
+/* Knöpfe in Tabellenzeilen: klein und rechts, nicht über die ganze Zelle */
+td form { margin: 0; } td form > div { margin-top: 0 !important; } td form button.primary { width: auto; min-height: 36px; padding: .3rem .9rem; }
