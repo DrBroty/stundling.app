@@ -6,6 +6,7 @@ import { canSeeMembers, ROLE_LABEL } from "@/lib/roles";
 import { getMemberships } from "@/lib/service";
 import { getEmployment } from "@/lib/employment";
 import { getSettings } from "@/lib/worktime";
+import { QUAL_LABEL, type Qualification } from "@/lib/rules";
 import { fmtDays, vacationBalance } from "@/lib/absence";
 import { fmtDay, localDay } from "@/lib/time";
 import { ActionForm } from "@/components/ActionForm";
@@ -72,6 +73,11 @@ export default async function Person({ params, searchParams }: { params: Promise
             <input id="personnelNo" name="personnelNo" maxLength={40} defaultValue={e.personnelNo} />
             <label htmlFor="jobTitle">Position</label>
             <input id="jobTitle" name="jobTitle" maxLength={80} defaultValue={e.jobTitle} />
+            <label htmlFor="qualification">Qualifikation (für Mindestbesetzung)</label>
+            <select id="qualification" name="qualification" defaultValue={e.qualification}>
+              {(Object.keys(QUAL_LABEL) as Qualification[]).map((k) => <option key={k} value={k}>{QUAL_LABEL[k]}</option>)}
+            </select>
+            <div className="days-check" style={{ marginTop: ".75rem" }}><label><input type="checkbox" name="springer" defaultChecked={e.springer} />Springer (springt ein, wenn die Besetzung nicht reicht)</label></div>
           </ActionForm>
         </section>
       </div>

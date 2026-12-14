@@ -8,7 +8,7 @@ type Db = Pool | PoolClient;
 
 export type Employment = Member & {
   weeklyMinutes: number; vacationDays: number; carryover: number; balanceStartMinutes: number; startDay: string | null;
-  personnelNo: string; jobTitle: string; entryDate: string | null;
+  personnelNo: string; jobTitle: string; entryDate: string | null; qualification: string; springer: boolean;
   street: string; zip: string; city: string; phone: string; birthday: string | null;
 };
 
@@ -18,7 +18,7 @@ export async function getEmployment(db: Db, companyId: string, userId: string, y
     `select u.id as "userId", u.name, u.email, m.role, u.street, u.zip, u.city, u.phone, u.birthday::text as birthday,
             coalesce(s.weekly_minutes, 2400) as weekly, coalesce(s.vacation_days, 30) as vac, coalesce(s.balance_start_minutes, 0) as bal,
             s.start_date::text as start_day, coalesce(s.personnel_no, '') as pno, coalesce(s.job_title, '') as job, s.entry_date::text as entry,
-            coalesce(c.days, 0) as carry
+            coalesce(c.days, 0) as carry, coalesce(s.qualification, '') as qual, coalesce(s.springer, false) as spr
      from memberships m join users u on u.id = m.user_id
      left join member_settings s on s.company_id = m.company_id and s.user_id = m.user_id
      left join vacation_carryover c on c.company_id = m.company_id and c.user_id = m.user_id and c.year = $3
@@ -30,13 +30,13 @@ export async function getEmployment(db: Db, companyId: string, userId: string, y
   return {
     userId: x.userId, name: x.name, email: x.email, role: x.role, street: x.street, zip: x.zip, city: x.city, phone: x.phone, birthday: x.birthday,
     weeklyMinutes: x.weekly, vacationDays: Number(x.vac), carryover: Number(x.carry), balanceStartMinutes: x.bal, startDay: x.start_day,
-    personnelNo: x.pno, jobTitle: x.job, entryDate: x.entry,
+    personnelNo: x.pno, jobTitle: x.job, entryDate: x.entry, qualification: x.qual, springer: x.spr,
   };
 }
 
 export type EmploymentInput = {
   weeklyHours: number; vacationDays: number; carryover: number; carryoverYear: number; balanceStartHours: number; startDay: string;
-  personnelNo: string; jobTitle: string; entryDate: string;
+  personnelNo: string; jobTitle: string; entryDate: string; qualification: string; springer: boolean;
 };
 
 const textSchema = z.object({
@@ -54,16 +54,17 @@ export async function saveEmployment(db: PoolClient, actorId: string, companyId:
   if (!(Math.abs(bal) <= 600000)) throw new AppError("invalid", "Startsaldo ist zu groß");
   if (!(input.vacationDays >= 0 && input.vacationDays <= 366)) throw new AppError("invalid", "Urlaubstage: 0 bis 366");
   if (!zonedToUtc(input.startDay, "00:00")) throw new AppError("invalid", "„Zählt ab“ ist ungültig");
+  if (!["", "fachkraft", "ergaenzung", "hilfskraft"].includes(input.qualification)) throw new AppError("invalid", "Qualifikation ungültig");
   if (input.entryDate && !zonedToUtc(input.entryDate, "00:00")) throw new AppError("invalid", "Eintrittsdatum ungültig");
   const m = await db.query("select 1 from memberships where company_id=$1 and user_id=$2", [companyId, userId]);
   if (!m.rows[0]) throw new AppError("not_found", "Mitglied nicht gefunden");
   await db.query(
-    `insert into member_settings(company_id, user_id, weekly_minutes, balance_start_minutes, start_date, vacation_days, personnel_no, job_title, entry_date)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+    `insert into member_settings(company_id, user_id, weekly_minutes, balance_start_minutes, start_date, vacation_days, personnel_no, job_title, entry_date, qualification, springer)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
      on conflict (company_id, user_id) do update set weekly_minutes=excluded.weekly_minutes, balance_start_minutes=excluded.balance_start_minutes,
        start_date=excluded.start_date, vacation_days=excluded.vacation_days, personnel_no=excluded.personnel_no, job_title=excluded.job_title,
-       entry_date=excluded.entry_date, updated_at=now()`,
-    [companyId, userId, weekly, bal, input.startDay, input.vacationDays, t.data.personnelNo, t.data.jobTitle, input.entryDate || null],
+       entry_date=excluded.entry_date, qualification=excluded.qualification, springer=excluded.springer, updated_at=now()`,
+    [companyId, userId, weekly, bal, input.startDay, input.vacationDays, t.data.personnelNo, t.data.jobTitle, input.entryDate || null, input.qualification, input.springer],
   );
   await setCarryover(db, actorId, companyId, userId, input.carryoverYear, input.carryover);
 }

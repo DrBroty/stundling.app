@@ -13,7 +13,7 @@ afterAll(closeDb);
 const code = (p: Promise<unknown>) => p.then(() => "ok", (e) => (e instanceof AppError ? e.code : `ERR:${e.code ?? e.message}`));
 const prof = (x: Partial<Profile> = {}): Profile => ({ name: "Mia M", street: "Weg 1", zip: "10115", city: "Berlin", phone: "0170 123", birthday: "1990-05-17", ...x });
 const emp = (x: Partial<EmploymentInput> = {}): EmploymentInput => ({
-  weeklyHours: 32, vacationDays: 28, carryover: 4, carryoverYear: 2027, balanceStartHours: 0, startDay: "2026-01-01", personnelNo: "P-7", jobTitle: "Erzieherin", entryDate: "2025-08-01", ...x,
+  weeklyHours: 32, vacationDays: 28, carryover: 4, carryoverYear: 2027, balanceStartHours: 0, startDay: "2026-01-01", personnelNo: "P-7", jobTitle: "Erzieherin", entryDate: "2025-08-01", qualification: "fachkraft", springer: true, ...x,
 });
 const setup = async () => {
   const o = await makeCompany("A");
@@ -79,6 +79,7 @@ describe("Vertragsdaten", () => {
     expect(await t({ startDay: "kaputt" })).toBe("invalid");
     expect(await t({ entryDate: "kaputt" })).toBe("invalid");
     expect(await t({ jobTitle: "x".repeat(81) })).toBe("invalid");
+    expect(await t({ qualification: "chef" })).toBe("invalid");
     const other = await makeCompany("B");
     expect(await code(as(m.userId, (c) => saveEmployment(c, m.userId, cid, other.userId, emp())))).toBe("not_found");
     expect(await code(as(other.userId, (c) => saveEmployment(c, other.userId, cid, e.userId, emp())))).toBe("forbidden");
