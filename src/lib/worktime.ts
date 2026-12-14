@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { AppError } from "./service";
-import { companyState, freeDays } from "./absence";
+import { freeDays, holidayBook } from "./absence";
 import { checkRules, surchargeMinutes, type Finding, type Seg, type Surcharge } from "./arbzg";
 import { holidaysBetween } from "./holidays";
 import { assertUnlocked, getApproval, type Approval } from "./approval";
@@ -418,7 +418,8 @@ export async function monthChecks(c: Db, companyId: string, userId: string, rang
   // zwei Tage davor mitlesen (Ruhezeit am Monatsersten), nur beendete Einträge
   const window = await listEntries(c, companyId, userId, zonedToUtc(addDays(range.first, -2), "00:00")!, zonedToUtc(addDays(range.last, 1), "00:00")!);
   const segs: Seg[] = window.filter((e) => e.endedAt).map((e) => ({ start: e.startedAt, end: e.endedAt!, breakSeconds: e.breakSeconds }));
-  const hol = holidaysBetween(addDays(range.first, -2), range.last, await companyState(c, companyId));
+  const hr = (await holidayBook(c, companyId)).of(userId);
+  const hol = holidaysBetween(addDays(range.first, -2), range.last, hr.state, hr.extras);
   const b = await c.query("select birthday::text as b from users where id=$1", [userId]);
   const findings = checkRules({ segs, holidays: hol, birthday: b.rows[0]?.b ?? null, from: range.first, to: range.last });
   const surcharge = surchargeMinutes(segs.filter((x) => localDay(x.start) >= range.first && localDay(x.start) <= range.last), hol);

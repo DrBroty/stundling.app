@@ -284,3 +284,8 @@ td form { margin: 0; } td form > div { margin-top: 0 !important; } td form butto
 .theme-choice { display: flex; gap: .5rem; flex-wrap: wrap; } .theme-choice button { min-width: 7.5rem; } form.theme-choice button.primary { width: auto; }
 /* Footer liegt sonst unter der festen App-Leiste */
 @media (min-width: 900px) { body:has(.with-rail) > footer { padding-left: 5.5rem; } }
+
+/* Liste mit Ankreuzfeldern (z. B. Zusatz-Feiertage) */
+.check-list { display: grid; gap: .5rem; margin: .5rem 0 1rem; }
+.check-list label { display: flex; align-items: flex-start; gap: .6rem; margin: 0; font-weight: 600; cursor: pointer; }
+.check-list input { width: 1.1rem; min-height: 0; height: 1.1rem; margin-top: .15rem; flex: none; }

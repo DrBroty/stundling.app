@@ -3,11 +3,12 @@ import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { ROLE_LABEL } from "@/lib/roles";
 import { getMemberships, listInvitations, listMembers } from "@/lib/service";
-import { getCompany, listLocationInfos, STATES } from "@/lib/company";
+import { getCompany, listHolidayOptions, listLocationInfos, STATES } from "@/lib/company";
+import { EXTRA_DAYS } from "@/lib/holidays";
 import { ActionForm } from "@/components/ActionForm";
 import {
   addLocationAction, createCompanyAction, deleteCompanyAction, leaveCompanyAction, transferOwnershipAction,
-  updateCompanyAction, updateLocationAction,
+  setHolidayOptionsAction, updateCompanyAction, updateLocationAction,
 } from "../../firma-actions";
 
 export const metadata = { title: "Firma" };
@@ -25,6 +26,7 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
       memberships, current,
       company: await getCompany(c, current.companyId),
       locations: await listLocationInfos(c, current.companyId),
+      extras: await listHolidayOptions(c, current.companyId),
       members: lead ? await listMembers(c, current.companyId) : [],
       invites: lead ? await listInvitations(c, current.companyId) : [],
     };
@@ -43,7 +45,7 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
       </>
     );
   }
-  const { company, locations, members, invites } = data;
+  const { company, locations, members, invites, extras } = data;
   const owner = current.role === "owner";
   const lead = current.role !== "employee";
   const others = members.filter((m) => m.userId !== user.id);
@@ -74,12 +76,11 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
               </div>
               <label htmlFor="c-phone">Telefon</label>
               <input id="c-phone" name="phone" type="tel" defaultValue={company.phone} maxLength={40} autoComplete="off" />
-              <label htmlFor="c-state">Bundesland</label>
+              <label htmlFor="c-state">Bundesland (gilt für Feiertage, wenn der Standort keins hat)</label>
               <select id="c-state" name="state" defaultValue={company.state}>
                 <option value="">Nicht angegeben</option>
                 {Object.entries(STATES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
-              <p className="muted hint">Das Bundesland bestimmt später die Feiertage.</p>
             </ActionForm>
           ) : (
             <ul className="list">
@@ -104,9 +105,14 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
                     <input id={`ln-${l.id}`} name="name" defaultValue={l.name} maxLength={80} required />
                     <label htmlFor={`la-${l.id}`}>Adresse</label>
                     <input id={`la-${l.id}`} name="address" defaultValue={l.address} maxLength={200} autoComplete="off" />
+                    <label htmlFor={`ls-${l.id}`}>Bundesland (Feiertage)</label>
+                    <select id={`ls-${l.id}`} name="state" defaultValue={l.state}>
+                      <option value="">Wie Firma{company.state ? ` (${STATES[company.state]})` : ""}</option>
+                      {Object.entries(STATES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                    </select>
                   </ActionForm>
                 ) : (
-                  <span>{l.name}{l.address && <span className="muted"> · {l.address}</span>}</span>
+                  <span>{l.name}{l.address && <span className="muted"> · {l.address}</span>}{l.state && <span className="muted"> · {STATES[l.state]}</span>}</span>
                 )}
               </li>
             ))}
@@ -120,9 +126,32 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
                 <input id="nl-name" name="name" maxLength={80} required />
                 <label htmlFor="nl-addr">Adresse (optional)</label>
                 <input id="nl-addr" name="address" maxLength={200} autoComplete="off" />
+                <label htmlFor="nl-state">Bundesland (Feiertage)</label>
+                <select id="nl-state" name="state" defaultValue="">
+                  <option value="">Wie Firma{company.state ? ` (${STATES[company.state]})` : ""}</option>
+                  {Object.entries(STATES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
               </ActionForm>
               <p className="muted hint">Standorte löschen Sie weiterhin im Dienstplan.</p>
             </>
+          )}
+        </section>
+
+        <section className="card">
+          <h2>Feiertage</h2>
+          <p className="muted">Die gesetzlichen Feiertage richten sich nach dem Bundesland des Standorts der Person. Ohne Standort gilt das Bundesland der Firma{company.state ? ` (${STATES[company.state]})` : ", hier noch nicht angegeben, es gelten dann nur bundesweite Feiertage"}.</p>
+          {lead ? (
+            <ActionForm action={setHolidayOptionsAction} submit="Speichern">
+              <input type="hidden" name="companyId" value={company.id} />
+              <p className="muted hint" style={{ margin: 0 }}>Zusätzlich frei (für alle Standorte):</p>
+              <div className="check-list">
+                {EXTRA_DAYS.map((d) => (
+                  <label key={d.key}><input type="checkbox" name="extra" value={d.key} defaultChecked={extras.has(d.key)} /><span>{d.label}<br /><span className="muted hint" style={{ fontWeight: 400 }}>{d.hint}</span></span></label>
+                ))}
+              </div>
+            </ActionForm>
+          ) : (
+            <p>{extras.size ? `Zusätzlich frei: ${EXTRA_DAYS.filter((d) => extras.has(d.key)).map((d) => d.label).join(", ")}` : "Keine Zusatztage."}</p>
           )}
         </section>
 

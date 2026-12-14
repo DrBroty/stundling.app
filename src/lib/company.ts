@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { EXTRA_DAYS } from "./holidays";
 import { checkPassword } from "./account";
 import { AppError, firstError, requireRole } from "./service";
 
@@ -73,16 +74,17 @@ export async function deleteCompany(db: Db, actorId: string, companyId: string, 
 
 // ---------- Standorte (mit Adresse) ----------
 
-export type LocationInfo = { id: string; name: string; address: string };
+export type LocationInfo = { id: string; name: string; address: string; state: string };
 
 export async function listLocationInfos(db: Db, companyId: string): Promise<LocationInfo[]> {
-  const r = await db.query("select id, name, address from locations where company_id=$1 order by lower(name)", [companyId]);
+  const r = await db.query("select id, name, address, state from locations where company_id=$1 order by lower(name)", [companyId]);
   return r.rows;
 }
 
 const locSchema = z.object({
   name: z.string().trim().min(1, "Name fehlt").max(80, "Name ist zu lang"),
   address: z.string().trim().max(200, "Adresse ist zu lang"),
+  state: z.string().refine((s) => s === "" || s in STATES, "Bundesland ungültig").default(""),
 });
 
 async function requireLead(db: Db, actorId: string, companyId: string) {
@@ -95,18 +97,33 @@ function mapDup(e: unknown): never {
   throw e;
 }
 
-export async function addLocation(db: Db, actorId: string, companyId: string, input: { name: string; address: string }) {
+export async function addLocation(db: Db, actorId: string, companyId: string, input: { name: string; address: string; state?: string }) {
   await requireLead(db, actorId, companyId);
   const p = locSchema.safeParse(input);
   if (!p.success) throw new AppError("invalid", firstError(p.error));
-  await db.query("insert into locations(company_id,name,address) values ($1,$2,$3)", [companyId, p.data.name, p.data.address]).catch(mapDup);
+  await db.query("insert into locations(company_id,name,address,state) values ($1,$2,$3,$4)", [companyId, p.data.name, p.data.address, p.data.state]).catch(mapDup);
 }
 
-export async function updateLocation(db: Db, actorId: string, companyId: string, id: string, input: { name: string; address: string }) {
+export async function updateLocation(db: Db, actorId: string, companyId: string, id: string, input: { name: string; address: string; state?: string }) {
   await requireLead(db, actorId, companyId);
   const p = locSchema.safeParse(input);
   if (!p.success) throw new AppError("invalid", firstError(p.error));
   if (!z.uuid().safeParse(id).success) throw new AppError("invalid", "Standort ungültig");
-  const r = await db.query("update locations set name=$3, address=$4 where id=$1 and company_id=$2", [id, companyId, p.data.name, p.data.address]).catch(mapDup);
+  const r = await db.query("update locations set name=$3, address=$4, state=$5 where id=$1 and company_id=$2", [id, companyId, p.data.name, p.data.address, p.data.state]).catch(mapDup);
   if (r.rowCount !== 1) throw new AppError("not_found", "Standort nicht gefunden");
+}
+
+// ---------- Feiertage: Zusatztage wählen ----------
+
+export async function listHolidayOptions(db: Db, companyId: string): Promise<Set<string>> {
+  const r = await db.query("select key from holiday_options where company_id=$1 and enabled", [companyId]);
+  return new Set(r.rows.map((x) => x.key as string));
+}
+
+export async function setHolidayOptions(db: Db, actorId: string, companyId: string, keys: string[]) {
+  await requireLead(db, actorId, companyId);
+  const valid = new Set(EXTRA_DAYS.map((d) => d.key));
+  if (keys.some((k) => !valid.has(k))) throw new AppError("invalid", "Unbekannter Tag");
+  await db.query("delete from holiday_options where company_id=$1", [companyId]);
+  for (const k of new Set(keys)) await db.query("insert into holiday_options(company_id,key,enabled) values ($1,$2,true)", [companyId, k]);
 }
