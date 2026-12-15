@@ -7,7 +7,7 @@ import { asUser, getPool } from "@/lib/db";
 import { currentUser, requireUser } from "@/lib/session";
 import { AppError } from "@/lib/service";
 import { rateLimited } from "@/lib/ratelimit";
-import { createTerminal, deleteTerminal, DEVICE_COOKIE, newPairing, pairDevice, redeemAndStamp, revokeTerminal } from "@/lib/terminal";
+import { createTerminal, deleteTerminal, DEVICE_COOKIE, newPairing, pairDevice, redeemAndStamp, revokeTerminal, saveTerminalGeo, type GeoMode } from "@/lib/terminal";
 import type { FormState } from "./actions";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -76,11 +76,28 @@ export async function stampCodeAction(f: FormData) {
   if (!user) redirect(`/login?next=${encodeURIComponent(`/s/${code}`)}`);
   try {
     if (rateLimited(`stamp:${user.id}`, 20, 60_000)) throw new AppError("rate", "Zu viele Versuche. Bitte kurz warten.");
-    const r = await asUser(getPool(), user.id, (c) => redeemAndStamp(c, user.id, code));
-    result = `ok=${r.action}&firma=${encodeURIComponent(r.company)}`;
+    const lat = Number(str(f, "lat")), lng = Number(str(f, "lng")), acc = Number(str(f, "acc"));
+    const pos = str(f, "lat") && str(f, "lng") && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng, accuracy: str(f, "acc") && Number.isFinite(acc) ? acc : null } : null;
+    const r = await asUser(getPool(), user.id, (c) => redeemAndStamp(c, user.id, code, new Date(), pos));
+    result = `ok=${r.action}&firma=${encodeURIComponent(r.company)}&geo=${r.geo}`;
   } catch (e) {
     result = `fehler=${encodeURIComponent(e instanceof AppError ? e.message : "Das hat nicht geklappt. Bitte erneut scannen.")}`;
     if (!(e instanceof AppError)) console.error(e);
   }
   redirect(`/s/${encodeURIComponent(code)}?${result}`);
+}
+
+export async function saveTerminalGeoAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    const lat = str(f, "lat") ? Number(str(f, "lat")) : null, lng = str(f, "lng") ? Number(str(f, "lng")) : null;
+    if ((lat !== null && !Number.isFinite(lat)) || (lng !== null && !Number.isFinite(lng))) throw new AppError("invalid", "Position ungültig");
+    await asUser(getPool(), user.id, (c) =>
+      saveTerminalGeo(c, user.id, str(f, "companyId"), str(f, "id"), { mode: str(f, "mode") as GeoMode, lat, lng, radius: Math.round(Number(str(f, "radius"))) }),
+    );
+    refresh();
+    return { ok: "Gespeichert." };
+  } catch (e) {
+    return fail(e);
+  }
 }

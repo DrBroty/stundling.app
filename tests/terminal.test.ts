@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test"
 import { admin, addMember, app, closeDb, makeCompany, resetDb, setupDb } from "./helpers";
 import { asUser } from "../src/lib/db";
 import {
-  codeStatus, createTerminal, deleteTerminal, listTerminals, newCode, newPairing, pairDevice, peekCode, redeemAndStamp, revokeTerminal, terminalByDevice,
+  codeStatus, createTerminal, deleteTerminal, listTerminals, newCode, newPairing, pairDevice, peekCode, redeemAndStamp, revokeTerminal, saveTerminalGeo, terminalByDevice,
 } from "../src/lib/terminal";
 import { getRunning, listEntries } from "../src/lib/worktime";
 import { AppError } from "../src/lib/service";
@@ -128,5 +128,63 @@ describe("Terminal: QR-Code und Stempeln", () => {
     expect(await code(as(e.userId, (c) => redeemAndStamp(c, e.userId, c1.code)))).toBe("invalid");
     expect((await codeStatus(app, device, c1.code)).state).toBe("open");
     expect(o.companyId).toBeTruthy();
+  });
+});
+
+describe("Terminal: Standortprüfung", () => {
+  const HERE = { lat: 52.52, lng: 13.405 };
+  const near = { lat: 52.5205, lng: 13.405, accuracy: 10 }; // ca. 55 m
+  const far = { lat: 52.53, lng: 13.405, accuracy: 10 }; // ca. 1,1 km
+
+  async function geo(mode: "off" | "hinweis" | "pflicht", radius = 150) {
+    const s = await setup();
+    const [t] = await as(s.o.userId, (c) => listTerminals(c, s.o.companyId));
+    await as(s.o.userId, (c) => saveTerminalGeo(c, s.o.userId, s.o.companyId, t.id, { mode, ...HERE, radius }));
+    return s;
+  }
+  const fresh = async (device: string) => (await newCode(app, device))!.code;
+
+  it("Pflicht: nur am Terminal, Code bleibt bei Fehlschlag gültig", async () => {
+    const s = await geo("pflicht");
+    const c = await fresh(s.device);
+    expect(await code(as(s.e.userId, (x) => redeemAndStamp(x, s.e.userId, c, new Date(), far)))).toBe("outside");
+    expect(await code(as(s.e.userId, (x) => redeemAndStamp(x, s.e.userId, c, new Date(), null)))).toBe("no_position");
+    expect(await getRunning(app, s.e.userId)).toBeNull();
+    const ok = await as(s.e.userId, (x) => redeemAndStamp(x, s.e.userId, c, new Date(), near));
+    expect(ok).toMatchObject({ action: "start", geo: "inside" });
+  });
+
+  it("Hinweis: stempelt trotzdem, markiert den Eintrag", async () => {
+    const s = await geo("hinweis");
+    const r = await as(s.e.userId, async (x) => redeemAndStamp(x, s.e.userId, await fresh(s.device), new Date(), far));
+    expect(r.geo).toBe("outside");
+    const run = (await getRunning(app, s.e.userId)) ?? (await as(s.e.userId, (x) => getRunning(x, s.e.userId)));
+    expect(run?.note).toContain("außerhalb des Standorts");
+    const r2 = await as(s.e.userId, async (x) => redeemAndStamp(x, s.e.userId, await fresh(s.device), new Date(), null));
+    expect(r2).toMatchObject({ action: "stop", geo: "unknown" });
+    const list = await as(s.e.userId, (x) => listEntries(x, s.o.companyId, s.e.userId, new Date(0), new Date(Date.now() + 86400000)));
+    expect(list[0].note).toContain("außerhalb des Standorts");
+    expect(list[0].note).toContain("nicht geprüft");
+  });
+
+  it("Aus: Position wird ignoriert; Peek zeigt den Modus", async () => {
+    const s = await setup();
+    const c = await fresh(s.device);
+    expect((await as(s.e.userId, (x) => peekCode(x, s.e.userId, c)))?.geoMode).toBe("off");
+    const r = await as(s.e.userId, (x) => redeemAndStamp(x, s.e.userId, c, new Date(), far));
+    expect(r.geo).toBe("off");
+  });
+
+  it("Einstellen: nur Leitung, Position nötig, Koordinaten nicht für Mitarbeiter lesbar", async () => {
+    const s = await setup();
+    const [t] = await as(s.o.userId, (c) => listTerminals(c, s.o.companyId));
+    expect(await code(as(s.e.userId, (c) => saveTerminalGeo(c, s.e.userId, s.o.companyId, t.id, { mode: "pflicht", ...HERE, radius: 100 })))).toBe("forbidden");
+    expect(await code(as(s.o.userId, (c) => saveTerminalGeo(c, s.o.userId, s.o.companyId, t.id, { mode: "pflicht", lat: null, lng: null, radius: 100 })))).toBe("invalid");
+    expect(await code(as(s.o.userId, (c) => saveTerminalGeo(c, s.o.userId, s.o.companyId, t.id, { mode: "pflicht", ...HERE, radius: 5 })))).toBe("invalid");
+    await as(s.o.userId, (c) => saveTerminalGeo(c, s.o.userId, s.o.companyId, t.id, { mode: "hinweis", ...HERE, radius: 100 }));
+    // Radius ändern ohne neue Position behält den Standort
+    await as(s.o.userId, (c) => saveTerminalGeo(c, s.o.userId, s.o.companyId, t.id, { mode: "pflicht", lat: null, lng: null, radius: 300 }));
+    expect((await as(s.o.userId, (c) => listTerminals(c, s.o.companyId)))[0]).toMatchObject({ geoMode: "pflicht", geoSet: true, geoRadius: 300 });
+    expect((await as(s.e.userId, (c) => c.query("select geo_lat from terminals"))).rowCount).toBe(0);
   });
 });
