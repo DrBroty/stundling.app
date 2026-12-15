@@ -302,3 +302,5 @@ header.top .logout { color: var(--danger); } header.top .logout:hover { backgrou
 /* Aktiver Punkt in der App-Leiste: gelber Akzent mit dunkler Schrift (Kontrast in hell und dunkel) */
 .rail .rail-item[aria-current="page"], .rail .rail-item.main[aria-current="page"] { background: var(--accent); color: #2b2200; }
 .rail .rail-item[aria-current="page"]:hover { background: #fde68a; color: #2b2200; }
+/* Handy: bis zu 8 Punkte passen in die untere Leiste */
+@media (max-width: 899px) { .rail { gap: .1rem; padding-inline: .25rem; overflow-x: auto; scrollbar-width: none; } .rail::-webkit-scrollbar { display: none; } .rail-item { padding: .45rem .1rem; font-size: .68rem; flex: 1 0 3.7rem; } }

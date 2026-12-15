@@ -14,9 +14,9 @@ import {
 export const metadata = { title: "Firma" };
 export const dynamic = "force-dynamic";
 
-export default async function Firma({ searchParams }: { searchParams: Promise<{ firma?: string }> }) {
+export default async function Firma({ searchParams }: { searchParams: Promise<{ firma?: string; ansicht?: string }> }) {
   const user = await requireUser();
-  const { firma } = await searchParams;
+  const { firma, ansicht } = await searchParams;
   const data = await asUser(getPool(), user.id, async (c) => {
     const memberships = await getMemberships(c, user.id);
     const current = memberships.find((m) => m.companyId === firma) ?? memberships[0];
@@ -49,6 +49,8 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
   const owner = current.role === "owner";
   const lead = current.role !== "employee";
   const others = members.filter((m) => m.userId !== user.id);
+  const tabs = [["allgemein", "Allgemein"], ["standorte", "Standorte"], ["feiertage", "Feiertage"], ...(lead ? [["team", "Team"]] : []), ...(owner ? [["abo", "Abo"]] : []), ["beenden", "Beenden"]] as const;
+  const view = tabs.some(([k]) => k === ansicht) ? ansicht! : "allgemein";
   return (
     <>
       <h1>{company.name}</h1>
@@ -60,7 +62,11 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
           ))}
         </nav>
       )}
-      <div className="grid">
+      <nav className="subtabs" aria-label="Firma Bereiche">
+        {tabs.map(([k, label]) => <Link key={k} href={`/app/firma?firma=${company.id}${k === "allgemein" ? "" : `&ansicht=${k}`}`} aria-current={view === k}>{label}</Link>)}
+      </nav>
+      {view === "allgemein" && (
+        <div className="grid">
         <section className="card">
           <h2>Firmendaten</h2>
           {owner ? (
@@ -91,6 +97,10 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
           )}
         </section>
 
+        </div>
+      )}
+      {view === "standorte" && (
+        <div className="grid">
         <section className="card">
           <h2>Standorte</h2>
           {locations.length === 0 && <p className="muted">Noch kein Standort.</p>}
@@ -137,6 +147,10 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
           )}
         </section>
 
+        </div>
+      )}
+      {view === "feiertage" && (
+        <div className="grid">
         <section className="card">
           <h2>Feiertage</h2>
           <p className="muted">Die gesetzlichen Feiertage richten sich nach dem Bundesland des Standorts der Person. Ohne Standort gilt das Bundesland der Firma{company.state ? ` (${STATES[company.state]})` : ", hier noch nicht angegeben, es gelten dann nur bundesweite Feiertage"}.</p>
@@ -155,6 +169,10 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
           )}
         </section>
 
+        </div>
+      )}
+      {view === "team" && (
+        <div className="grid">
         {lead && (
           <section className="card">
             <h2>Team</h2>
@@ -162,7 +180,6 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
             <div className="row">
               <Link className="btn" href={`/app/mitarbeiter?firma=${company.id}`}>Mitarbeiter, Stunden und Urlaub</Link>
               <Link className="btn" href={`/app/zeit/team?firma=${company.id}`}>Einladungen und Rollen</Link>
-              {owner && <Link className="btn" href={`/abo?firma=${company.id}`}>Abo und Rechnungen</Link>}
             </div>
           </section>
         )}
@@ -182,6 +199,21 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
           </section>
         )}
 
+        </div>
+      )}
+      {view === "abo" && (
+        <div className="grid">
+        {owner && (
+          <section className="card">
+            <h2>Abo und Rechnungen</h2>
+            <p className="muted">Tarif, Testphase und Rechnungen der Firma.</p>
+            <div className="row"><Link className="btn primary" href={`/abo?firma=${company.id}`}>Zum Abo</Link></div>
+          </section>
+        )}
+        </div>
+      )}
+      {view === "beenden" && (
+        <div className="grid">
         <section className="card">
           <h2>Firma verlassen</h2>
           <p className="muted">Ihre erfassten Zeiten bleiben bei der Firma. Sie sehen die Firma danach nicht mehr. Als einziger Inhaber müssen Sie die Firma erst übergeben.</p>
@@ -204,15 +236,8 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
           </section>
         )}
 
-        <section className="card">
-          <h2>Weitere Firma anlegen</h2>
-          <p className="muted">Sie werden Inhaber der neuen Firma. Ihre Konto-Daten bleiben gleich.</p>
-          <ActionForm action={createCompanyAction} submit="Firma anlegen">
-            <label htmlFor="newname">Firmenname</label>
-            <input id="newname" name="name" maxLength={120} required />
-          </ActionForm>
-        </section>
-      </div>
+        </div>
+      )}
     </>
   );
 }
