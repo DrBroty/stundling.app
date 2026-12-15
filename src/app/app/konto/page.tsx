@@ -52,6 +52,8 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
       {email === "ok" && <p className="ok">Die neue E-Mail-Adresse ist aktiv.</p>}
       {email === "fehler" && <p className="error" role="alert">Der Link ist ungültig oder abgelaufen. Bitte die Änderung neu anfordern.</p>}
 
+      <div className="konto-cols">
+      <div>
       <h2 className="settings-group">Profildaten</h2>
       <section className="card">
         <ActionForm action={updateProfileAction} submit="" auto>
@@ -70,7 +72,8 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
         </ActionForm>
         <p className="muted hint">Alles außer dem Namen ist freiwillig. Leitung und Inhaber deiner Firmen sehen diese Daten (z. B. für Lohn und Verträge), Kollegen nicht. Änderungen werden automatisch gespeichert.</p>
       </section>
-
+      </div>
+      <div>
       <h2 className="settings-group">Sicherheit</h2>
       <ul className="settings-list">
         <RowDialog label="E-Mail ändern" sub={user.email}>
@@ -167,6 +170,8 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
           </ActionForm>
         </RowDialog>
       </ul>
+      </div>
+      </div>
       <form action={logoutAction}><button className="logout-btn">Abmelden</button></form>
     </div>
   );

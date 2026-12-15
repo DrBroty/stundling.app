@@ -152,3 +152,5 @@ table.plan { min-width: 980px; }
 .logout-btn:hover { background: color-mix(in srgb, var(--danger) 14%, var(--card)); border-color: var(--danger); }
 .theme-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; } .theme-tiles button { flex-direction: column; min-height: 88px; font-weight: 800; border-radius: var(--radius-s); } .theme-tiles button[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); background: var(--primary-soft); }
 .theme-tiles i { display: block; width: 44px; height: 28px; border: 1px solid var(--border-in); border-radius: 4px; } .theme-tiles .t-hell { background: #fff; } .theme-tiles .t-dunkel { background: #10201e; } .theme-tiles .t-auto { background: linear-gradient(135deg, #fff 50%, #10201e 50%); }
+.konto-cols { display: block; } .konto-cols > div > .settings-group:first-child { margin-top: 1.25rem; }
+@media (min-width: 1000px) { .konto-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.5rem; align-items: start; } }
