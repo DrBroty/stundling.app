@@ -50,6 +50,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <>
                 <Link className="btn small ghost hide-m" href="/#funktionen">Funktionen</Link>
                 <Link className="btn small ghost hide-m" href="/demo">Demo</Link>
+                <Link className="btn small ghost hide-m" href="/support">Support</Link>
                 <Link className="btn small ghost" href="/login">Anmelden</Link>
                 <Link className="btn small primary hide-s" href="/register">Firma anlegen</Link>
               </>
@@ -67,6 +68,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <h2>Produkt</h2>
               <Link href={user ? "/app" : "/login"}>{user ? "Zur App" : "Anmelden"}</Link>
               {!user && <Link href="/register">Firma anlegen</Link>}
+              <Link href="/support">Support</Link>
               <a href="https://status.stundling.app">Status</a>
             </nav>
             <nav aria-label="Rechtliches">
