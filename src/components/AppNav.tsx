@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
 
-type Item = { href: string; label: string; icon: "grid" | "clock" | "calendar" | "plan" | "palm" | "team" | "user" | "building" | "dots"; match: (p: string) => boolean; more?: boolean };
+type Item = { href: string; label: string; icon: "grid" | "clock" | "calendar" | "plan" | "palm" | "team" | "gear" | "monitor" | "dots"; match: (p: string) => boolean; more?: boolean };
 
 /**
  * Desktop: feste Leiste links mit allen Punkten.
@@ -13,16 +13,17 @@ type Item = { href: string; label: string; icon: "grid" | "clock" | "calendar" |
  */
 export function AppNav({ lead, firma }: { lead: boolean; firma?: boolean }) {
   const path = usePathname();
+  const terminals = useSearchParams().get("ansicht") === "terminals";
   const [open, setOpen] = useState(false);
   const items: Item[] = [
     { href: "/app", label: "Übersicht", icon: "grid", match: (p) => p === "/app" },
     { href: "/app/zeit", label: "Stempeln", icon: "clock", match: (p) => p === "/app/zeit" || p.startsWith("/app/zeit/eintrag") },
-    { href: "/app/zeit/monat", label: "Monat", icon: "calendar", match: (p) => p.startsWith("/app/zeit/monat") },
+    { href: "/app/zeit/monat", label: "Kalender", icon: "calendar", match: (p) => p.startsWith("/app/zeit/monat") },
     { href: "/app/plan", label: "Dienstplan", icon: "plan", match: (p) => p.startsWith("/app/plan") },
     { href: "/app/abwesenheit", label: "Urlaub", icon: "palm", match: (p) => p.startsWith("/app/abwesenheit"), more: true },
-    ...(lead ? [{ href: "/app/zeit/team", label: "Team", icon: "team" as const, match: (p: string) => p.startsWith("/app/zeit/team"), more: true }] : []),
-    ...(firma ? [{ href: "/app/firma", label: "Firma", icon: "building" as const, match: (p: string) => p.startsWith("/app/firma") || p.startsWith("/app/mitarbeiter"), more: true }] : []),
-    { href: "/app/konto", label: "Konto", icon: "user", match: (p) => p.startsWith("/app/konto"), more: true },
+    ...(lead ? [{ href: "/app/zeit/team", label: "Team", icon: "team" as const, match: (p: string) => p.startsWith("/app/zeit/team") || p.startsWith("/app/mitarbeiter"), more: true }] : []),
+    ...(firma ? [{ href: "/app/firma?ansicht=terminals", label: "Terminal", icon: "monitor" as const, match: (p: string) => p.startsWith("/app/firma") && terminals, more: true }] : []),
+    { href: "/app/einstellungen", label: "Einstellungen", icon: "gear", match: (p) => p.startsWith("/app/einstellungen") || p.startsWith("/app/konto") || (p.startsWith("/app/firma") && !terminals), more: true },
   ];
   const extras = items.filter((i) => i.more);
   const moreActive = extras.some((i) => i.match(path));

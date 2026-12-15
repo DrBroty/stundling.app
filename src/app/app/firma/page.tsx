@@ -1,3 +1,4 @@
+import { Icon } from "@/components/Icon";
 import Link from "next/link";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
@@ -58,6 +59,7 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
   const view = tabs.some(([k]) => k === ansicht) ? ansicht! : "allgemein";
   return (
     <>
+      <Link className="back-link" href="/app/einstellungen"><Icon name="chevron" />Einstellungen</Link>
       <h1>{company.name}</h1>
       <p className="muted row" style={{ gap: ".5rem" }}>Ihre Rolle: <span className="badge">{ROLE_LABEL[current.role]}</span></p>
       {memberships.length > 1 && (
