@@ -83,14 +83,15 @@ export function checkRules(opts: { segs: Seg[]; holidays: Map<string, string>; b
   return out.filter((f) => f.day >= lo && f.day <= hi).sort((a, b) => a.day.localeCompare(b.day) || a.rule.localeCompare(b.rule));
 }
 
-export type Surcharge = { nightMin: number; sundayMin: number; holidayMin: number };
+/** `sundayHolidayMin`: Minuten, die zugleich Sonntag und Feiertag sind (dort gilt nur der höhere Zuschlag). */
+export type Surcharge = { nightMin: number; sundayMin: number; holidayMin: number; sundayHolidayMin: number };
 
 /**
  * Stunden mit Zuschlags-Anspruch (tariflich oder vertraglich, Höhe regeln Sie selbst):
  * Nacht (23 bis 6 Uhr, § 2 ArbZG), Sonntag, Feiertag. Pausen werden anteilig abgezogen.
  */
 export function surchargeMinutes(segs: Seg[], holidays: Map<string, string>): Surcharge {
-  const res: Surcharge = { nightMin: 0, sundayMin: 0, holidayMin: 0 };
+  const res: Surcharge = { nightMin: 0, sundayMin: 0, holidayMin: 0, sundayHolidayMin: 0 };
   for (const s of segs) {
     const gross = s.end.getTime() - s.start.getTime();
     if (gross <= 0) continue;
@@ -103,7 +104,8 @@ export function surchargeMinutes(segs: Seg[], holidays: Map<string, string>): Su
       res.nightMin += (night * ratio) / 60_000;
       if (weekday(day) === 0) res.sundayMin += (dayMs * ratio) / 60_000;
       if (holidays.has(day)) res.holidayMin += (dayMs * ratio) / 60_000;
+      if (weekday(day) === 0 && holidays.has(day)) res.sundayHolidayMin += (dayMs * ratio) / 60_000;
     }
   }
-  return { nightMin: Math.round(res.nightMin), sundayMin: Math.round(res.sundayMin), holidayMin: Math.round(res.holidayMin) };
+  return { nightMin: Math.round(res.nightMin), sundayMin: Math.round(res.sundayMin), holidayMin: Math.round(res.holidayMin), sundayHolidayMin: Math.round(res.sundayHolidayMin) };
 }
