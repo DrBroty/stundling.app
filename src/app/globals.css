@@ -182,6 +182,11 @@ html[data-theme="dark"] .hero-full { background: #0b2e2b; }
 .with-rail { padding-bottom: 4.5rem; } .with-rail .tabs { display: none; }
 .rail { left: 0; right: 0; bottom: 0; border-width: 1px 0 0; padding: .3rem .5rem calc(.3rem + env(safe-area-inset-bottom)); gap: .25rem; }
 @media (max-width: 899px) {
+  /* Handy: Stempeln steht in der Mitte (Position 3 von 5), etwas größer und über die Leiste gehoben */
+  .rail-item[href="/app"] { order: 1; } .rail-item[href="/app/zeit/monat"] { order: 2; } .rail-item.main { order: 3; } .rail-item[href="/app/plan"] { order: 4; } .rail-more { order: 5; }
+  .rail { align-items: flex-end; }
+  .rail-item { flex: 1 1 0; min-width: 0; }
+  .rail-item.main { margin-top: -.9rem; min-height: 64px; border: 1.5px solid var(--primary-d); box-shadow: 0 0 0 4px var(--card); }
   .rail-item.main { color: var(--primary-text); background: var(--primary); } .rail-item.main:hover, .rail-item.main[aria-current="page"] { background: var(--primary-d); color: var(--primary-text); }
 }
 @media (min-width: 900px) {
