@@ -6,18 +6,33 @@ import { RegisterSW } from "@/components/RegisterSW";
 import { currentUser } from "@/lib/session";
 import { cookies } from "next/headers";
 import { logoutAction, themeAction } from "./actions";
+import splashDevices from "../../scripts/splash-devices.json";
+
+// iOS-Startbilder: je Gerätegröße hell und dunkel (erzeugt von scripts/pwa-assets.cjs)
+const startupImage = splashDevices.flatMap((d) =>
+  (["hell", "dunkel"] as const).map((mode) => ({
+    url: `/splash/${d.w * d.r}x${d.h * d.r}-${mode}.png`,
+    media: `(device-width: ${d.w}px) and (device-height: ${d.h}px) and (-webkit-device-pixel-ratio: ${d.r}) and (orientation: portrait) and (prefers-color-scheme: ${mode === "hell" ? "light" : "dark"})`,
+  })),
+);
 
 export const metadata: Metadata = {
   title: { default: "Stundling", template: "%s · Stundling" },
   description: "Arbeitszeit, Dienstplan und Urlaub für Ihr Team.",
   manifest: "/manifest.webmanifest",
-  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
+  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/icon-192.png", sizes: "192x192", type: "image/png" }], apple: "/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "Stundling", statusBarStyle: "default", startupImage },
+  formatDetection: { telephone: false },
+  other: { "apple-mobile-web-app-capable": "yes" },
 };
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover", // nötig, damit env(safe-area-inset-*) auf dem iPhone greift
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0e1116" },
+    { media: "(prefers-color-scheme: dark)", color: "#172120" },
   ],
 };
 

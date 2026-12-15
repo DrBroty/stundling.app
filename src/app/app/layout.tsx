@@ -5,6 +5,7 @@ import { canSeeMembers } from "@/lib/roles";
 import { getMemberships } from "@/lib/service";
 import { accessOf, getBilling, syncSeatsIfNeeded } from "@/lib/billing";
 import { AppNav } from "@/components/AppNav";
+import { InstallHint } from "@/components/InstallHint";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
@@ -37,6 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="with-rail">
       <AppNav lead={lead} firma={lead} />
+      <InstallHint />
       {(access.state === "grace" || (access.state === "trial" && access.daysLeft <= 7)) && owner && (
         <p className="muted hint" style={{ margin: 0 }}>
           {access.state === "trial" && <>Testphase: noch {access.daysLeft} {access.daysLeft === 1 ? "Tag" : "Tage"}. </>}
