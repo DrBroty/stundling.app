@@ -4,6 +4,7 @@ import { AppError, firstError, requireRole } from "./service";
 import { coverage, type Rule, type StaffShift } from "./staffing";
 import { listShifts } from "./plan";
 import { teamAbsences } from "./absence";
+import { closedBy, listClosures } from "./closures";
 import { addDays } from "./time";
 
 type Db = Pool | PoolClient;
@@ -90,11 +91,13 @@ export async function weekGapCount(c: Db, companyId: string, monday: string): Pr
   const shifts = await listShifts(c, companyId, monday, 7, null);
   const away = await teamAbsences(c, companyId, monday, addDays(monday, 6));
   const staff: StaffShift[] = shifts.map((s) => ({ userId: s.userId, start: s.startsAt, end: s.endsAt, locationId: s.locationId }));
+  const closures = await listClosures(c, companyId, monday, addDays(monday, 6));
+  const closed = (loc: string | null, day: string) => closedBy(closures, loc, day)?.name ?? null;
   let n = 0;
   for (let i = 0; i < 7; i++) {
     const d = addDays(monday, i);
     const absent = new Set(away.filter((a) => a.from <= d && a.to >= d).map((a) => a.userId));
-    for (const r of rules) n += coverage(r, d, staff, { qualified: info.qualified, absent }).gaps.length;
+    for (const r of rules) n += coverage(r, d, staff, { qualified: info.qualified, absent, closed }).gaps.length;
   }
   return n;
 }

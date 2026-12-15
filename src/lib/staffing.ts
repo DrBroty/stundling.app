@@ -10,7 +10,7 @@ export type StaffShift = { userId: string | null; start: Date; end: Date; locati
 export const requiredStaff = (children: number, ratio: number) => (children <= 0 ? 0 : Math.ceil(children / ratio));
 
 export type Gap = { from: string; to: string; have: number; need: number; qualHave: number; qualNeed: number };
-export type Coverage = { applies: boolean; need: number; gaps: Gap[]; ok: boolean };
+export type Coverage = { applies: boolean; need: number; gaps: Gap[]; ok: boolean; /** Schließ-/Teamtag: keine Mindestbesetzung */ closedBy?: string };
 
 const SLOT = 30;
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -21,8 +21,10 @@ const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${St
  * Eine Person zählt, wenn ihre Schicht den ganzen Schritt abdeckt. Offene Schichten (ohne Person) und
  * Personen mit Abwesenheit zählen nicht. Pausen werden nicht abgezogen.
  */
-export function coverage(rule: Rule, day: string, shifts: StaffShift[], ctx: { qualified: Set<string>; absent: Set<string> }): Coverage {
+export function coverage(rule: Rule, day: string, shifts: StaffShift[], ctx: { qualified: Set<string>; absent: Set<string>; closed?: (locationId: string | null, day: string) => string | null }): Coverage {
   const need = requiredStaff(rule.children, rule.ratio);
+  const shut = ctx.closed?.(rule.locationId, day);
+  if (shut) return { applies: false, need, gaps: [], ok: true, closedBy: shut };
   if (!rule.weekdays.includes(weekday(day))) return { applies: false, need, gaps: [], ok: true };
   const slots: Gap[] = [];
   for (let m = toMin(rule.from); m < toMin(rule.to); m += SLOT) {

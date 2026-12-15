@@ -88,7 +88,7 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
         <div className="card"><span className="muted">Überstundenkonto</span><strong>{fmtMinutes(o.balanceMin, true)}</strong></div>
       </div>
       <p className="muted hint">
-        Soll: {fmtMinutes(settings.weeklyMinutes)} pro Woche, Mo–Fr, ab {fmtDay(settings.startDay)}
+        Soll: {fmtMinutes(settings.weeklyMinutes)} pro Woche, Mo–Fr, ab {fmtDay(settings.startDay)}{!!settings.prepMinutes && <>. Verfügungszeit {fmtMinutes(settings.prepMinutes)} pro Woche ist im Ist enthalten</>}
         {settings.balanceStartMinutes !== 0 && <>, Startsaldo {fmtMinutes(settings.balanceStartMinutes, true)}</>}.
       </p>
 

@@ -11,6 +11,7 @@ import {
 } from "@/lib/plan";
 import { createRule, deleteRule, weekGapCount } from "@/lib/rules";
 import { notify } from "@/lib/push";
+import { createClosure, deleteClosure } from "@/lib/closures";
 import { fmtDay } from "@/lib/time";
 import { applyPattern, createPattern, deletePattern } from "@/lib/patterns";
 import type { FormState } from "./actions";
@@ -231,4 +232,25 @@ export async function applyPatternAction(_: FormState, f: FormData): Promise<For
   } catch (e) {
     return fail(e);
   }
+}
+
+export async function createClosureAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await asUser(getPool(), user.id, (c) =>
+      createClosure(c, user.id, str(f, "companyId"), {
+        kind: str(f, "kind") as "schliesstag" | "teamtag", name: str(f, "name"), from: str(f, "from"), to: str(f, "to") || str(f, "from"), locationId: str(f, "locationId") || null,
+      }),
+    );
+    refresh();
+    return { ok: "Eingetragen." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function deleteClosureAction(f: FormData) {
+  const user = await requireUser();
+  await asUser(getPool(), user.id, (c) => deleteClosure(c, user.id, str(f, "companyId"), str(f, "id"))).catch(console.error);
+  refresh();
 }
