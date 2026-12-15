@@ -237,7 +237,9 @@ export async function getSettings(c: Db, companyId: string, userId: string): Pro
   );
   const row = r.rows[0];
   if (!row) return null;
+  const adj = await c.query("select day::text as day, minutes from balance_bookings where company_id=$1 and user_id=$2", [companyId, userId]);
   return {
+    adjustments: adj.rows.map((x) => ({ day: x.day as string, minutes: x.minutes as number })),
     weeklyMinutes: row.weekly_minutes ?? 2400,
     prepMinutes: row.prep_minutes ?? 0,
     balanceStartMinutes: row.balance_start_minutes ?? 0,

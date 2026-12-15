@@ -13,7 +13,7 @@ import { AbsenceNav } from "../nav";
 export const metadata = { title: "Teamkalender" };
 export const dynamic = "force-dynamic";
 
-const KIND_LABEL: Record<string, string> = { urlaub: "Urlaub", sonder: "Sonderurlaub", krank: "Krank", abwesend: "Abwesend" };
+const KIND_LABEL: Record<string, string> = { urlaub: "Urlaub", sonder: "Sonderurlaub", ausgleich: "Freizeitausgleich", krank: "Krank", abwesend: "Abwesend" };
 
 export default async function Team({ searchParams }: { searchParams: Promise<{ firma?: string; monat?: string }> }) {
   const user = await requireUser();

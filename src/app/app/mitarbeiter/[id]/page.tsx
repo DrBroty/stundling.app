@@ -6,13 +6,14 @@ import { canSeeMembers, ROLE_LABEL } from "@/lib/roles";
 import { getMemberships } from "@/lib/service";
 import { getEmployment } from "@/lib/employment";
 import { listLocationInfos, STATES } from "@/lib/company";
-import { getSettings } from "@/lib/worktime";
+import { getSettings, loadMonth } from "@/lib/worktime";
 import { QUAL_LABEL, type Qualification } from "@/lib/rules";
 import { fmtDays, vacationBalance } from "@/lib/absence";
-import { fmtDay, localDay } from "@/lib/time";
+import { fmtDay, fmtMinutes, localDay } from "@/lib/time";
 import { ActionForm } from "@/components/ActionForm";
+import { BOOKING_LABEL, listBookings } from "@/lib/balance";
 import { getPay, euro, minijobMonthLimitCents, minijobYearLimitCents } from "@/lib/pay";
-import { saveEmploymentAction, savePayAction } from "../../../profile-actions";
+import { addBookingAction, saveEmploymentAction, savePayAction } from "../../../profile-actions";
 
 export const metadata = { title: "Mitarbeiter" };
 export const dynamic = "force-dynamic";
@@ -32,11 +33,11 @@ export default async function Person({ params, searchParams }: { params: Promise
     const e = await getEmployment(c, current.companyId, id, year);
     if (!e) return undefined;
     const locs = await listLocationInfos(c, current.companyId);
-    return { current, e, locs, settings: await getSettings(c, current.companyId, id), pay: await getPay(c, current.companyId, id), b: await vacationBalance(c, current.companyId, id, year) };
+    return { current, e, locs, settings: await getSettings(c, current.companyId, id), pay: await getPay(c, current.companyId, id), bookings: await listBookings(c, current.companyId, id), konto: (await loadMonth(c, current.companyId, id, localDay(new Date()).slice(0, 7)))?.overview.balanceMin ?? 0, b: await vacationBalance(c, current.companyId, id, year) };
   });
   if (data === null) redirect("/app");
   if (!data) notFound();
-  const { current, e, locs, settings, b, pay } = data;
+  const { current, e, locs, settings, b, pay, bookings, konto } = data;
   const cid = current.companyId;
   const addr = [e.street, [e.zip, e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   return (
@@ -93,6 +94,32 @@ export default async function Person({ params, searchParams }: { params: Promise
               {(Object.keys(QUAL_LABEL) as Qualification[]).map((k) => <option key={k} value={k}>{QUAL_LABEL[k]}</option>)}
             </select>
             <div className="days-check" style={{ marginTop: ".75rem" }}><label><input type="checkbox" name="springer" defaultChecked={e.springer} />Springer (springt ein, wenn die Besetzung nicht reicht)</label></div>
+          </ActionForm>
+        </section>
+
+        <section className="card">
+          <h2>Stundenkonto</h2>
+          <p className="muted hint">Stand heute: <strong>{fmtMinutes(konto, true)}</strong>. Buchungen kann man nicht ändern oder löschen, Fehler werden mit einer Gegenbuchung korrigiert.</p>
+          {bookings.length > 0 && (
+            <ul className="list">
+              {bookings.map((x) => <li key={x.id}><strong>{fmtMinutes(x.minutes, true)}</strong> · {BOOKING_LABEL[x.kind]} · {fmtDay(x.day)}{x.note && <> · {x.note}</>}{x.byName && <span className="muted"> ({x.byName})</span>}</li>)}
+            </ul>
+          )}
+          <ActionForm action={addBookingAction} submit="Buchen">
+            <input type="hidden" name="companyId" value={cid} /><input type="hidden" name="userId" value={e.userId} />
+            <label htmlFor="b-kind">Art</label>
+            <select id="b-kind" name="kind" defaultValue="auszahlung">
+              <option value="auszahlung">Auszahlung (Stunden werden ausgezahlt)</option>
+              <option value="abschluss">Jahresabschluss (Stunden verfallen oder werden gekappt)</option>
+              <option value="korrektur">Korrektur (plus oder minus)</option>
+            </select>
+            <label htmlFor="b-hours">Stunden</label>
+            <input id="b-hours" name="hours" inputMode="decimal" required placeholder="z. B. 12,5" />
+            <p className="muted hint" style={{ margin: 0 }}>Bei Auszahlung und Jahresabschluss die Stunden positiv eingeben, sie werden abgezogen. Bei Korrektur mit Vorzeichen (−2 oder 2).</p>
+            <label htmlFor="b-day">Datum</label>
+            <input id="b-day" name="day" type="date" required defaultValue={localDay(new Date())} />
+            <label htmlFor="b-note">Notiz (bei Korrektur Pflicht)</label>
+            <input id="b-note" name="note" maxLength={300} />
           </ActionForm>
         </section>
 

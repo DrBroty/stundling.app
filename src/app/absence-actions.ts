@@ -25,7 +25,7 @@ export async function requestAbsenceAction(_: FormState, f: FormData): Promise<F
   try {
     const user = await requireUser();
     const type = str(f, "type") as AbsenceType;
-    if (!["urlaub", "krank", "sonder"].includes(type)) throw new AppError("invalid", "Art ungültig");
+    if (!["urlaub", "krank", "sonder", "ausgleich"].includes(type)) throw new AppError("invalid", "Art ungültig");
     const from = str(f, "from");
     await asUser(getPool(), user.id, (c) =>
       createAbsence(c, user.id, str(f, "companyId"), {

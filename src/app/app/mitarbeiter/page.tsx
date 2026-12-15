@@ -7,6 +7,9 @@ import { getMemberships, listMembers } from "@/lib/service";
 import { getEmployment } from "@/lib/employment";
 import { fmtDays, vacationBalance } from "@/lib/absence";
 import { fmtDay, fmtMinutes, localDay } from "@/lib/time";
+import { getCarryoverExpiry } from "@/lib/balance";
+import { ActionForm } from "@/components/ActionForm";
+import { saveExpiryAction } from "../../profile-actions";
 
 export const metadata = { title: "Mitarbeiter" };
 export const dynamic = "force-dynamic";
@@ -22,10 +25,10 @@ export default async function Mitarbeiter({ searchParams }: { searchParams: Prom
     const members = await listMembers(c, current.companyId);
     const rows = [];
     for (const m of members) rows.push({ e: (await getEmployment(c, current.companyId, m.userId, year))!, b: await vacationBalance(c, current.companyId, m.userId, year) });
-    return { current, rows };
+    return { current, rows, expiry: await getCarryoverExpiry(c, current.companyId) };
   });
   if (!data) redirect("/app");
-  const { current, rows } = data;
+  const { current, rows, expiry } = data;
   return (
     <>
       <h1>Mitarbeiter</h1>
@@ -46,6 +49,19 @@ export default async function Mitarbeiter({ searchParams }: { searchParams: Prom
           </tbody>
         </table>
       </div>
+
+      <section className="card" style={{ marginTop: "1.5rem" }}>
+        <h2>Resturlaub aus dem Vorjahr</h2>
+        <p className="muted hint">Bis zu diesem Tag muss der Übertrag genommen sein, danach verfällt er. Gesetzlich ist das der 31. März (§ 7 BUrlG), aber nur, wenn Sie Ihre Leute vorher in Textform auf den Verfall hingewiesen haben. Sonst verfällt der Urlaub nicht.</p>
+        <ActionForm action={saveExpiryAction} submit="Speichern">
+          <input type="hidden" name="companyId" value={current.companyId} />
+          <label htmlFor="ex-day">Tag</label>
+          <input id="ex-day" name="dayOfMonth" inputMode="numeric" defaultValue={expiry ? Number(expiry.slice(3)) : 31} />
+          <label htmlFor="ex-month">Monat (1 bis 12)</label>
+          <input id="ex-month" name="month" inputMode="numeric" defaultValue={expiry ? Number(expiry.slice(0, 2)) : 3} />
+          <div className="days-check" style={{ marginTop: ".75rem" }}><label><input type="checkbox" name="never" defaultChecked={expiry === ""} />Verfällt nie</label></div>
+        </ActionForm>
+      </section>
     </>
   );
 }
