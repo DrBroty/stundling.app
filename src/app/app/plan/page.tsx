@@ -19,6 +19,8 @@ import { createClosureAction, deleteClosureAction } from "../../plan-actions";
 import { teamAbsences } from "@/lib/absence";
 import { applyPatternAction, createPatternAction, createRuleAction, deletePatternAction, deleteRuleAction } from "../../plan-actions";
 import { listPatterns, patternLabel } from "@/lib/patterns";
+import { listSwaps, SWAP_LABEL } from "@/lib/swap";
+import { decideSwapAction, offerSwapAction, takeSwapAction, withdrawSwapAction } from "../../plan-actions";
 
 const VIEWS = [["plan", "Plan"], ["schicht", "Schicht anlegen"], ["woche", "Woche"], ["vorlagen", "Vorlagen"], ["modelle", "Schichtmodelle"], ["besetzung", "Besetzung"], ["orte", "Standorte"]] as const;
 
@@ -46,8 +48,9 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       listPeople(c, current.companyId),
       listShifts(c, current.companyId, monday, 7, ort),
       lead ? listTemplates(c, current.companyId) : Promise.resolve([]),
-      lead ? Promise.resolve([]) : listMyUpcoming(c, user.id, now, 8),
+      listMyUpcoming(c, user.id, now, 8),
     ]);
+    const swaps = await listSwaps(c, current.companyId, now);
     const besetzung = lead && sp.ansicht === "besetzung"
       ? {
           rules: await listRules(c, current.companyId),
@@ -58,10 +61,10 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         }
       : null;
     const modelle = lead && sp.ansicht === "modelle" ? await listPatterns(c, current.companyId) : [];
-    return { memberships, current, lead, locations, ort, people, shifts, templates, mine, besetzung, modelle };
+    return { memberships, current, lead, locations, ort, people, shifts, templates, mine, besetzung, modelle, swaps };
   });
   if (!data) return <div className="card"><p>Sie gehören noch zu keiner Firma. <Link href="/app">Zur Übersicht</Link></p></div>;
-  const { current, lead, locations, ort, people, shifts, templates, mine, besetzung, modelle } = data;
+  const { current, lead, locations, ort, people, shifts, templates, mine, besetzung, modelle, swaps } = data;
   const view = lead && VIEWS.some(([k]) => k === sp.ansicht) ? sp.ansicht! : "plan";
 
   const locName = new Map(locations.map((l) => [l.id, l.name]));
@@ -130,16 +133,67 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         </p>
       )}
 
-      {!lead && (
-        <section className="card" style={{ marginTop: "1rem" }}>
-          <h2>Meine nächsten Schichten</h2>
-          {mine.length === 0 && <p className="muted">Noch nichts veröffentlicht.</p>}
-          <ul className="list">
-            {mine.map((s) => (
+      <section className="card" style={{ marginTop: "1rem" }}>
+        <h2>Meine nächsten Schichten</h2>
+        {mine.length === 0 && <p className="muted">Noch nichts veröffentlicht.</p>}
+        <ul className="list">
+          {mine.map((s) => {
+            const running = swaps.find((w) => w.shiftId === s.id && (w.status === "offen" || w.status === "angenommen"));
+            return (
               <li key={s.id}>
                 {dtf.format(s.startsAt)} – {fmtTime(s.endsAt)}{s.title && <> · {s.title}</>}{s.locationId && locName.get(s.locationId) && <span className="muted"> · {locName.get(s.locationId)}</span>}
+                {running ? (
+                  <span className="muted"> · Tausch: {SWAP_LABEL[running.status]}{running.toName && <> ({running.toName})</>}</span>
+                ) : (
+                  <details style={{ marginTop: ".25rem" }}>
+                    <summary>Zum Tausch anbieten</summary>
+                    <ActionForm action={offerSwapAction} submit="Anbieten">
+                      <input type="hidden" name="shiftId" value={s.id} />
+                      <label htmlFor={`to-${s.id}`}>An wen?</label>
+                      <select id={`to-${s.id}`} name="toUser" defaultValue="">
+                        <option value="">Alle Kollegen</option>
+                        {people.filter((p) => p.userId !== user.id).map((p) => <option key={p.userId} value={p.userId}>{p.name}</option>)}
+                      </select>
+                      <label htmlFor={`sn-${s.id}`}>Notiz (freiwillig)</label>
+                      <input id={`sn-${s.id}`} name="note" maxLength={300} />
+                    </ActionForm>
+                  </details>
+                )}
               </li>
-            ))}
+            );
+          })}
+        </ul>
+      </section>
+
+      {swaps.some((w) => w.status === "offen" || w.status === "angenommen" || w.fromUser === user.id) && (
+        <section className="card" style={{ marginTop: "1rem" }}>
+          <h2>Schichttausch</h2>
+          <ul className="list">
+            {swaps.map((w) => {
+              const mineOffer = w.fromUser === user.id;
+              const forMe = w.status === "offen" && !mineOffer && (w.toUser === null || w.toUser === user.id);
+              const involved = w.fromUser === user.id || w.toUser === user.id;
+              const decidable = lead && w.status === "angenommen" && (current.role === "owner" || !involved);
+              if (!(w.status === "offen" || w.status === "angenommen" || involved)) return null;
+              return (
+                <li key={w.id}>
+                  <strong>{dtf.format(w.startsAt)} – {fmtTime(w.endsAt)}</strong>{w.title && <> · {w.title}</>}<br />
+                  <span className="muted">{mineOffer ? "Von Ihnen" : w.fromName}{w.toName ? ` an ${w.toUser === user.id ? "Sie" : w.toName}` : w.status === "offen" ? " an alle" : ""} · {SWAP_LABEL[w.status]}{w.note && <> · {w.note}</>}{w.decisionNote && <> · {w.decisionNote}</>}</span>
+                  <div className="row">
+                    {forMe && <ActionForm action={takeSwapAction} submit="Übernehmen"><input type="hidden" name="id" value={w.id} /></ActionForm>}
+                    {(mineOffer || (w.status === "angenommen" && w.toUser === user.id)) && (w.status === "offen" || w.status === "angenommen") && (
+                      <ActionForm action={withdrawSwapAction} submit={mineOffer ? "Zurückziehen" : "Doch nicht"} quiet><input type="hidden" name="id" value={w.id} /></ActionForm>
+                    )}
+                    {decidable && (
+                      <>
+                        <ActionForm action={decideSwapAction} submit="Genehmigen"><input type="hidden" name="id" value={w.id} /><input type="hidden" name="decision" value="ja" /></ActionForm>
+                        <ActionForm action={decideSwapAction} submit="Ablehnen" quiet><input type="hidden" name="id" value={w.id} /><input type="hidden" name="decision" value="nein" /></ActionForm>
+                      </>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

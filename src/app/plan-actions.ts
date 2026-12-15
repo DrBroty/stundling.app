@@ -14,6 +14,7 @@ import { notify } from "@/lib/push";
 import { createClosure, deleteClosure } from "@/lib/closures";
 import { fmtDay } from "@/lib/time";
 import { applyPattern, createPattern, deletePattern } from "@/lib/patterns";
+import { decideSwap, offerSwap, takeSwap, withdrawSwap } from "@/lib/swap";
 import type { FormState } from "./actions";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -253,4 +254,48 @@ export async function deleteClosureAction(f: FormData) {
   const user = await requireUser();
   await asUser(getPool(), user.id, (c) => deleteClosure(c, user.id, str(f, "companyId"), str(f, "id"))).catch(console.error);
   refresh();
+}
+
+export async function offerSwapAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await asUser(getPool(), user.id, (c) => offerSwap(c, str(f, "shiftId"), str(f, "toUser") || null, str(f, "note")));
+    refresh();
+    return { ok: "Angeboten. Sobald jemand übernimmt, entscheidet die Leitung." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function takeSwapAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await asUser(getPool(), user.id, (c) => takeSwap(c, str(f, "id")));
+    refresh();
+    return { ok: "Übernommen. Die Leitung muss noch zustimmen." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function withdrawSwapAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await asUser(getPool(), user.id, (c) => withdrawSwap(c, str(f, "id")));
+    refresh();
+    return { ok: "Erledigt." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function decideSwapAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await asUser(getPool(), user.id, (c) => decideSwap(c, str(f, "id"), str(f, "decision") === "ja", str(f, "note")));
+    refresh();
+    return { ok: str(f, "decision") === "ja" ? "Genehmigt, die Schicht ist übertragen." : "Abgelehnt." };
+  } catch (e) {
+    return fail(e);
+  }
 }
