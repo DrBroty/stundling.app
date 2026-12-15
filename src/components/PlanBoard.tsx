@@ -21,11 +21,12 @@ const initials = (n: string) => n.replace(/\(ich\)/, "").trim().split(/\s+/).map
  * Wochenplan: Zeilen = Personen (oben "Offen"), Spalten = Tage.
  * Verschieben: Karte mit der Maus ziehen, oder auf dem Handy/Tablet Karte antippen und dann das Zielfeld antippen.
  */
+export type BoardArea = { name: string; tone: number };
 export type BoardBar = { label: string; prev: string; next: string; today: string; publish?: string; copy?: string; drafts: number };
 
-export function PlanBoard({ companyId, days, rows, shifts, canEdit, woche, people, locations, templates, ort, bar }: {
+export function PlanBoard({ companyId, days, rows, shifts, canEdit, woche, people, locations, templates, ort, bar, areaDefs }: {
   companyId: string; days: BoardDay[]; rows: BoardRow[]; shifts: BoardShift[]; canEdit: boolean; woche: string;
-  people?: Person[]; locations?: Location[]; templates?: Template[]; ort?: string | null; bar?: BoardBar;
+  people?: Person[]; locations?: Location[]; templates?: Template[]; ort?: string | null; bar?: BoardBar; areaDefs?: BoardArea[];
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<string | null>(null);
@@ -35,8 +36,9 @@ export function PlanBoard({ companyId, days, rows, shifts, canEdit, woche, peopl
   const [create, setCreate] = useState<{ day: string; userId: string | null } | null>(null);
   const [notice, setNotice] = useState("");
   const [area, setArea] = useState("");
-  const areas = [...new Set(shifts.map((s) => s.title).filter(Boolean))].sort();
-  const tint = (t: string) => (t ? 1 + (areas.indexOf(t) % 4) : 0);
+  const defs = new Map((areaDefs ?? []).map((a) => [a.name, a.tone]));
+  const areas = [...new Set([...(areaDefs ?? []).map((a) => a.name), ...shifts.map((s) => s.title).filter(Boolean)])];
+  const tint = (t: string) => (t ? (defs.get(t) ?? 1 + (areas.indexOf(t) % 4)) : 0);
   const shown = area ? shifts.filter((s) => s.title === area) : shifts;
   const dayMinutes = (d: string) => shown.filter((s) => s.day === d && s.userId).reduce((a, s) => a + s.minutes, 0);
   const rowMinutes = (uid: string | null) => shown.filter((s) => s.userId === uid).reduce((a, s) => a + s.minutes, 0);
@@ -152,7 +154,7 @@ export function PlanBoard({ companyId, days, rows, shifts, canEdit, woche, peopl
           {create && (
             <ActionForm action={createShiftAction} submit="Schicht anlegen" onSuccess={(m) => { setCreate(null); setNotice(m); router.refresh(); setTimeout(() => setNotice(""), 4000); }}>
               <input type="hidden" name="companyId" value={companyId} />
-              <ShiftFields v={{ day: create.day, start: "08:00", end: "16:00", breakMinutes: 30, userId: create.userId ?? "", locationId: ort ?? "", title: "", note: "" }} people={people} locations={locations} templates={templates} />
+              <ShiftFields v={{ day: create.day, start: "08:00", end: "16:00", breakMinutes: 30, userId: create.userId ?? "", locationId: ort ?? "", title: "", note: "" }} people={people} locations={locations} templates={templates} areas={areas} />
             </ActionForm>
           )}
         </Dialog>

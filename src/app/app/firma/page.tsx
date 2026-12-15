@@ -17,6 +17,7 @@ import {
 } from "../../firma-actions";
 
 export const metadata = { title: "Firma" };
+const TITLES: Record<string, string> = { allgemein: "Betrieb", standorte: "Standorte", feiertage: "Feiertage", team: "Zugänge & Rollen", terminals: "Terminals", abo: "Abo", beenden: "Firma verlassen oder löschen" };
 export const dynamic = "force-dynamic";
 
 export default async function Firma({ searchParams }: { searchParams: Promise<{ firma?: string; ansicht?: string }> }) {
@@ -59,9 +60,9 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
   const view = tabs.some(([k]) => k === ansicht) ? ansicht! : "allgemein";
   return (
     <>
-      <Link className="back-link" href="/app/einstellungen"><Icon name="chevron" />Einstellungen</Link>
-      <h1>{company.name}</h1>
-      <p className="muted row" style={{ gap: ".5rem" }}>Ihre Rolle: <span className="badge">{ROLE_LABEL[current.role]}</span></p>
+      <Link className="back-link" href={`/app/einstellungen?firma=${company.id}`}><Icon name="chevron" />Einstellungen</Link>
+      <h1>{TITLES[view] ?? company.name}</h1>
+      {view === "allgemein" && <p className="muted row" style={{ gap: ".5rem" }}>{company.name} · Ihre Rolle: <span className="badge">{ROLE_LABEL[current.role]}</span></p>}
       {memberships.length > 1 && (
         <nav className="row" aria-label="Firma wählen" style={{ marginBottom: "1rem" }}>
           {memberships.map((m) => (
@@ -69,10 +70,8 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
           ))}
         </nav>
       )}
-      <nav className="subtabs" aria-label="Firma Bereiche">
-        {tabs.map(([k, label]) => <Link key={k} href={`/app/firma?firma=${company.id}${k === "allgemein" ? "" : `&ansicht=${k}`}`} aria-current={view === k}>{label}</Link>)}
-      </nav>
       {view === "allgemein" && (
+        <>
         <div className="grid">
         <section className="card">
           <h2>Firmendaten</h2>
@@ -105,6 +104,8 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
         </section>
 
         </div>
+        <ul className="settings-list" style={{ marginTop: "1rem" }}><li><Link href={`/app/firma?firma=${company.id}&ansicht=beenden`}><span className="settings-text"><strong>Firma verlassen oder löschen</strong><small>Gefahrenzone</small></span><span className="settings-go"><Icon name="chevron" /></span></Link></li></ul>
+        </>
       )}
       {view === "standorte" && (
         <div className="grid">

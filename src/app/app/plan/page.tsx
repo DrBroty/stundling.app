@@ -3,6 +3,7 @@ import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { canSeeMembers } from "@/lib/roles";
 import { getMemberships } from "@/lib/service";
+import { listAreas } from "@/lib/areas";
 import { listLocations, listMyUpcoming, listPeople, listShifts, listTemplates, shiftMinutes } from "@/lib/plan";
 import { addDays, fmtDay, fmtTime, isoWeek, localDay, mondayOf, WEEKDAY_SHORT, weekday } from "@/lib/time";
 import { ActionForm } from "@/components/ActionForm";
@@ -51,6 +52,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       listMyUpcoming(c, user.id, now, 8),
     ]);
     const swaps = await listSwaps(c, current.companyId, now);
+    const areas = await listAreas(c, current.companyId);
     const besetzung = lead && sp.ansicht === "besetzung"
       ? {
           rules: await listRules(c, current.companyId),
@@ -61,10 +63,10 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         }
       : null;
     const modelle = lead && sp.ansicht === "modelle" ? await listPatterns(c, current.companyId) : [];
-    return { memberships, current, lead, locations, ort, people, shifts, templates, mine, besetzung, modelle, swaps };
+    return { memberships, current, lead, locations, ort, people, shifts, templates, mine, besetzung, modelle, swaps, areas };
   });
   if (!data) return <div className="card"><p>Sie gehören noch zu keiner Firma. <Link href="/app">Zur Übersicht</Link></p></div>;
-  const { current, lead, locations, ort, people, shifts, templates, mine, besetzung, modelle, swaps } = data;
+  const { current, lead, locations, ort, people, shifts, templates, mine, besetzung, modelle, swaps, areas } = data;
   const view = lead && VIEWS.some(([k]) => k === sp.ansicht) ? sp.ansicht! : "plan";
 
   const locName = new Map(locations.map((l) => [l.id, l.name]));
@@ -117,7 +119,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         </form>
       )}
 
-      <PlanBoard companyId={current.companyId} days={days} rows={rows} shifts={board} canEdit={lead} woche={monday} people={lead ? people : undefined} locations={lead ? locations : undefined} templates={lead ? templates : undefined} ort={ort}
+      <PlanBoard companyId={current.companyId} days={days} rows={rows} shifts={board} canEdit={lead} woche={monday} people={lead ? people : undefined} locations={lead ? locations : undefined} templates={lead ? templates : undefined} ort={ort} areaDefs={areas}
         bar={{ label: `KW ${isoWeek(monday)} · ${fmtDay(monday)} – ${fmtDay(addDays(monday, 6))}`, prev: q({ woche: addDays(monday, -7) }), next: q({ woche: addDays(monday, 7) }), today: q({ woche: today }), publish: lead ? q({ ansicht: "woche" }) : undefined, copy: lead ? q({ ansicht: "woche" }) : undefined, drafts }} />
 
       {lead && (
@@ -199,7 +201,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             <h2>Schicht anlegen</h2>
             <ActionForm action={createShiftAction} submit="Schicht anlegen">
               <input type="hidden" name="companyId" value={current.companyId} />
-              <ShiftFields v={{ day: monday, start: "08:00", end: "16:00", breakMinutes: 30, userId: "", locationId: ort ?? "", title: "", note: "" }} people={people} locations={locations} templates={templates} />
+              <ShiftFields v={{ day: monday, start: "08:00", end: "16:00", breakMinutes: 30, userId: "", locationId: ort ?? "", title: "", note: "" }} people={people} locations={locations} templates={templates} areas={areas.map((a) => a.name)} />
               <fieldset style={{ border: 0, padding: 0, margin: ".75rem 0 0" }}>
                 <legend style={{ fontWeight: 600, padding: 0 }}>Wiederholen (freiwillig)</legend>
                 <div className="days-check">

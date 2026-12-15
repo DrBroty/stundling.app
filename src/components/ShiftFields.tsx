@@ -3,7 +3,7 @@ import type { Location, Person, Template } from "@/lib/plan";
 export type ShiftValues = { day: string; start: string; end: string; breakMinutes: number; userId: string; locationId: string; title: string; note: string };
 
 /** Eingabefelder für Schichten (anlegen und bearbeiten). */
-export function ShiftFields({ v, people, locations, templates }: { v: ShiftValues; people: Person[]; locations: Location[]; templates?: Template[] }) {
+export function ShiftFields({ v, people, locations, templates, areas }: { v: ShiftValues; people: Person[]; locations: Location[]; templates?: Template[]; areas?: string[] }) {
   return (
     <>
       {templates && templates.length > 0 && (
@@ -44,8 +44,9 @@ export function ShiftFields({ v, people, locations, templates }: { v: ShiftValue
           </select>
         </>
       )}
-      <label htmlFor="title">Bezeichnung (z. B. Frühdienst)</label>
-      <input id="title" name="title" maxLength={80} defaultValue={v.title} />
+      <label htmlFor="title">Bereich oder Bezeichnung (z. B. Frühdienst)</label>
+      <input id="title" name="title" maxLength={80} defaultValue={v.title} list={areas && areas.length > 0 ? "areas-list" : undefined} />
+      {areas && areas.length > 0 && <datalist id="areas-list">{areas.map((a) => <option key={a} value={a}>{a}</option>)}</datalist>}
       <label htmlFor="note">Notiz (freiwillig)</label>
       <input id="note" name="note" maxLength={500} defaultValue={v.note} />
     </>

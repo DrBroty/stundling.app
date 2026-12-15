@@ -5,10 +5,8 @@ import { canSeeMembers } from "@/lib/roles";
 import { getMemberships, listMembers } from "@/lib/service";
 import { loadMonth } from "@/lib/worktime";
 import { costRows } from "@/lib/costs";
-import { euro, getRules, minijobMonthLimitCents } from "@/lib/pay";
+import { euro, minijobMonthLimitCents } from "@/lib/pay";
 import { fmtMinutes, localDay, MONTH_NAMES, monthRange, shiftMonth } from "@/lib/time";
-import { ActionForm } from "@/components/ActionForm";
-import { saveRulesAction } from "../../../profile-actions";
 import { TeamTabs } from "@/components/TeamTabs";
 
 export const metadata = { title: "Personalkosten" };
@@ -25,10 +23,10 @@ export default async function KostenPage({ searchParams }: { searchParams: Promi
     const current = ms.find((m) => m.companyId === sp.firma) ?? ms[0];
     if (!current || !canSeeMembers(current.role)) return null;
     const rows = await costRows(c, current.companyId, await listMembers(c, current.companyId), month, now, loadMonth);
-    return { current, rows, rules: await getRules(c, current.companyId) };
+    return { current, rows };
   });
   if (!data) return <div className="card"><p>Nur für Inhaber und Leitung. <Link href="/app">Zur Übersicht</Link></p></div>;
-  const { current, rows, rules } = data;
+  const { current, rows } = data;
   const cid = current.companyId;
   const q = (m: string) => `/app/zeit/kosten?firma=${cid}&monat=${m}`;
   const [y, mm] = month.split("-").map(Number);
@@ -71,19 +69,7 @@ export default async function KostenPage({ searchParams }: { searchParams: Promi
       </div>
       <p className="row"><a className="btn" href={`/api/zeit/export?art=kosten&firma=${cid}&monat=${month}&person=alle`}>CSV Personalkosten</a></p>
 
-      <section className="card" style={{ marginTop: "1.5rem" }}>
-        <h2>Zuschläge</h2>
-        <p className="muted hint">In Prozent vom Stundenlohn, für Nacht (23 bis 6 Uhr), Sonntag und Feiertag. Voreinstellung sind die steuerfreien Höchstsätze (25, 50, 125). Gilt Sonntag und Feiertag zugleich, zählt nur der höhere Satz. Tarif oder Vertrag können abweichen.</p>
-        <ActionForm action={saveRulesAction} submit="Speichern">
-          <input type="hidden" name="companyId" value={cid} />
-          <label htmlFor="night">Nacht (%)</label>
-          <input id="night" name="night" inputMode="numeric" required defaultValue={rules.nightPct} />
-          <label htmlFor="sunday">Sonntag (%)</label>
-          <input id="sunday" name="sunday" inputMode="numeric" required defaultValue={rules.sundayPct} />
-          <label htmlFor="holiday">Feiertag (%)</label>
-          <input id="holiday" name="holiday" inputMode="numeric" required defaultValue={rules.holidayPct} />
-        </ActionForm>
-      </section>
+      <p className="muted" style={{ marginTop: "1.5rem" }}>Zuschläge einstellen: <Link href={`/app/einstellungen/abrechnung?firma=${cid}`}>Einstellungen, Abrechnung</Link>.</p>
     </>
   );
 }
