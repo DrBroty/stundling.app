@@ -17,7 +17,7 @@ export default async function Einstellungen({ searchParams }: { searchParams: Pr
   const groups: SettingsGroup[] = [
     { title: "Konto", items: [
       { href: "/app/konto", icon: "user", title: "Profil & Konto", sub: "Name, Telefon, Firmen" },
-      { href: "/app/konto?ansicht=sicherheit", icon: "lock", title: "Sicherheit", sub: "E-Mail, Passwort, Passkey, Geräte" },
+      { href: "/app/konto", icon: "lock", title: "Sicherheit", sub: "E-Mail, Passwort, Passkey, Geräte" },
       ...(owner ? [{ href: `/abo?${f}`, icon: "card" as const, title: "Abo & Zahlung", sub: "Tarif, Zahlungsart, Rechnungen" }] : []),
     ] },
     ...(lead ? [
@@ -37,9 +37,8 @@ export default async function Einstellungen({ searchParams }: { searchParams: Pr
       ] },
     ] : []),
     { title: "App", items: [
-      { href: "/app/konto?ansicht=mitteilungen", icon: "bell", title: "Mitteilungen", sub: "Push, Erinnerungen" },
-      { href: "/app/konto?ansicht=darstellung", icon: "sun", title: "Darstellung", sub: "Hell, Dunkel, System" },
-      { href: "/app/konto?ansicht=daten", icon: "grid", title: "Meine Daten", sub: "Herunterladen, Konto löschen" },
+      { href: "/app/einstellungen/mitteilungen", icon: "bell", title: "Mitteilungen", sub: "Push, Erinnerungen" },
+      { href: "/app/einstellungen/darstellung", icon: "sun", title: "Darstellung", sub: "Hell, Dunkel, System" },
     ] },
   ];
   return (
