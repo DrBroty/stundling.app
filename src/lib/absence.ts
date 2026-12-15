@@ -151,12 +151,12 @@ export async function createAbsence(db: PoolClient, actorId: string, companyId: 
 export const fmtDays = (n: number) => `${String(n).replace(".", ",")} ${n === 1 ? "Tag" : "Tage"}`;
 
 /** Genehmigen oder Ablehnen eines Urlaubsantrags. */
-export async function decideAbsence(db: PoolClient, actorId: string, companyId: string, id: string, approve: boolean, noteRaw: string) {
+export async function decideAbsence(db: PoolClient, actorId: string, companyId: string, id: string, approve: boolean, noteRaw: string): Promise<{ userId: string; type: AbsenceType; from: string; to: string }> {
   const role = await requireRole(db, actorId, companyId);
   if (role === "employee") throw new AppError("forbidden", "Nur Leitung und Inhaber entscheiden");
   const note = z.string().trim().max(500, "Notiz ist zu lang").safeParse(noteRaw);
   if (!note.success) throw new AppError("invalid", note.error.issues[0].message);
-  const a = await db.query("select user_id, type, status from absences where id=$1 and company_id=$2", [id, companyId]);
+  const a = await db.query("select user_id, type, status, from_day::text as f, to_day::text as t from absences where id=$1 and company_id=$2", [id, companyId]);
   const row = a.rows[0];
   if (!row) throw new AppError("not_found", "Antrag nicht gefunden");
   if (row.status !== "beantragt") throw new AppError("invalid", "Der Antrag ist schon entschieden");
@@ -171,6 +171,7 @@ export async function decideAbsence(db: PoolClient, actorId: string, companyId: 
     await db.query("rollback to savepoint d");
     dbError(e);
   }
+  return { userId: row.user_id as string, type: row.type as AbsenceType, from: row.f as string, to: row.t as string };
 }
 
 /** Stornieren: die Person selbst (solange nicht abgelehnt/storniert), die Leitung jederzeit. */

@@ -1,7 +1,10 @@
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { AppError, firstError, requireRole } from "./service";
-import type { Rule } from "./staffing";
+import { coverage, type Rule, type StaffShift } from "./staffing";
+import { listShifts } from "./plan";
+import { teamAbsences } from "./absence";
+import { addDays } from "./time";
 
 type Db = Pool | PoolClient;
 
@@ -77,4 +80,21 @@ export async function listStaffInfo(db: Db, companyId: string): Promise<{ qualif
     springers: r.rows.filter((x) => x.sp).map((x) => x.user_id as string),
     names: new Map(r.rows.map((x) => [x.user_id as string, x.name as string])),
   };
+}
+
+/** Anzahl Lücken (Mindestbesetzung) in einer Woche; für die Meldung an die Leitung beim Veröffentlichen. */
+export async function weekGapCount(c: Db, companyId: string, monday: string): Promise<number> {
+  const rules = await listRules(c, companyId);
+  if (rules.length === 0) return 0;
+  const info = await listStaffInfo(c, companyId);
+  const shifts = await listShifts(c, companyId, monday, 7, null);
+  const away = await teamAbsences(c, companyId, monday, addDays(monday, 6));
+  const staff: StaffShift[] = shifts.map((s) => ({ userId: s.userId, start: s.startsAt, end: s.endsAt, locationId: s.locationId }));
+  let n = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(monday, i);
+    const absent = new Set(away.filter((a) => a.from <= d && a.to >= d).map((a) => a.userId));
+    for (const r of rules) n += coverage(r, d, staff, { qualified: info.qualified, absent }).gaps.length;
+  }
+  return n;
 }

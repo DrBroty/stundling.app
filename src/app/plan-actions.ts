@@ -9,7 +9,9 @@ import {
   copyWeek, createLocation, createShift, createTemplate, deleteLocation, deleteShift, deleteTemplate, listTemplates, moveShift,
   setPublished, updateShift, type ShiftInput,
 } from "@/lib/plan";
-import { createRule, deleteRule } from "@/lib/rules";
+import { createRule, deleteRule, weekGapCount } from "@/lib/rules";
+import { notify } from "@/lib/push";
+import { fmtDay } from "@/lib/time";
 import { applyPattern, createPattern, deletePattern } from "@/lib/patterns";
 import type { FormState } from "./actions";
 
@@ -97,7 +99,25 @@ export async function publishWeekAction(_: FormState, f: FormData): Promise<Form
   try {
     const user = await requireUser();
     const publish = str(f, "publish") === "1";
-    const n = await asUser(getPool(), user.id, (c) => setPublished(c, str(f, "companyId"), str(f, "woche"), 7, publish, str(f, "ort") || null));
+    const companyId = str(f, "companyId"), woche = str(f, "woche");
+    const n = await asUser(getPool(), user.id, async (c) => {
+      const users = new Set<string>();
+      const count = await setPublished(c, companyId, woche, 7, publish, str(f, "ort") || null, users);
+      if (publish && count > 0) {
+        users.delete(user.id);
+        await notify(c, companyId, [...users], "plan", {
+          title: "Dienstplan veröffentlicht", body: `Ihre Schichten ab ${fmtDay(woche)} stehen im Plan.`, url: "/app/plan", tag: `plan-${woche}`,
+        });
+        const gaps = await weekGapCount(c, companyId, woche);
+        if (gaps > 0) {
+          const leads = await c.query("select user_id from memberships where company_id = $1 and role in ('owner','manager') and user_id <> $2", [companyId, user.id]);
+          await notify(c, companyId, leads.rows.map((r) => r.user_id), "staffing", {
+            title: "Unterbesetzung im Plan", body: `Woche ab ${fmtDay(woche)}: ${gaps} ${gaps === 1 ? "Lücke" : "Lücken"} bei der Mindestbesetzung.`, url: "/app/plan?ansicht=besetzung", tag: `gaps-${woche}`,
+          });
+        }
+      }
+      return count;
+    });
     refresh();
     if (n === 0) return { ok: publish ? "Alles war schon veröffentlicht." : "Nichts zurückzunehmen." };
     return { ok: publish ? `${n} Schichten veröffentlicht. Mitarbeiter sehen sie jetzt.` : `${n} Schichten zurückgenommen (wieder Entwurf).` };

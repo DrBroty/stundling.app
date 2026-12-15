@@ -5,8 +5,10 @@ import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { AppError } from "@/lib/service";
 import {
-  cancelAbsence, createAbsence, decideAbsence, setAttest, type Attest, type AbsenceType,
+  cancelAbsence, createAbsence, decideAbsence, setAttest, TYPE_LABEL, type Attest, type AbsenceType,
 } from "@/lib/absence";
+import { notify } from "@/lib/push";
+import { fmtDay } from "@/lib/time";
 import type { FormState } from "./actions";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -41,9 +43,16 @@ export async function requestAbsenceAction(_: FormState, f: FormData): Promise<F
 export async function decideAbsenceAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) =>
-      decideAbsence(c, user.id, str(f, "companyId"), str(f, "id"), str(f, "decision") === "ja", str(f, "note")),
-    );
+    const approve = str(f, "decision") === "ja";
+    await asUser(getPool(), user.id, async (c) => {
+      const a = await decideAbsence(c, user.id, str(f, "companyId"), str(f, "id"), approve, str(f, "note"));
+      if (a.userId !== user.id) {
+        const span = a.to === a.from ? fmtDay(a.from) : `${fmtDay(a.from)} – ${fmtDay(a.to)}`;
+        await notify(c, str(f, "companyId"), [a.userId], "absence", {
+          title: approve ? "Urlaub genehmigt" : "Antrag abgelehnt", body: `${TYPE_LABEL[a.type]}, ${span}`, url: "/app/abwesenheit", tag: `absence-${str(f, "id")}`,
+        });
+      }
+    });
     refresh();
     return { ok: str(f, "decision") === "ja" ? "Genehmigt." : "Abgelehnt." };
   } catch (e) {
