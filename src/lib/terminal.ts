@@ -16,17 +16,17 @@ export const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 export const newSecret = () => randomBytes(24).toString("base64url");
 
 export type GeoMode = "off" | "hinweis" | "pflicht";
-export type Terminal = { id: string; name: string; locationId: string | null; lastSeenAt: Date | null; revoked: boolean; pairing: boolean; geoMode: GeoMode; geoSet: boolean; geoRadius: number };
+export type Terminal = { id: string; name: string; locationId: string | null; lastSeenAt: Date | null; revoked: boolean; pairing: boolean; pinEnabled: boolean; geoMode: GeoMode; geoSet: boolean; geoRadius: number };
 
 export async function listTerminals(db: Db, companyId: string): Promise<Terminal[]> {
   const r = await db.query(
-    "select id, name, location_id, last_seen_at, revoked_at, pair_expires_at, geo_mode, geo_lat is not null as geo_set, geo_radius_m from terminals where company_id=$1 order by lower(name)",
+    "select id, name, location_id, last_seen_at, revoked_at, pair_expires_at, geo_mode, pin_enabled, geo_lat is not null as geo_set, geo_radius_m from terminals where company_id=$1 order by lower(name)",
     [companyId],
   );
   return r.rows.map((x) => ({
     id: x.id, name: x.name, locationId: x.location_id, lastSeenAt: x.last_seen_at, revoked: !!x.revoked_at,
     pairing: !!x.pair_expires_at && x.pair_expires_at > new Date(),
-    geoMode: x.geo_mode, geoSet: x.geo_set, geoRadius: x.geo_radius_m,
+    pinEnabled: x.pin_enabled, geoMode: x.geo_mode, geoSet: x.geo_set, geoRadius: x.geo_radius_m,
   }));
 }
 

@@ -8,6 +8,7 @@ import { currentUser, requireUser } from "@/lib/session";
 import { AppError } from "@/lib/service";
 import { rateLimited } from "@/lib/ratelimit";
 import { createTerminal, deleteTerminal, DEVICE_COOKIE, newPairing, pairDevice, redeemAndStamp, revokeTerminal, saveTerminalGeo, type GeoMode } from "@/lib/terminal";
+import { clearPin, resetPin, setTerminalPinEnabled } from "@/lib/pin";
 import type { FormState } from "./actions";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -95,6 +96,41 @@ export async function saveTerminalGeoAction(_: FormState, f: FormData): Promise<
     await asUser(getPool(), user.id, (c) =>
       saveTerminalGeo(c, user.id, str(f, "companyId"), str(f, "id"), { mode: str(f, "mode") as GeoMode, lat, lng, radius: Math.round(Number(str(f, "radius"))) }),
     );
+    refresh();
+    return { ok: "Gespeichert." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Neue PIN erzeugen (für sich selbst oder, als Leitung, für eine Person). Die PIN erscheint nur jetzt. */
+export async function resetPinAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    const target = str(f, "userId") || user.id;
+    const pin = await asUser(getPool(), user.id, (c) => resetPin(c, user.id, str(f, "companyId"), target));
+    revalidatePath("/app", "layout");
+    return { ok: `Neue PIN: ${pin}. Sie wird nur jetzt angezeigt. Eine alte PIN gilt nicht mehr.` };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function clearPinAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await asUser(getPool(), user.id, (c) => clearPin(c, user.id, str(f, "companyId"), str(f, "userId") || user.id));
+    revalidatePath("/app", "layout");
+    return { ok: "PIN gelöscht." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function setTerminalPinAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await asUser(getPool(), user.id, (c) => setTerminalPinEnabled(c, user.id, str(f, "companyId"), str(f, "id"), f.get("on") === "on"));
     refresh();
     return { ok: "Gespeichert." };
   } catch (e) {

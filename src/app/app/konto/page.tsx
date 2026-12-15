@@ -19,6 +19,7 @@ import {
   revokeOtherSessionsAction, revokeSessionAction, setThemeAction,
 } from "../../actions";
 import { updateProfileAction } from "../../profile-actions";
+import { resetPinAction } from "../../terminal-actions";
 
 const TABS = [["profil", "Profil"], ["firmen", "Firmen"], ["sicherheit", "Sicherheit"], ["mitteilungen", "Mitteilungen"], ["darstellung", "Darstellung"], ["daten", "Daten"]] as const;
 
@@ -153,6 +154,17 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
           {sessions.length > 1 && <form action={revokeOtherSessionsAction} style={{ marginTop: ".75rem" }}><button>Alle anderen abmelden</button></form>}
         </section>
         </div>
+      )}
+      {view === "sicherheit" && memberships.length > 0 && (
+        <section className="card">
+          <h2>Stempel-PIN</h2>
+          <p className="muted hint">Wenn Ihr Betrieb am Tablet das Stempeln mit PIN erlaubt, können Sie sich hier eine sechsstellige PIN erzeugen. Sie erscheint nur einmal. Eine neue PIN macht die alte ungültig.</p>
+          {memberships.map((m) => (
+            <ActionForm key={m.companyId} action={resetPinAction} submit={`PIN für ${m.companyName} erzeugen`} quiet>
+              <input type="hidden" name="companyId" value={m.companyId} />
+            </ActionForm>
+          ))}
+        </section>
       )}
       {view === "mitteilungen" && (
         <section className="card narrowcol">

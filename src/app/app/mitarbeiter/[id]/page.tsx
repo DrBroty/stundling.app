@@ -13,6 +13,8 @@ import { fmtDay, fmtMinutes, localDay } from "@/lib/time";
 import { ActionForm } from "@/components/ActionForm";
 import { BOOKING_LABEL, listBookings } from "@/lib/balance";
 import { getPay, euro, minijobMonthLimitCents, minijobYearLimitCents } from "@/lib/pay";
+import { clearPinAction, resetPinAction } from "../../../terminal-actions";
+import { listPins } from "@/lib/pin";
 import { addBookingAction, saveEmploymentAction, savePayAction } from "../../../profile-actions";
 
 export const metadata = { title: "Mitarbeiter" };
@@ -33,11 +35,11 @@ export default async function Person({ params, searchParams }: { params: Promise
     const e = await getEmployment(c, current.companyId, id, year);
     if (!e) return undefined;
     const locs = await listLocationInfos(c, current.companyId);
-    return { current, e, locs, settings: await getSettings(c, current.companyId, id), pay: await getPay(c, current.companyId, id), bookings: await listBookings(c, current.companyId, id), konto: (await loadMonth(c, current.companyId, id, localDay(new Date()).slice(0, 7)))?.overview.balanceMin ?? 0, b: await vacationBalance(c, current.companyId, id, year) };
+    return { current, e, locs, settings: await getSettings(c, current.companyId, id), pay: await getPay(c, current.companyId, id), bookings: await listBookings(c, current.companyId, id), pinSetAt: (await listPins(c, current.companyId)).get(id) ?? null, konto: (await loadMonth(c, current.companyId, id, localDay(new Date()).slice(0, 7)))?.overview.balanceMin ?? 0, b: await vacationBalance(c, current.companyId, id, year) };
   });
   if (data === null) redirect("/app");
   if (!data) notFound();
-  const { current, e, locs, settings, b, pay, bookings, konto } = data;
+  const { current, e, locs, settings, b, pay, bookings, konto, pinSetAt } = data;
   const cid = current.companyId;
   const addr = [e.street, [e.zip, e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   return (
@@ -121,6 +123,19 @@ export default async function Person({ params, searchParams }: { params: Promise
             <label htmlFor="b-note">Notiz (bei Korrektur Pflicht)</label>
             <input id="b-note" name="note" maxLength={300} />
           </ActionForm>
+        </section>
+
+        <section className="card">
+          <h2>Stempel-PIN</h2>
+          <p className="muted hint">Für das Stempeln am Tablet ohne Smartphone (nur, wenn das Terminal PIN erlaubt). {pinSetAt ? `PIN gesetzt am ${fmtDay(localDay(pinSetAt))}.` : "Noch keine PIN."} Die PIN ist sechsstellig, wird zufällig vergeben und erscheint nur einmal. Bitte persönlich übergeben.</p>
+          <ActionForm action={resetPinAction} submit={pinSetAt ? "Neue PIN erzeugen" : "PIN erzeugen"}>
+            <input type="hidden" name="companyId" value={cid} /><input type="hidden" name="userId" value={e.userId} />
+          </ActionForm>
+          {pinSetAt && (
+            <ActionForm action={clearPinAction} submit="PIN löschen" quiet>
+              <input type="hidden" name="companyId" value={cid} /><input type="hidden" name="userId" value={e.userId} />
+            </ActionForm>
+          )}
         </section>
 
         <section className="card">

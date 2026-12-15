@@ -7,12 +7,15 @@ type Done = { userName: string; action: "start" | "stop"; at: string };
 const time = (iso: string) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
 /** Vollbild für das Tablet: QR-Code mit Timer. Jeder Code gilt einmal und 2 Minuten. */
-export function TerminalScreen({ name, company }: { name: string; company: string }) {
+export function TerminalScreen({ name, company, pin }: { name: string; company: string; pin: boolean }) {
   const [code, setCode] = useState<Code | null>(null);
   const [left, setLeft] = useState(0);
   const [done, setDone] = useState<Done | null>(null);
   const [error, setError] = useState("");
   const [clock, setClock] = useState("");
+  const [pinMode, setPinMode] = useState(false);
+  const [digits, setDigits] = useState("");
+  const [pinError, setPinError] = useState("");
   const current = useRef<Code | null>(null);
   const busy = useRef(false);
 
@@ -71,6 +74,30 @@ export function TerminalScreen({ name, company }: { name: string; company: strin
     return () => clearTimeout(t);
   }, [done, fresh]);
 
+  // Ohne Eingabe nach 30 Sekunden zurück zum QR-Code
+  const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const arm = () => {
+    if (idle.current) clearTimeout(idle.current);
+    idle.current = setTimeout(() => { setPinMode(false); setDigits(""); setPinError(""); }, 30_000);
+  };
+
+  const press = async (d: string) => {
+    arm();
+    const next = (digits + d).slice(0, 6);
+    setDigits(next);
+    setPinError("");
+    if (next.length < 6) return;
+    try {
+      const r = await fetch("/api/terminal/pin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: next }) });
+      const j = (await r.json()) as { userName?: string; action?: "start" | "stop"; at?: string; error?: string };
+      if (r.ok && j.userName && j.action) {
+        setDone({ userName: j.userName, action: j.action, at: j.at ?? new Date().toISOString() });
+        setPinMode(false);
+      } else setPinError(j.error ?? "Das hat nicht geklappt");
+    } catch { setPinError("Keine Verbindung"); }
+    setDigits("");
+  };
+
   const mm = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   return (
     <main className="terminal">
@@ -83,6 +110,18 @@ export function TerminalScreen({ name, company }: { name: string; company: strin
           <h1>{done.userName}</h1>
           <p>{done.action === "start" ? "Eingestempelt" : "Ausgestempelt"} um {time(done.at)} Uhr</p>
         </section>
+      ) : pinMode ? (
+        <section className="terminal-body">
+          <h1>PIN eingeben</h1>
+          <output className="terminal-pin" aria-live="polite">{"●".repeat(digits.length)}{"○".repeat(6 - digits.length)}</output>
+          <div className="terminal-keys">
+            {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => <button key={d} type="button" onClick={() => press(d)}>{d}</button>)}
+            <button type="button" onClick={() => { setDigits(""); setPinError(""); }} aria-label="Eingabe löschen">C</button>
+            <button type="button" onClick={() => press("0")}>0</button>
+            <button type="button" onClick={() => { setPinMode(false); setDigits(""); setPinError(""); }}>QR</button>
+          </div>
+          {pinError && <p className="error" role="alert">{pinError}</p>}
+        </section>
       ) : (
         <section className="terminal-body">
           <h1>Zum Stempeln scannen</h1>
@@ -91,6 +130,7 @@ export function TerminalScreen({ name, company }: { name: string; company: strin
           <p className="terminal-timer" aria-live="off">Gültig noch <strong>{code ? mm : "–"}</strong></p>
           <div className="terminal-bar" aria-hidden="true"><span style={{ width: `${code ? Math.min(100, (left / 120) * 100) : 0}%` }} /></div>
           {error && <p className="error" role="alert">{error}</p>}
+          {pin && <button type="button" className="terminal-pin-link" onClick={() => { setPinMode(true); arm(); }}>Kein Smartphone? Mit PIN stempeln</button>}
         </section>
       )}
     </main>
