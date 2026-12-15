@@ -5,6 +5,9 @@ import { registerOwner, createInvitation, acceptInvitationNewUser } from "../src
 import { asUser } from "../src/lib/db";
 import type { Role } from "../src/lib/roles";
 
+// Zufälliger Testschlüssel je Lauf (nie ein fester Schlüssel im Code).
+process.env.DATA_KEY ??= randomBytes(32).toString("base64");
+
 const base = process.env.TEST_DB_BASE ?? "postgres://stundling:stundling@localhost:5432";
 const dbName = process.env.TEST_DB_NAME ?? "stundling_test";
 

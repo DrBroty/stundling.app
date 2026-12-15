@@ -11,7 +11,7 @@ Server holt `live` (Timer, jede Minute, per Deploy-Key) → Sicherung → Migrat
 2. `curl -fsSL https://raw.githubusercontent.com/DrBroty/stundling.app/main/deploy/einrichten.sh | sh`
    Es zeigt einen öffentlichen Schlüssel. Bei GitHub unter *Settings → Deploy keys* eintragen, **ohne** Schreibrecht.
 3. Das Skript noch einmal starten (klont nach `/opt/stundling`, legt `.env` an, aktiviert den Timer).
-4. In `/opt/stundling/.env` `EMAIL_SMTP_URL` eintragen.
+4. In `/opt/stundling/.env` `EMAIL_SMTP_URL` eintragen. `DATA_KEY` wird angelegt, getrennt sichern ([VERSCHLUESSELUNG.md](VERSCHLUESSELUNG.md)).
 5. Erster Deploy von Hand: `sh /opt/stundling/deploy/update.sh`. Danach läuft alles automatisch.
 
 ## Befehle
