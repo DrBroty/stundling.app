@@ -36,6 +36,9 @@ if [ ! -f .env ]; then
   cat > .env <<EOT
 POSTGRES_PASSWORD=$(zufall)
 APP_DB_PASSWORD=$(zufall)
+# Schlüssel für sensible Felder. SICHERN (getrennt vom Server), ohne ihn sind die Daten unlesbar.
+DATA_KEY=$(head -c 32 /dev/urandom | base64)
+DATA_KEY_VERSION=1
 APP_URL=https://mein.stundling.app
 APP_HOST=mein.stundling.app
 WEB_HOST=stundling.app

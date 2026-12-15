@@ -43,9 +43,11 @@ describe("Persönliche Daten", () => {
     const other = await makeCompany("B");
     expect(await as(other.userId, (c) => getEmployment(c, cid, e.userId, 2027))).toBeNull();
     // Fremde Änderung: RLS lässt 0 Zeilen zu, die Daten bleiben
-    await as(m.userId, (c) => c.query("update users set street='Hack' where id=$1", [e.userId]));
-    await as(other.userId, (c) => c.query("update users set street='Hack' where id=$1", [e.userId]));
-    expect((await admin.query("select street from users where id=$1", [e.userId])).rows[0].street).toBe("Weg 1");
+    const before = (await admin.query("select pii_enc from users where id=$1", [e.userId])).rows[0].pii_enc;
+    await as(m.userId, (c) => c.query("update users set pii_enc='Hack' where id=$1", [e.userId]));
+    await as(other.userId, (c) => c.query("update users set pii_enc='Hack' where id=$1", [e.userId]));
+    expect((await admin.query("select pii_enc from users where id=$1", [e.userId])).rows[0].pii_enc).toBe(before);
+    expect(await as(e.userId, (c) => getProfile(c, e.userId))).toMatchObject({ street: "Weg 1" });
   });
 
   it("Konto löschen entfernt auch Anschrift, Telefon, Geburtstag; Export enthält sie vorher", async () => {

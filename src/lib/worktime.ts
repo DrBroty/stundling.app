@@ -1,3 +1,4 @@
+import { loadPii } from "./pii";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { AppError } from "./service";
@@ -420,8 +421,7 @@ export async function monthChecks(c: Db, companyId: string, userId: string, rang
   const segs: Seg[] = window.filter((e) => e.endedAt).map((e) => ({ start: e.startedAt, end: e.endedAt!, breakSeconds: e.breakSeconds }));
   const hr = (await holidayBook(c, companyId)).of(userId);
   const hol = holidaysBetween(addDays(range.first, -2), range.last, hr.state, hr.extras);
-  const b = await c.query("select birthday::text as b from users where id=$1", [userId]);
-  const findings = checkRules({ segs, holidays: hol, birthday: b.rows[0]?.b ?? null, from: range.first, to: range.last });
+  const findings = checkRules({ segs, holidays: hol, birthday: (await loadPii(c, userId))?.birthday ?? null, from: range.first, to: range.last });
   const surcharge = surchargeMinutes(segs.filter((x) => localDay(x.start) >= range.first && localDay(x.start) <= range.last), hol);
   return { findings, surcharge };
 }

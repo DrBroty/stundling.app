@@ -1,3 +1,4 @@
+import { openPii } from "./pii";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { setCarryover } from "./absence";
@@ -15,7 +16,7 @@ export type Employment = Member & {
 /** Stammdaten einer Person für Leitung/Inhaber (RLS: nur Mitglieder der eigenen Firma sind sichtbar). */
 export async function getEmployment(db: Db, companyId: string, userId: string, year: number): Promise<Employment | null> {
   const r = await db.query(
-    `select u.id as "userId", u.name, u.email, m.role, u.street, u.zip, u.city, u.phone, u.birthday::text as birthday,
+    `select u.id as "userId", u.name, u.email, m.role, u.pii_enc, u.street, u.zip, u.city, u.phone, u.birthday::text as birthday,
             coalesce(s.weekly_minutes, 2400) as weekly, coalesce(s.vacation_days, 30) as vac, coalesce(s.balance_start_minutes, 0) as bal,
             s.start_date::text as start_day, coalesce(s.personnel_no, '') as pno, coalesce(s.job_title, '') as job, s.entry_date::text as entry,
             coalesce(c.days, 0) as carry, coalesce(s.qualification, '') as qual, coalesce(s.springer, false) as spr, s.location_id as loc
@@ -28,7 +29,7 @@ export async function getEmployment(db: Db, companyId: string, userId: string, y
   const x = r.rows[0];
   if (!x) return null;
   return {
-    userId: x.userId, name: x.name, email: x.email, role: x.role, street: x.street, zip: x.zip, city: x.city, phone: x.phone, birthday: x.birthday,
+    userId: x.userId, name: x.name, email: x.email, role: x.role, ...openPii(userId, x),
     weeklyMinutes: x.weekly, vacationDays: Number(x.vac), carryover: Number(x.carry), balanceStartMinutes: x.bal, startDay: x.start_day,
     personnelNo: x.pno, jobTitle: x.job, entryDate: x.entry, qualification: x.qual, springer: x.spr, locationId: x.loc ?? null,
   };
