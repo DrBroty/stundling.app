@@ -21,7 +21,7 @@ export function AppNav({ lead, firma }: { lead: boolean; firma?: boolean }) {
     { href: "/app/kalender", label: "Kalender", icon: "calendar", match: (p) => p.startsWith("/app/kalender") || p.startsWith("/app/zeit/monat") },
     { href: "/app/plan", label: "Dienstplan", icon: "plan", match: (p) => p.startsWith("/app/plan") },
     { href: "/app/abwesenheit", label: "Urlaub", icon: "palm", match: (p) => p.startsWith("/app/abwesenheit"), more: true },
-    ...(lead ? [{ href: "/app/zeit/team", label: "Team", icon: "team" as const, match: (p: string) => p.startsWith("/app/zeit/team") || p.startsWith("/app/mitarbeiter"), more: true }] : []),
+    ...(lead ? [{ href: "/app/team", label: "Team", icon: "team" as const, match: (p: string) => p.startsWith("/app/team") || p.startsWith("/app/zeit/team") || p.startsWith("/app/zeit/kosten") || p.startsWith("/app/mitarbeiter"), more: true }] : []),
     ...(firma ? [{ href: "/app/firma?ansicht=terminals", label: "Terminal", icon: "monitor" as const, match: (p: string) => p.startsWith("/app/firma") && terminals, more: true }] : []),
     { href: "/app/einstellungen", label: "Einstellungen", icon: "gear", match: (p) => p.startsWith("/app/einstellungen") || p.startsWith("/app/konto") || (p.startsWith("/app/firma") && !terminals), more: true },
   ];

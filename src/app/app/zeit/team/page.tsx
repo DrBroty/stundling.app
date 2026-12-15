@@ -7,7 +7,7 @@ import { loadMonth, type MonthData } from "@/lib/worktime";
 import { fmtMinutes, localDay, MONTH_NAMES, monthRange, shiftMonth } from "@/lib/time";
 import { ActionForm } from "@/components/ActionForm";
 import { approveMonthAction } from "../../../zeit-actions";
-import { ZeitNav } from "../nav";
+import { TeamTabs } from "@/components/TeamTabs";
 
 export const metadata = { title: "Team" };
 export const dynamic = "force-dynamic";
@@ -37,7 +37,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <h1>Team</h1>
-      <ZeitNav active="team" companyId={current.companyId} lead />
+      <TeamTabs active="freigabe" companyId={current.companyId} month={month} />
       <div className="row between" style={{ marginBottom: "1rem" }}>
         <Link className="btn small" href={q(shiftMonth(month, -1))}>← Zurück</Link>
         <strong>{MONTH_NAMES[mm - 1]} {y}</strong>

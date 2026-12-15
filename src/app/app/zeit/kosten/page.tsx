@@ -9,7 +9,7 @@ import { euro, getRules, minijobMonthLimitCents } from "@/lib/pay";
 import { fmtMinutes, localDay, MONTH_NAMES, monthRange, shiftMonth } from "@/lib/time";
 import { ActionForm } from "@/components/ActionForm";
 import { saveRulesAction } from "../../../profile-actions";
-import { ZeitNav } from "../nav";
+import { TeamTabs } from "@/components/TeamTabs";
 
 export const metadata = { title: "Personalkosten" };
 export const dynamic = "force-dynamic";
@@ -38,7 +38,7 @@ export default async function KostenPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <h1>Personalkosten</h1>
-      <ZeitNav active="kosten" companyId={cid} lead />
+      <TeamTabs active="kosten" companyId={current.companyId} month={month} />
       <div className="row between" style={{ marginBottom: "1rem" }}>
         <Link className="btn small" href={q(shiftMonth(month, -1))}>← Zurück</Link>
         <strong>{MONTH_NAMES[mm - 1]} {y}</strong>
