@@ -21,3 +21,11 @@ Sicherheit: Code zufällig (192 Bit), nur als Hash gespeichert, einmal einlösba
 - Gespeichert wird nur ein HMAC (Schlüssel `PIN_KEY`, sonst `DATA_KEY`; Schlüsselwechsel macht alle PINs ungültig). Die App kann den Hash nicht lesen.
 - Schutz vor Raten: 5 Fehlversuche sperren das Terminal 15 Minuten für PINs (auch für richtige), zusätzlich Ratenbegrenzung. Der QR-Code geht weiter.
 - Ehrlich: Eine PIN ist schwächer als der QR-Code mit Login (Zuschauen, Weitergeben). Die Zeit setzt trotzdem der Server, `device_id` = `terminal:<id>`.
+
+## Eigene Adresse (0.0.16.0)
+
+Die Stempeluhr läuft unter `terminal.stundling.app` (gleicher Container wie die App, Host-Regeln in `src/lib/hosts.ts`, `src/proxy.ts`).
+- Der Geräteschlüssel (Cookie) gilt nur dort. Auf der Terminal-Adresse gibt es keine Personen-Anmeldung, nur `/terminal`, `/terminal/koppeln/…` und `/api/terminal/…`. Alles andere antwortet 404.
+- Koppel-Links zeigen auf die Terminal-Adresse. Der QR-Code zeigt weiter auf `mein.stundling.app/s/<code>` (Mitarbeiter melden sich dort an).
+- **Bestehende Tablets müssen einmal neu gekoppelt werden** (Firma → Terminals → neuer Koppel-Link), weil der alte Cookie nur auf `mein.` galt.
+- `/terminal` auf `mein.` und `stundling.app` leitet zur Terminal-Adresse weiter.

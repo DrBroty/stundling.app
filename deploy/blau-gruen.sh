@@ -111,7 +111,40 @@ umschalten() {
   fi
 }
 
+# ---- Demo (demo.stundling.app): eigener Postgres, eigene Schlüssel. Ein Fehler hier stoppt nie das Deploy. ----
+zufall() { head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32; }
+
+demo_geheimnisse() {
+  for name in DEMO_POSTGRES_PASSWORD DEMO_APP_DB_PASSWORD; do
+    grep -q "^$name=" ../.env || echo "$name=$(zufall)" >> ../.env
+  done
+  grep -q "^DEMO_DATA_KEY=" ../.env || echo "DEMO_DATA_KEY=$(head -c 32 /dev/urandom | base64)" >> ../.env
+  set -a; . ../.env; set +a
+}
+
+demo_timer_installieren() {
+  geaendert=0
+  for f in stundling-demo-reset.service stundling-demo-reset.timer; do
+    cmp -s "systemd/$f" "/etc/systemd/system/$f" 2>/dev/null || { cp "systemd/$f" /etc/systemd/system/ && geaendert=1; }
+  done
+  if [ "$geaendert" = 1 ]; then systemctl daemon-reload; fi
+  systemctl enable --now stundling-demo-reset.timer >/dev/null 2>&1 || true
+}
+
+# $1 = Farbe, deren Image die Demo bekommt
+demo_aktualisieren() {
+  log "Demo: Daten zurücksetzen und neue Version starten"
+  demo_geheimnisse || return 1
+  docker tag "stundling-app:$1" stundling-app:demo || return 1
+  dc up -d --wait postgres-demo || return 1
+  dc build demo-seed || return 1
+  timeout --foreground -k 10 300 docker compose run --rm -T demo-seed </dev/null || return 1
+  dc up -d --no-build --wait --force-recreate app-demo || return 1
+  demo_timer_installieren
+}
+
 bauen() {
+  demo_geheimnisse || true   # Demo-Schlüssel anlegen, bevor Compose die Datei liest
   alt="$(aktive_farbe)"
   if [ "$alt" = blau ]; then neu=gruen; else neu=blau; fi
   log "Online: $alt. Neue Version kommt nach: $neu"
@@ -141,6 +174,8 @@ bauen() {
   dc up -d --no-build --force-recreate "app-$neu"
   commit="$GIT_SHA"; [ "$commit" = unknown ] && commit=""
   umschalten "$alt" "$neu" "$commit"
+
+  demo_aktualisieren "$neu" || log "Hinweis: Die Demo konnte nicht aktualisiert werden. Die App ist trotzdem online (Log: docker compose logs app-demo demo-seed)."
 
   docker builder prune -af --filter until=1h >/dev/null 2>&1 || true
   docker image prune -f >/dev/null 2>&1 || true

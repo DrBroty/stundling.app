@@ -24,3 +24,17 @@ www.{$WEB_HOST} {
 	encode zstd gzip
 	reverse_proxy support:3300
 }
+
+# Tablet-Stempeluhr: gleicher Container wie die App, aber eigene Adresse (eigener Cookie, nur /terminal, siehe src/lib/hosts.ts).
+{$TERMINAL_HOST:terminal.stundling.app} {
+	encode zstd gzip
+	header X-Robots-Tag "noindex, nofollow"
+	import app_ziel
+}
+
+# Demo: eigener Container mit eigener Datenbank (app-demo + postgres-demo). Läuft er nicht, antwortet Caddy mit 502.
+{$DEMO_HOST:demo.stundling.app} {
+	encode zstd gzip
+	header X-Robots-Tag "noindex, nofollow"
+	reverse_proxy app-demo:3000
+}

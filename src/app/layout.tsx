@@ -4,7 +4,9 @@ import Link from "next/link";
 import "./globals.css";
 import { RegisterSW } from "@/components/RegisterSW";
 import { currentUser } from "@/lib/session";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { isDemoMode, urls, zoneOf } from "@/lib/hosts";
+import "./demo/demo.css";
 import { logoutAction, themeAction } from "./actions";
 import splashDevices from "../../scripts/splash-devices.json";
 
@@ -37,7 +39,20 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const zone = zoneOf((await headers()).get("host"));
+  if (zone === "terminal") {
+    // Stempeluhr: Vollbild ohne Kopf und Fuß, keine Personen-Anmeldung auf dieser Adresse
+    return (
+      <html lang="de" data-theme="light">
+        <body className="terminal-host">
+          <main id="inhalt" className="terminal-main">{children}</main>
+          <RegisterSW />
+        </body>
+      </html>
+    );
+  }
   const user = await currentUser();
+  const u = urls();
   const t = (await cookies()).get("theme")?.value;
   const theme = t === "light" || t === "dark" ? t : "auto";
   const label = { auto: "Automatisch (Gerät)", light: "Hell", dark: "Dunkel" }[theme];
@@ -46,6 +61,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <header className="top">
           <Link href="/" className="brand"><Image src="/icon.svg" alt="" width={32} height={32} unoptimized />Stundling</Link>
+          {isDemoMode() && <span className="demo-tag" title="Erfundene Daten, jede Nacht zurückgesetzt">Demo</span>}
           <nav className="row" aria-label="Hauptmenü">
             <form action={themeAction}>
               <button className="small ghost theme-btn" title={`Darstellung: ${label}. Klicken zum Wechseln.`} aria-label={`Darstellung: ${label}. Wechseln.`}>
@@ -63,8 +79,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </>
             ) : (
               <>
-                <Link className="btn small ghost hide-m" href="/#funktionen">Funktionen</Link>
-                <Link className="btn small ghost hide-m" href="/demo">Demo</Link>
+                <Link className="btn small ghost hide-m" href={`${u.web}/#funktionen`}>Funktionen</Link>
+                <a className="btn small ghost hide-m" href={u.demo}>Demo</a>
                 <Link className="btn small ghost hide-m" href="/support">Support</Link>
                 <Link className="btn small ghost" href="/login">Anmelden</Link>
                 <Link className="btn small primary hide-s" href="/register">Firma anlegen</Link>

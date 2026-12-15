@@ -8,6 +8,10 @@ x-app: &app
   environment:
     DATABASE_URL: postgres://stundling_app:${APP_DB_PASSWORD}@postgres:5432/stundling
     GIT_SHA: ${GIT_SHA:-unknown}
+    TERMINAL_HOST: ${TERMINAL_HOST:-terminal.stundling.app}
+    DEMO_HOST: ${DEMO_HOST:-demo.stundling.app}
+    WEB_HOST: ${WEB_HOST:-stundling.app}
+    APP_HOST: ${APP_HOST:-mein.stundling.app}
   depends_on:
     postgres: { condition: service_healthy }
   healthcheck:
@@ -53,6 +57,57 @@ services:
     image: stundling-app:gruen
     build: { context: .., target: app, args: { GIT_SHA: "${GIT_SHA:-unknown}" } }
 
+  # ---- Demo (demo.stundling.app): eigener Postgres, eigener Schlüssel, KEINE Verbindung zu den Kundendaten ----
+  # Kein env_file: der Demo-Container bekommt weder Mail-, Stripe- noch Produktionsschlüssel.
+  postgres-demo:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: stundling
+      POSTGRES_PASSWORD: ${DEMO_POSTGRES_PASSWORD}
+      POSTGRES_DB: stundling_demo
+    volumes:
+      - pgdata-demo:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stundling -d stundling_demo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  demo-seed:
+    profiles: ["tools"]
+    image: stundling-demo-seed:latest
+    build: { context: .., target: demo }
+    environment:
+      DEMO_MODE: "1"
+      DATA_KEY: ${DEMO_DATA_KEY}
+      DATA_KEY_VERSION: "1"
+      APP_DB_PASSWORD: ${DEMO_APP_DB_PASSWORD}
+      DATABASE_MIGRATE_URL: postgres://stundling:${DEMO_POSTGRES_PASSWORD}@postgres-demo:5432/stundling_demo
+      DATABASE_URL: postgres://stundling_app:${DEMO_APP_DB_PASSWORD}@postgres-demo:5432/stundling_demo
+    depends_on:
+      postgres-demo: { condition: service_healthy }
+
+  app-demo:
+    image: stundling-app:demo
+    restart: unless-stopped
+    environment:
+      DEMO_MODE: "1"
+      DATA_KEY: ${DEMO_DATA_KEY}
+      DATA_KEY_VERSION: "1"
+      DATABASE_URL: postgres://stundling_app:${DEMO_APP_DB_PASSWORD}@postgres-demo:5432/stundling_demo
+      APP_URL: https://${APP_HOST:-mein.stundling.app}
+      DEMO_URL: https://${DEMO_HOST:-demo.stundling.app}
+      WEB_URL: https://${WEB_HOST:-stundling.app}
+      GIT_SHA: ${GIT_SHA:-unknown}
+    depends_on:
+      postgres-demo: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   caddy:
     image: caddy:2
     restart: unless-stopped
@@ -63,6 +118,8 @@ services:
     environment:
       APP_HOST: ${APP_HOST:-mein.stundling.app}
       WEB_HOST: ${WEB_HOST:-stundling.app}
+      TERMINAL_HOST: ${TERMINAL_HOST:-terminal.stundling.app}
+      DEMO_HOST: ${DEMO_HOST:-demo.stundling.app}
     volumes:
       - ./caddy:/etc/caddy:ro   # Ordner (nicht Datei), damit Änderungen von aktiv.caddy ankommen
       - caddy_data:/data
@@ -70,5 +127,6 @@ services:
 
 volumes:
   pgdata:
+  pgdata-demo:
   caddy_data:
   caddy_config:
