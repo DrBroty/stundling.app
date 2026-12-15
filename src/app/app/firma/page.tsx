@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { ROLE_LABEL } from "@/lib/roles";
+import { canChangeRole, canInvite, canRemove, ROLE_LABEL, type Role } from "@/lib/roles";
 import { getMemberships, listInvitations, listMembers } from "@/lib/service";
 import { getCompany, listHolidayOptions, listLocationInfos, STATES } from "@/lib/company";
 import { EXTRA_DAYS } from "@/lib/holidays";
 import { ActionForm } from "@/components/ActionForm";
+import { changeRoleAction, inviteAction, removeMemberAction, revokeInviteAction } from "../../actions";
 import {
   addLocationAction, createCompanyAction, deleteCompanyAction, leaveCompanyAction, transferOwnershipAction,
   setHolidayOptionsAction, updateCompanyAction, updateLocationAction,
@@ -14,9 +15,9 @@ import {
 export const metadata = { title: "Firma" };
 export const dynamic = "force-dynamic";
 
-export default async function Firma({ searchParams }: { searchParams: Promise<{ firma?: string }> }) {
+export default async function Firma({ searchParams }: { searchParams: Promise<{ firma?: string; ansicht?: string }> }) {
   const user = await requireUser();
-  const { firma } = await searchParams;
+  const { firma, ansicht } = await searchParams;
   const data = await asUser(getPool(), user.id, async (c) => {
     const memberships = await getMemberships(c, user.id);
     const current = memberships.find((m) => m.companyId === firma) ?? memberships[0];
@@ -49,6 +50,8 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
   const owner = current.role === "owner";
   const lead = current.role !== "employee";
   const others = members.filter((m) => m.userId !== user.id);
+  const tabs = [["allgemein", "Allgemein"], ["standorte", "Standorte"], ["feiertage", "Feiertage"], ...(lead ? [["team", "Team"]] : []), ...(owner ? [["abo", "Abo"]] : []), ["beenden", "Beenden"]] as const;
+  const view = tabs.some(([k]) => k === ansicht) ? ansicht! : "allgemein";
   return (
     <>
       <h1>{company.name}</h1>
@@ -60,7 +63,11 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
           ))}
         </nav>
       )}
-      <div className="grid">
+      <nav className="subtabs" aria-label="Firma Bereiche">
+        {tabs.map(([k, label]) => <Link key={k} href={`/app/firma?firma=${company.id}${k === "allgemein" ? "" : `&ansicht=${k}`}`} aria-current={view === k}>{label}</Link>)}
+      </nav>
+      {view === "allgemein" && (
+        <div className="grid">
         <section className="card">
           <h2>Firmendaten</h2>
           {owner ? (
@@ -91,6 +98,10 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
           )}
         </section>
 
+        </div>
+      )}
+      {view === "standorte" && (
+        <div className="grid">
         <section className="card">
           <h2>Standorte</h2>
           {locations.length === 0 && <p className="muted">Noch kein Standort.</p>}
@@ -137,6 +148,10 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
           )}
         </section>
 
+        </div>
+      )}
+      {view === "feiertage" && (
+        <div className="grid">
         <section className="card">
           <h2>Feiertage</h2>
           <p className="muted">Die gesetzlichen Feiertage richten sich nach dem Bundesland des Standorts der Person. Ohne Standort gilt das Bundesland der Firma{company.state ? ` (${STATES[company.state]})` : ", hier noch nicht angegeben, es gelten dann nur bundesweite Feiertage"}.</p>
@@ -155,18 +170,81 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
           )}
         </section>
 
-        {lead && (
+        </div>
+      )}
+      {view === "team" && (
+        <div className="grid">
+        {(
           <section className="card">
-            <h2>Team</h2>
-            <p className="muted">{members.length} {members.length === 1 ? "Mitglied" : "Mitglieder"}{invites.length > 0 && `, ${invites.length} offene ${invites.length === 1 ? "Einladung" : "Einladungen"}`}.</p>
-            <div className="row">
-              <Link className="btn" href={`/app/mitarbeiter?firma=${company.id}`}>Mitarbeiter, Stunden und Urlaub</Link>
-              <Link className="btn" href={`/app/zeit/team?firma=${company.id}`}>Einladungen und Rollen</Link>
-              {owner && <Link className="btn" href={`/abo?firma=${company.id}`}>Abo und Rechnungen</Link>}
-            </div>
+            <h2>Mitglieder</h2>
+            <ul className="list">
+              {members.map((m) => (
+                <li key={m.userId} className="row between">
+                  <span>{m.name}<br /><span className="muted">{m.email}</span></span>
+                  <span className="row">
+                    {canChangeRole(current.role) ? (
+                      <form action={changeRoleAction} className="row">
+                        <input type="hidden" name="companyId" value={current.companyId} />
+                        <input type="hidden" name="userId" value={m.userId} />
+                        <select name="role" defaultValue={m.role} aria-label={`Rolle von ${m.name}`}>
+                          {(["owner", "manager", "employee"] as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                        </select>
+                        <button className="small">Ändern</button>
+                      </form>
+                    ) : <span className="badge">{ROLE_LABEL[m.role]}</span>}
+                    {m.userId !== user.id && canRemove(current.role, m.role) && (
+                      <form action={removeMemberAction}>
+                        <input type="hidden" name="companyId" value={current.companyId} />
+                        <input type="hidden" name="userId" value={m.userId} />
+                        <button className="small danger">Entfernen</button>
+                      </form>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 
+        {canInvite(current.role, "employee") && (
+          <section className="card">
+            <h2>Person einladen</h2>
+            <ActionForm action={inviteAction} submit="Einladung erstellen">
+              <input type="hidden" name="companyId" value={current.companyId} />
+              <label htmlFor="inv-email">E-Mail</label>
+              <input id="inv-email" name="email" type="email" required />
+              <label htmlFor="inv-role">Rolle</label>
+              <select id="inv-role" name="role" defaultValue="employee">
+                <option value="employee">{ROLE_LABEL.employee}</option>
+                {canInvite(current.role, "manager") && <option value="manager">{ROLE_LABEL.manager}</option>}
+              </select>
+            </ActionForm>
+            <p className="muted">E-Mail-Versand folgt. Bis dahin den Link selbst weitergeben (7 Tage gültig).</p>
+            {invites.length > 0 && (
+              <>
+                <h2 style={{ marginTop: "1rem" }}>Offene Einladungen</h2>
+                <ul className="list">
+                  {invites.map((i) => (
+                    <li key={i.id} className="row between">
+                      <span>{i.email} <span className="badge">{ROLE_LABEL[i.role]}</span></span>
+                      <form action={revokeInviteAction}>
+                        <input type="hidden" name="companyId" value={current.companyId} />
+                        <input type="hidden" name="id" value={i.id} />
+                        <button className="small danger">Zurückziehen</button>
+                      </form>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+        )}
+
+        <section className="card">
+          <h2>Mitarbeiter, Stunden und Urlaub</h2>
+          <p className="muted">Stammdaten, Wochenstunden und Urlaubstage je Person.</p>
+          <div className="row"><Link className="btn" href={`/app/mitarbeiter?firma=${company.id}`}>Mitarbeiter öffnen</Link></div>
+        </section>
         {owner && others.length > 0 && (
           <section className="card">
             <h2>Inhaberschaft übergeben</h2>
@@ -182,6 +260,21 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
           </section>
         )}
 
+        </div>
+      )}
+      {view === "abo" && (
+        <div className="grid">
+        {owner && (
+          <section className="card">
+            <h2>Abo und Rechnungen</h2>
+            <p className="muted">Tarif, Testphase und Rechnungen der Firma.</p>
+            <div className="row"><Link className="btn primary" href={`/abo?firma=${company.id}`}>Zum Abo</Link></div>
+          </section>
+        )}
+        </div>
+      )}
+      {view === "beenden" && (
+        <div className="grid">
         <section className="card">
           <h2>Firma verlassen</h2>
           <p className="muted">Ihre erfassten Zeiten bleiben bei der Firma. Sie sehen die Firma danach nicht mehr. Als einziger Inhaber müssen Sie die Firma erst übergeben.</p>
@@ -204,15 +297,8 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
           </section>
         )}
 
-        <section className="card">
-          <h2>Weitere Firma anlegen</h2>
-          <p className="muted">Sie werden Inhaber der neuen Firma. Ihre Konto-Daten bleiben gleich.</p>
-          <ActionForm action={createCompanyAction} submit="Firma anlegen">
-            <label htmlFor="newname">Firmenname</label>
-            <input id="newname" name="name" maxLength={120} required />
-          </ActionForm>
-        </section>
-      </div>
+        </div>
+      )}
     </>
   );
 }

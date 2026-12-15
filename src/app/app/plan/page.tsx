@@ -14,6 +14,8 @@ import {
 import { ZeitNav } from "../zeit/nav";
 import { coverage, freeSpringers, requiredStaff, type StaffShift } from "@/lib/staffing";
 import { listRules, listStaffInfo } from "@/lib/rules";
+import { closedBy, KIND_LABEL, listClosures } from "@/lib/closures";
+import { createClosureAction, deleteClosureAction } from "../../plan-actions";
 import { teamAbsences } from "@/lib/absence";
 import { applyPatternAction, createPatternAction, createRuleAction, deletePatternAction, deleteRuleAction } from "../../plan-actions";
 import { listPatterns, patternLabel } from "@/lib/patterns";
@@ -52,6 +54,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           info: await listStaffInfo(c, current.companyId),
           shifts: ort ? await listShifts(c, current.companyId, monday, 7, null) : shifts,
           away: await teamAbsences(c, current.companyId, monday, addDays(monday, 6)),
+          closures: await listClosures(c, current.companyId, addDays(monday, -7), addDays(monday, 120)),
         }
       : null;
     const modelle = lead && sp.ansicht === "modelle" ? await listPatterns(c, current.companyId) : [];
@@ -313,10 +316,11 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       })()}
 
       {view === "besetzung" && besetzung && (() => {
-        const { rules, info, away } = besetzung;
+        const { rules, info, away, closures } = besetzung;
+        const closed = (loc: string | null, day: string) => closedBy(closures, loc, day)?.name ?? null;
         const staff: StaffShift[] = besetzung.shifts.map((s) => ({ userId: s.userId, start: s.startsAt, end: s.endsAt, locationId: s.locationId }));
         const absentOn = (d: string) => new Set(away.filter((a) => a.from <= d && a.to >= d).map((a) => a.userId));
-        const cells = rules.map((r) => ({ r, days: days.map((d) => ({ d, c: coverage(r, d.day, staff, { qualified: info.qualified, absent: absentOn(d.day) }) })) }));
+        const cells = rules.map((r) => ({ r, days: days.map((d) => ({ d, c: coverage(r, d.day, staff, { qualified: info.qualified, absent: absentOn(d.day), closed }) })) }));
         const problems = cells.flatMap(({ r, days: ds }) => ds.flatMap(({ d, c }) => c.gaps.map((g) => ({ r, d, g }))));
         return (
           <>
@@ -337,7 +341,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                         <tr key={r.id}>
                           <td><strong>{r.name}</strong><br /><span className="muted">{r.children} Kinder, 1:{String(r.ratio).replace(".", ",")} · {r.from}–{r.to}{r.locationId && locName.get(r.locationId) ? ` · ${locName.get(r.locationId)}` : ""}</span></td>
                           {ds.map(({ d, c }) => (
-                            <td key={d.day}>{!c.applies ? <span className="muted">–</span> : c.ok ? <span className="badge">Besetzt</span> : <span className="badge warn">{c.gaps.length} {c.gaps.length === 1 ? "Lücke" : "Lücken"}</span>}</td>
+                            <td key={d.day}>{c.closedBy ? <span className="muted" title={c.closedBy}>zu</span> : !c.applies ? <span className="muted">–</span> : c.ok ? <span className="badge">Besetzt</span> : <span className="badge warn">{c.gaps.length} {c.gaps.length === 1 ? "Lücke" : "Lücken"}</span>}</td>
                           ))}
                         </tr>
                       ))}
@@ -363,6 +367,40 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                 )}
               </>
             )}
+            <section className="card" style={{ marginTop: "1rem" }}>
+              <h2>Schließ- und Teamtage</h2>
+              <p className="muted">An diesen Tagen gilt keine Mindestbesetzung. „zu“ in der Tabelle oben.</p>
+              <ul className="list">
+                {closures.map((x) => (
+                  <li key={x.id} className="row between">
+                    <span>{x.name} <span className="muted">{KIND_LABEL[x.kind]}, {fmtDay(x.from)}{x.to !== x.from && ` – ${fmtDay(x.to)}`}{x.locationId ? `, ${locations.find((l) => l.id === x.locationId)?.name ?? ""}` : ""}</span></span>
+                    <form action={deleteClosureAction}>
+                      <input type="hidden" name="companyId" value={current.companyId} /><input type="hidden" name="id" value={x.id} />
+                      <button className="small danger">Löschen</button>
+                    </form>
+                  </li>
+                ))}
+                {closures.length === 0 && <li className="muted">Noch keine eingetragen.</li>}
+              </ul>
+              <ActionForm action={createClosureAction} submit="Eintragen">
+                <input type="hidden" name="companyId" value={current.companyId} />
+                <label htmlFor="cl-name">Name (z. B. Sommerschließung, Teamtag Konzeption)</label>
+                <input id="cl-name" name="name" required maxLength={80} />
+                <label htmlFor="cl-kind">Art</label>
+                <select id="cl-kind" name="kind" defaultValue="schliesstag"><option value="schliesstag">Schließtag</option><option value="teamtag">Teamtag</option></select>
+                <div className="two">
+                  <div><label htmlFor="cl-from">Von</label><input id="cl-from" name="from" type="date" required defaultValue={monday} /></div>
+                  <div><label htmlFor="cl-to">Bis (leer = ein Tag)</label><input id="cl-to" name="to" type="date" /></div>
+                </div>
+                {locations.length > 0 && (
+                  <>
+                    <label htmlFor="cl-loc">Standort</label>
+                    <select id="cl-loc" name="locationId" defaultValue=""><option value="">Alle Standorte</option>{locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
+                  </>
+                )}
+                <p className="muted hint">Gearbeitet wird an Schließ- und Teamtagen normal (Soll bleibt). Planen Sie dafür Schichten, z. B. mit einer Vorlage „Teamtag“.</p>
+              </ActionForm>
+            </section>
             <div className="cards-two" style={{ marginTop: "1rem" }}>
               <section className="card">
                 <h2>Regeln</h2>

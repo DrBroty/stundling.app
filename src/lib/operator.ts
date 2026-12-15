@@ -11,3 +11,6 @@ export const HOSTER = {
   name: "Hetzner Online GmbH",
   address: "Industriestr. 25, 91710 Gunzenhausen, Deutschland",
 };
+
+/** Adresse des Support-Systems (eigene App im Repo stundling.support) */
+export const SUPPORT_URL = process.env.SUPPORT_URL ?? "https://support.stundling.app";

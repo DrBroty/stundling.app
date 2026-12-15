@@ -15,7 +15,8 @@ export function netSeconds(e: EntryLike, now: Date): number {
   return Math.max(0, Math.floor((end.getTime() - e.startedAt.getTime()) / 1000 - br));
 }
 
-export type Settings = { weeklyMinutes: number; balanceStartMinutes: number; startDay: string };
+/** `prepMinutes`: Verfügungszeit pro Woche (Vor-/Nachbereitung), zählt ohne Stempeln als gearbeitet (verteilt auf Tage mit Soll). */
+export type Settings = { weeklyMinutes: number; balanceStartMinutes: number; startDay: string; prepMinutes?: number };
 
 /** Soll-Minuten eines Tages: Wochenstunden / 5, Montag bis Freitag. Feiertage und Abwesenheit nimmt `overview` heraus. */
 export function sollMinutes(day: string, weeklyMinutes: number): number {
@@ -24,7 +25,7 @@ export function sollMinutes(day: string, weeklyMinutes: number): number {
 }
 
 /** `label`: Feiertag oder Abwesenheit an diesem Tag (dann kein Soll). */
-export type DayRow = { day: string; sollMin: number; istMin: number; count: number; label?: string };
+export type DayRow = { day: string; sollMin: number; istMin: number; count: number; label?: string; /** davon Verfügungszeit */ prepMin?: number };
 
 export type MonthOverview = {
   days: DayRow[];
@@ -64,11 +65,15 @@ export function overview(opts: {
   const counted = (d: string) => d >= settings.startDay && d <= today;
   const row = (d: string): DayRow => {
     const p = perDay.get(d);
+    const soll = counted(d) && !free.has(d) ? sollMinutes(d, settings.weeklyMinutes) : 0;
+    // Verfügungszeit nur an Tagen mit Soll (kein Feiertag, keine Abwesenheit)
+    const prep = soll > 0 && settings.prepMinutes ? Math.round(settings.prepMinutes / 5) : 0;
     return {
       day: d,
-      sollMin: counted(d) && !free.has(d) ? sollMinutes(d, settings.weeklyMinutes) : 0,
-      istMin: p ? Math.round(p.sec / 60) : 0,
+      sollMin: soll,
+      istMin: (p ? Math.round(p.sec / 60) : 0) + prep,
       count: p?.count ?? 0,
+      ...(prep ? { prepMin: prep } : {}),
       ...(free.has(d) ? { label: free.get(d) } : {}),
     };
   };

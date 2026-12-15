@@ -229,7 +229,7 @@ export async function listAudit(c: Db, entryId: string): Promise<AuditRow[]> {
 /** Soll-Einstellungen. Null, wenn die Person in dieser Firma nicht sichtbar oder kein Mitglied ist. */
 export async function getSettings(c: Db, companyId: string, userId: string): Promise<Settings | null> {
   const r = await c.query(
-    `select m.created_at, s.weekly_minutes, s.balance_start_minutes, s.start_date::text as start_date
+    `select m.created_at, s.weekly_minutes, s.balance_start_minutes, s.start_date::text as start_date, s.prep_minutes
      from memberships m
      left join member_settings s on s.company_id = m.company_id and s.user_id = m.user_id
      where m.company_id = $1 and m.user_id = $2`,
@@ -239,6 +239,7 @@ export async function getSettings(c: Db, companyId: string, userId: string): Pro
   if (!row) return null;
   return {
     weeklyMinutes: row.weekly_minutes ?? 2400,
+    prepMinutes: row.prep_minutes ?? 0,
     balanceStartMinutes: row.balance_start_minutes ?? 0,
     startDay: row.start_date ?? localDay(row.created_at),
   };

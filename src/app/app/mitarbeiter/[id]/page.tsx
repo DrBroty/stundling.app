@@ -61,6 +61,9 @@ export default async function Person({ params, searchParams }: { params: Promise
             <input type="hidden" name="companyId" value={cid} /><input type="hidden" name="userId" value={e.userId} /><input type="hidden" name="year" value={year} />
             <label htmlFor="weeklyHours">Wochenstunden</label>
             <input id="weeklyHours" name="weeklyHours" inputMode="decimal" required defaultValue={dec(e.weeklyMinutes / 60)} />
+            <label htmlFor="prepHours">Verfügungszeit pro Woche (Vor-/Nachbereitung, Stunden)</label>
+            <input id="prepHours" name="prepHours" inputMode="decimal" defaultValue={dec(e.prepMinutes / 60)} />
+            <p className="muted hint" style={{ margin: 0 }}>Zählt ohne Stempeln als gearbeitet, verteilt auf die Tage mit Soll. Z. B. 2,5 für mittelbare pädagogische Arbeit. 0 = keine.</p>
             <label htmlFor="vacationDays">Urlaubstage pro Jahr</label>
             <input id="vacationDays" name="vacationDays" inputMode="decimal" required defaultValue={dec(e.vacationDays)} />
             <label htmlFor="carryover">Resturlaub aus {year - 1} (Tage)</label>

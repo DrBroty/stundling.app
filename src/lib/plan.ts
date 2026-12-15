@@ -231,16 +231,19 @@ export async function copyWeek(
   return { created, open };
 }
 
-export async function setPublished(c: PoolClient, companyId: string, fromDay: string, days: number, published: boolean, locationId?: string | null): Promise<number> {
+/** Veröffentlichen/Zurücknehmen. `users` (optional) bekommt die betroffenen Personen. */
+export async function setPublished(c: PoolClient, companyId: string, fromDay: string, days: number, published: boolean, locationId?: string | null, users?: Set<string>): Promise<number> {
   await requireLead(c, companyId);
   if (!dayRe.test(fromDay)) throw new AppError("invalid", "Datum ungültig");
   const from = zonedToUtc(fromDay, "00:00")!;
   const to = zonedToUtc(addDays(fromDay, days), "00:00")!;
   const r = await c.query(
     `update shifts set published = $4, updated_at = now()
-     where company_id = $1 and starts_at >= $2 and starts_at < $3 and published <> $4 and ($5::uuid is null or location_id = $5)`,
+     where company_id = $1 and starts_at >= $2 and starts_at < $3 and published <> $4 and ($5::uuid is null or location_id = $5)
+     returning user_id`,
     [companyId, from, to, published, locationId ?? null],
   );
+  if (users) for (const row of r.rows) if (row.user_id) users.add(row.user_id);
   return r.rowCount ?? 0;
 }
 

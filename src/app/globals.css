@@ -305,3 +305,19 @@ body:has(.rail) .pwa-bar { bottom: calc(4.75rem + env(safe-area-inset-bottom)); 
 .install-hint p { margin: 0; flex: 1 1 16rem; }
 .with-rail > .install-hint { margin-inline: 1rem; }
 @media (min-width: 900px) { .with-rail > .install-hint { margin-inline: 0; } }
+/* In der App kein großer Footer; Impressum und Datenschutz bleiben als kleine Links am Seitenende */
+body:has(.with-rail) > footer { display: none; }
+.app-legal { display: flex; gap: 1.25rem; margin: 2rem 0 1rem; font-size: .8rem; } .app-legal a { color: var(--muted); }
+header.top .logout { color: var(--danger); } header.top .logout:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+/* Aktiver Punkt in der App-Leiste: gelber Akzent mit dunkler Schrift (Kontrast in hell und dunkel) */
+.rail .rail-item[aria-current="page"], .rail .rail-item.main[aria-current="page"] { background: var(--accent); color: #2b2200; }
+.rail .rail-item[aria-current="page"]:hover { background: #fde68a; color: #2b2200; }
+/* Handy: bis zu 8 Punkte passen in die untere Leiste */
+@media (max-width: 899px) { .rail-item.more-only { display: none; } }
+
+/* "Mehr": nur am Handy und Tablet, am Desktop stehen alle Punkte in der Leiste */
+.rail-more { background: transparent; border: 0; font-family: inherit; cursor: pointer; }
+@media (min-width: 900px) { .rail-more { display: none; } }
+.more-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; }
+.more-list a { display: flex; align-items: center; gap: .75rem; padding: .85rem .75rem; min-height: 52px; border-radius: 8px; text-decoration: none; color: var(--text); font-weight: 700; border: 1px solid var(--border); }
+.more-list a[aria-current="page"] { background: var(--accent); color: #2b2200; border-color: var(--accent); }

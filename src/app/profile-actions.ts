@@ -40,6 +40,7 @@ export async function saveEmploymentAction(_: FormState, f: FormData): Promise<F
     await asUser(getPool(), user.id, (c) =>
       saveEmployment(c, user.id, str(f, "companyId"), str(f, "userId"), {
         ...n, carryoverYear: Number(str(f, "year")), startDay: str(f, "startDay"), personnelNo: str(f, "personnelNo"), jobTitle: str(f, "jobTitle"), entryDate: str(f, "entryDate"), qualification: str(f, "qualification"), springer: f.get("springer") === "on", locationId: str(f, "locationId") || null,
+        prepMinutes: f.has("prepHours") ? Math.round(num("prepHours") * 60) : undefined,
       }),
     );
     revalidatePath("/app", "layout");

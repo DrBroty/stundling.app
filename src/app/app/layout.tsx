@@ -37,7 +37,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="with-rail">
-      <AppNav lead={lead} />
+      <AppNav lead={lead} firma={lead} />
       <InstallHint />
       {(access.state === "grace" || (access.state === "trial" && access.daysLeft <= 7)) && owner && (
         <p className="muted hint" style={{ margin: 0 }}>
@@ -48,6 +48,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </p>
       )}
       {children}
+      <p className="app-legal"><Link href="/impressum">Impressum</Link><Link href="/datenschutz">Datenschutz</Link></p>
     </div>
   );
 }

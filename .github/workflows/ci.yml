@@ -64,6 +64,8 @@ jobs:
         run: |
           docker build --target app -t stundling-app:ci .
           docker build --target migrate -t stundling-migrate:ci .
+      - name: migrate-Image prüfen (alle Importe des Migrationsskripts müssen im Image liegen)
+        run: docker run --rm --entrypoint bun stundling-migrate:ci build scripts/migrate.ts --target=bun --outfile=/tmp/migrate-check.js
 
   # Setzt den Branch "live" auf den getesteten Stand von main. Der Server holt nur "live" (deploy/auto-deploy.sh).
   live:
