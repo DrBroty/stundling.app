@@ -18,7 +18,7 @@ export function AppNav({ lead, firma }: { lead: boolean; firma?: boolean }) {
   const items: Item[] = [
     { href: "/app", label: "Übersicht", icon: "grid", match: (p) => p === "/app" },
     { href: "/app/zeit", label: "Stempeln", icon: "clock", match: (p) => p === "/app/zeit" || p.startsWith("/app/zeit/eintrag") },
-    { href: "/app/zeit/monat", label: "Kalender", icon: "calendar", match: (p) => p.startsWith("/app/zeit/monat") },
+    { href: "/app/kalender", label: "Kalender", icon: "calendar", match: (p) => p.startsWith("/app/kalender") || p.startsWith("/app/zeit/monat") },
     { href: "/app/plan", label: "Dienstplan", icon: "plan", match: (p) => p.startsWith("/app/plan") },
     { href: "/app/abwesenheit", label: "Urlaub", icon: "palm", match: (p) => p.startsWith("/app/abwesenheit"), more: true },
     ...(lead ? [{ href: "/app/zeit/team", label: "Team", icon: "team" as const, match: (p: string) => p.startsWith("/app/zeit/team") || p.startsWith("/app/mitarbeiter"), more: true }] : []),
