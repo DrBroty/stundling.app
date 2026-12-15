@@ -1,3 +1,4 @@
+import { FilterForm } from "@/components/FilterForm";
 import Link from "next/link";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
@@ -69,15 +70,14 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
       </div>
 
       {isLead && (
-        <form method="get" className="row" style={{ marginBottom: "1rem" }}>
+        <FilterForm className="row" style={{ marginBottom: "1rem" }}>
           <input type="hidden" name="firma" value={current.companyId} />
           <input type="hidden" name="monat" value={month} />
           <label htmlFor="person" style={{ margin: 0 }}>Person</label>
           <select id="person" name="person" defaultValue={targetId}>
             {members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
           </select>
-          <button className="small">Anzeigen</button>
-        </form>
+        </FilterForm>
       )}
       {targetId !== user.id && <p className="muted">Ansicht für {targetName}</p>}
 
