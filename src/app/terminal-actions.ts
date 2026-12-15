@@ -30,7 +30,7 @@ export async function createTerminalAction(_: FormState, f: FormData): Promise<F
     const user = await requireUser();
     const token = await asUser(getPool(), user.id, (c) => createTerminal(c, user.id, str(f, "companyId"), { name: str(f, "name"), locationId: str(f, "locationId") || null }));
     refresh();
-    return { ok: "Terminal angelegt. Öffnen Sie den Link jetzt am Tablet (30 Minuten gültig).", link: `${base()}/terminal/koppeln/${token}` };
+    return { ok: "Terminal angelegt. Öffnen Sie den Link jetzt am Tablet (30 Minuten gültig).", link: `${base()}/koppeln/${token}` };
   } catch (e) {
     return fail(e);
   }
@@ -41,7 +41,7 @@ export async function newPairingAction(_: FormState, f: FormData): Promise<FormS
     const user = await requireUser();
     const token = await asUser(getPool(), user.id, (c) => newPairing(c, user.id, str(f, "companyId"), str(f, "id")));
     refresh();
-    return { ok: "Neuer Koppel-Link (30 Minuten gültig).", link: `${base()}/terminal/koppeln/${token}` };
+    return { ok: "Neuer Koppel-Link (30 Minuten gültig).", link: `${base()}/koppeln/${token}` };
   } catch (e) {
     return fail(e);
   }

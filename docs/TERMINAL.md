@@ -25,7 +25,7 @@ Sicherheit: Code zufällig (192 Bit), nur als Hash gespeichert, einmal einlösba
 ## Eigene Adresse (0.0.16.0)
 
 Die Stempeluhr läuft unter `terminal.stundling.app` (gleicher Container wie die App, Host-Regeln in `src/lib/hosts.ts`, `src/proxy.ts`).
-- Der Geräteschlüssel (Cookie) gilt nur dort. Auf der Terminal-Adresse gibt es keine Personen-Anmeldung, nur `/terminal`, `/terminal/koppeln/…` und `/api/terminal/…`. Alles andere antwortet 404.
+- Der Geräteschlüssel (Cookie) gilt nur dort. Auf der Terminal-Adresse gibt es keine Personen-Anmeldung, nur `/` (Stempeluhr), `/koppeln/<token>` und `/api/terminal/…`. Alles andere antwortet 404.
 - Koppel-Links zeigen auf die Terminal-Adresse. Der QR-Code zeigt weiter auf `mein.stundling.app/s/<code>` (Mitarbeiter melden sich dort an).
 - **Bestehende Tablets müssen einmal neu gekoppelt werden** (Firma → Terminals → neuer Koppel-Link), weil der alte Cookie nur auf `mein.` galt.
-- `/terminal` auf `mein.` und `stundling.app` leitet zur Terminal-Adresse weiter.
+- `/terminal` auf `mein.` und `stundling.app` leitet zur Terminal-Adresse weiter. Auf der Terminal-Adresse ist die Stempeluhr die Startseite (`terminal.stundling.app/`, alte Pfade `/terminal…` leiten um).
