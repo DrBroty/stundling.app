@@ -26,3 +26,44 @@ button.here { width: 100%; min-height: 36px; padding: .2rem; font-size: .8rem; b
 .cards-two { display: grid; gap: 1rem; grid-template-columns: 1fr; }
 @media (min-width: 900px) { .cards-two { grid-template-columns: 1fr 1fr; align-items: start; } }
 @media print { header.top, footer, .tabs, .week-nav form, .no-print { display: none !important; } }
+
+/* Wochenraster im Schichtwerk-Aufbau: Werkzeugleiste, Kopf mit Wochentag/Datum, Std.-Spalte, Summenzeile */
+.plan-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .9rem; margin-bottom: .75rem; }
+.seg { display: inline-flex; border: 1.5px solid var(--border); border-radius: var(--radius-s); background: var(--card); overflow: hidden; }
+.seg a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 .9rem; text-decoration: none; color: var(--text); font-weight: 700; white-space: nowrap; }
+.seg a:hover { background: var(--primary-soft); } .seg .seg-label { border-inline: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.chip { min-height: 44px; padding: 0 .9rem; border-radius: var(--radius-s); font-weight: 700; }
+.chip[aria-pressed="true"] { background: var(--text); color: var(--card); border-color: var(--text); }
+.plan-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-left: auto; }
+.plan-actions .small { min-height: 44px; }
+.plan-scroll { max-height: calc(100dvh - 14rem); min-height: 22rem; overflow: auto; border-radius: var(--radius-s); }
+table.plan { min-width: 900px; }
+table.plan thead th { position: sticky; top: 0; z-index: 2; padding: .5rem .25rem; }
+table.plan thead th.plan-who { z-index: 3; text-align: left; }
+.dh-wd { display: block; font-size: .72rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; } .dh-date { display: block; font-family: var(--font-head); font-size: 1.15rem; font-weight: 800; color: var(--text); }
+table.plan thead th.today .dh-date { color: var(--primary); box-shadow: 0 2px 0 var(--primary); display: inline-block; }
+table.plan .plan-who { width: 11rem; }
+.who { display: flex; align-items: center; gap: .6rem; font-weight: 700; } .who > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 6px; background: var(--primary-soft); color: var(--primary); font-style: normal; font-size: .72rem; font-weight: 800; }
+.avatar.open { background: transparent; border-style: dashed; color: var(--muted); }
+table.plan .plan-sum { width: 4.5rem; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; position: sticky; right: 0; background: var(--card); z-index: 1; }
+table.plan thead .plan-sum { z-index: 3; }
+table.plan tfoot th, table.plan tfoot td { position: sticky; bottom: 0; z-index: 2; background: var(--card); border-top: 2px solid var(--border); font-weight: 800; text-align: center; }
+table.plan tfoot th.plan-who { text-align: left; z-index: 3; } table.plan tfoot td.plan-sum { z-index: 3; }
+.shift { border: 0; border-left: 4px solid var(--primary); border-radius: 4px; background: var(--primary-soft); }
+.shift.t2 { border-left-color: #d4a50a; background: color-mix(in srgb, var(--accent) 30%, var(--card)); }
+.shift.t3 { border-left-color: var(--danger); background: color-mix(in srgb, var(--danger) 11%, var(--card)); }
+.shift.t4 { border-left-color: var(--muted); background: color-mix(in srgb, var(--muted) 14%, var(--card)); }
+.shift.t0 { border-left-color: var(--border-in); background: color-mix(in srgb, var(--border) 45%, var(--card)); }
+.shift.draft { border-left-style: dashed; background: var(--card); outline: 1px dashed var(--border-in); outline-offset: -1px; }
+.shift.open { border-left-color: var(--warn); }
+.shift-main strong { font-size: .95rem; font-variant-numeric: tabular-nums; }
+button.cell-add { min-height: 36px; width: 100%; border-style: dashed; color: var(--muted); font-size: .8rem; opacity: 0; }
+table.plan td:hover .cell-add, .cell-add:focus-visible { opacity: 1; }
+@media (hover: none) { button.cell-add { opacity: 1; border-color: transparent; } }
+@media (max-width: 767px) { .plan-actions { margin-left: 0; width: 100%; } table.plan .plan-who { width: 8rem; } .plan-scroll { max-height: none; } }
+fieldset.seg, fieldset.chips { margin: 0; min-width: 0; } fieldset.chips { border: 0; padding: 0; } fieldset.seg { padding: 0; }
+table.plan { min-width: 980px; }
+.shift-main strong { white-space: nowrap; font-size: .9rem; }
+.shift-edit { font-size: .72rem; }

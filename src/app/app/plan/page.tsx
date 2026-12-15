@@ -104,28 +104,21 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
 
       {view === "plan" && (
         <>
-      <div className="week-nav">
-        <Link className="btn small" href={q({ woche: addDays(monday, -7) })}>← Vorwoche</Link>
-        <strong>KW {isoWeek(monday)} · {fmtDay(monday)} – {fmtDay(addDays(monday, 6))}</strong>
-        <Link className="btn small" href={q({ woche: addDays(monday, 7) })}>Folgewoche →</Link>
-      </div>
-      <div className="row between" style={{ marginBottom: "1rem" }}>
-        {locations.length > 0 ? (
-          <form method="get" className="row">
-            <input type="hidden" name="firma" value={current.companyId} />
-            <input type="hidden" name="woche" value={monday} />
-            <label htmlFor="ort" style={{ margin: 0 }}>Standort</label>
-            <select id="ort" name="ort" defaultValue={ort ?? ""}>
-              <option value="">Alle</option>
-              {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-            </select>
-            <button className="small">Anzeigen</button>
-          </form>
-        ) : <span />}
-        <Link className="btn small no-print" href={q({ woche: today })}>Diese Woche</Link>
-      </div>
+      {locations.length > 0 && (
+        <form method="get" className="row" style={{ marginBottom: ".75rem" }}>
+          <input type="hidden" name="firma" value={current.companyId} />
+          <input type="hidden" name="woche" value={monday} />
+          <label htmlFor="ort" style={{ margin: 0 }}>Standort</label>
+          <select id="ort" name="ort" defaultValue={ort ?? ""}>
+            <option value="">Alle</option>
+            {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+          <button className="small">Anzeigen</button>
+        </form>
+      )}
 
-      <PlanBoard companyId={current.companyId} days={days} rows={rows} shifts={board} canEdit={lead} woche={monday} people={lead ? people : undefined} locations={lead ? locations : undefined} templates={lead ? templates : undefined} ort={ort} />
+      <PlanBoard companyId={current.companyId} days={days} rows={rows} shifts={board} canEdit={lead} woche={monday} people={lead ? people : undefined} locations={lead ? locations : undefined} templates={lead ? templates : undefined} ort={ort}
+        bar={{ label: `KW ${isoWeek(monday)} · ${fmtDay(monday)} – ${fmtDay(addDays(monday, 6))}`, prev: q({ woche: addDays(monday, -7) }), next: q({ woche: addDays(monday, 7) }), today: q({ woche: today }), publish: lead ? q({ ansicht: "woche" }) : undefined, copy: lead ? q({ ansicht: "woche" }) : undefined, drafts }} />
 
       {lead && (
         <p className="muted hint">

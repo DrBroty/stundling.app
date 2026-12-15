@@ -15,15 +15,17 @@ export type BoardShift = {
 export type BoardRow = { userId: string | null; name: string; minutes: number };
 export type BoardDay = { day: string; label: string; today: boolean };
 
-const fmt = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")} h`;
+const initials = (n: string) => n.replace(/\(ich\)/, "").trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
 /**
  * Wochenplan: Zeilen = Personen (oben "Offen"), Spalten = Tage.
  * Verschieben: Karte mit der Maus ziehen, oder auf dem Handy/Tablet Karte antippen und dann das Zielfeld antippen.
  */
-export function PlanBoard({ companyId, days, rows, shifts, canEdit, woche, people, locations, templates, ort }: {
+export type BoardBar = { label: string; prev: string; next: string; today: string; publish?: string; copy?: string; drafts: number };
+
+export function PlanBoard({ companyId, days, rows, shifts, canEdit, woche, people, locations, templates, ort, bar }: {
   companyId: string; days: BoardDay[]; rows: BoardRow[]; shifts: BoardShift[]; canEdit: boolean; woche: string;
-  people?: Person[]; locations?: Location[]; templates?: Template[]; ort?: string | null;
+  people?: Person[]; locations?: Location[]; templates?: Template[]; ort?: string | null; bar?: BoardBar;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<string | null>(null);
@@ -32,6 +34,14 @@ export function PlanBoard({ companyId, days, rows, shifts, canEdit, woche, peopl
   const [pending, start] = useTransition();
   const [create, setCreate] = useState<{ day: string; userId: string | null } | null>(null);
   const [notice, setNotice] = useState("");
+  const [area, setArea] = useState("");
+  const areas = [...new Set(shifts.map((s) => s.title).filter(Boolean))].sort();
+  const tint = (t: string) => (t ? 1 + (areas.indexOf(t) % 4) : 0);
+  const shown = area ? shifts.filter((s) => s.title === area) : shifts;
+  const dayMinutes = (d: string) => shown.filter((s) => s.day === d && s.userId).reduce((a, s) => a + s.minutes, 0);
+  const rowMinutes = (uid: string | null) => shown.filter((s) => s.userId === uid).reduce((a, s) => a + s.minutes, 0);
+  const total = shown.filter((s) => s.userId).reduce((a, s) => a + s.minutes, 0);
+  const hrs = (min: number) => (min ? String(Math.round(min / 6) / 10).replace(".", ",") : "–");
 
   function move(shiftId: string, userId: string | null, day: string) {
     setError("");
@@ -45,24 +55,44 @@ export function PlanBoard({ companyId, days, rows, shifts, canEdit, woche, peopl
 
   return (
     <div>
+      {bar && (
+        <div className="plan-bar">
+          <fieldset className="seg" aria-label="Woche wählen">
+            <Link href={bar.prev} aria-label="Vorwoche">‹</Link>
+            <Link href={bar.today} className="seg-label">{bar.label}</Link>
+            <Link href={bar.next} aria-label="Folgewoche">›</Link>
+          </fieldset>
+          {areas.length > 0 && (
+            <fieldset className="chips" aria-label="Nach Schichtname filtern">
+              <button type="button" className="chip" aria-pressed={area === ""} onClick={() => setArea("")}>Alle</button>
+              {areas.map((a) => <button key={a} type="button" className="chip" aria-pressed={area === a} onClick={() => setArea(area === a ? "" : a)}>{a}</button>)}
+            </fieldset>
+          )}
+          <div className="plan-actions">
+            {canEdit && people && <button type="button" className="primary small" onClick={() => setCreate({ day: days.find((d) => d.today)?.day ?? days[0].day, userId: null })}>+ Schicht</button>}
+            {canEdit && bar.copy && <Link className="btn small" href={bar.copy}>Woche kopieren</Link>}
+            {canEdit && bar.publish && <Link className="btn small" href={bar.publish}>{bar.drafts > 0 ? `Veröffentlichen (${bar.drafts})` : "Veröffentlicht"}</Link>}
+          </div>
+        </div>
+      )}
       <div className="plan-scroll">
         <table className="plan" aria-busy={pending}>
           <thead>
             <tr>
               <th scope="col" className="plan-who">Person</th>
-              {days.map((d) => <th key={d.day} scope="col" className={d.today ? "today" : undefined}>{d.label}</th>)}
+              {days.map((d) => { const [wd, dt] = d.label.split(" "); return <th key={d.day} scope="col" className={d.today ? "today" : undefined}><span className="dh-wd">{wd}</span><span className="dh-date">{dt}</span></th>; })}
+              <th scope="col" className="plan-sum">Std.</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
               <tr key={row.userId ?? "open"}>
                 <th scope="row" className="plan-who">
-                  {row.name}
-                  <span className="muted hint">{row.userId ? fmt(row.minutes) : "unbesetzt"}</span>
+                  <span className="who">{row.userId ? <i className="avatar" aria-hidden="true">{initials(row.name)}</i> : <i className="avatar open" aria-hidden="true">+</i>}<span>{row.name}</span></span>
                 </th>
                 {days.map((d) => {
                   const key = `${row.userId ?? "open"}|${d.day}`;
-                  const cell = shifts.filter((s) => s.userId === row.userId && s.day === d.day);
+                  const cell = shown.filter((s) => s.userId === row.userId && s.day === d.day);
                   return (
                     <td
                       key={key}
@@ -74,7 +104,7 @@ export function PlanBoard({ companyId, days, rows, shifts, canEdit, woche, peopl
                       {cell.map((s) => (
                         <div
                           key={s.id}
-                          className={`shift${s.published ? "" : " draft"}${s.userId ? "" : " open"}${selected === s.id ? " selected" : ""}`}
+                          className={`shift t${tint(s.title)}${s.published ? "" : " draft"}${s.userId ? "" : " open"}${selected === s.id ? " selected" : ""}`}
                           draggable={canEdit}
                           onDragStart={canEdit ? (e) => { e.dataTransfer.setData("text/plain", s.id); e.dataTransfer.effectAllowed = "move"; } : undefined}
                         >
@@ -104,9 +134,17 @@ export function PlanBoard({ companyId, days, rows, shifts, canEdit, woche, peopl
                     </td>
                   );
                 })}
+                <td className="plan-sum">{row.userId ? hrs(rowMinutes(row.userId)) : ""}</td>
               </tr>
             ))}
           </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row" className="plan-who">Stunden</th>
+              {days.map((d) => <td key={d.day} className="plan-sum">{hrs(dayMinutes(d.day))}</td>)}
+              <td className="plan-sum">{hrs(total)}</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
       {canEdit && people && locations && (
