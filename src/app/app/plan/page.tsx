@@ -1,3 +1,4 @@
+import { FilterForm } from "@/components/FilterForm";
 import Link from "next/link";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
@@ -107,7 +108,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       {view === "plan" && (
         <>
       {locations.length > 0 && (
-        <form method="get" className="row" style={{ marginBottom: ".75rem" }}>
+        <FilterForm className="row" style={{ marginBottom: ".75rem" }}>
           <input type="hidden" name="firma" value={current.companyId} />
           <input type="hidden" name="woche" value={monday} />
           <label htmlFor="ort" style={{ margin: 0 }}>Standort</label>
@@ -115,8 +116,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             <option value="">Alle</option>
             {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
-          <button className="small">Anzeigen</button>
-        </form>
+        </FilterForm>
       )}
 
       <PlanBoard companyId={current.companyId} days={days} rows={rows} shifts={board} canEdit={lead} woche={monday} people={lead ? people : undefined} locations={lead ? locations : undefined} templates={lead ? templates : undefined} ort={ort} areaDefs={areas}
