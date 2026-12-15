@@ -99,3 +99,23 @@ table.plan { min-width: 980px; }
 }
 .cal-woche .today-badge { display: none; } .cal-woche .today .cal-num { color: var(--primary); }
 .cal-woche .cal-txt { white-space: normal; }
+
+/* Team: Personen nach Vertragsart mit Balken (Ist, Plan schraffiert, Strich = Soll) */
+.seg-tabs { margin-bottom: 1rem; }
+.team-search { flex: 1 1 12rem; max-width: 18rem; }
+.team-group { margin-top: 1.25rem; }
+.team-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0 .25rem .4rem; } .team-group-head h2 { margin: 0; font-size: 1.05rem; display: flex; gap: .5rem; align-items: center; } .team-group-head .muted { font-size: .85rem; }
+.team-list { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-s); overflow: hidden; } .team-list li + li { border-top: 1px solid var(--border); }
+.team-row { display: grid; grid-template-columns: 40px minmax(7rem, 12rem) minmax(0, 1fr) auto 18px; align-items: center; gap: .9rem; min-height: 64px; padding: .5rem .9rem; text-decoration: none; color: var(--text); } .team-row:hover { background: var(--primary-soft); }
+.team-row .avatar { width: 40px; height: 40px; font-size: .8rem; }
+.team-name { display: flex; flex-direction: column; min-width: 0; } .team-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .team-name small { font-size: .78rem; font-weight: 700; }
+.team-bar { display: flex; flex-direction: column; gap: .3rem; min-width: 0; } .team-labels { display: flex; justify-content: space-between; gap: .5rem; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; } .team-labels span:first-child { color: var(--text); font-weight: 700; }
+.meter { position: relative; display: block; height: 8px; border-radius: 2px; background: color-mix(in srgb, var(--border) 80%, var(--card)); overflow: visible; }
+.meter i { position: absolute; top: 0; bottom: 0; display: block; }
+.meter-ist { left: 0; background: var(--primary); border-radius: 2px 0 0 2px; }
+.meter-plan { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--primary) 55%, transparent) 0 3px, transparent 3px 6px); }
+.meter-mark { width: 2px; top: -3px !important; bottom: -3px !important; background: var(--text); transform: translateX(-1px); }
+.team-amount { text-align: right; font-variant-numeric: tabular-nums; min-width: 5.5rem; }
+.stat-cards { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: .75rem; margin: 1.25rem 0 .5rem; padding: 0; }
+.stat-cards li { display: flex; flex-direction: column; padding: .8rem 1rem; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-s); border-top: 3px solid var(--accent); } .stat-cards strong { font-family: var(--font-head); font-size: 1.5rem; font-variant-numeric: tabular-nums; } .stat-cards span { color: var(--muted); font-size: .85rem; } .stat-cards li.warn { border-top-color: var(--danger); }
+@media (max-width: 767px) { .team-row { grid-template-columns: 40px minmax(0, 1fr) auto; gap: .6rem .75rem; } .team-bar { grid-column: 1 / -1; } .team-row .settings-go { display: none; } .team-name { grid-column: 2; } .team-amount { grid-column: 3; grid-row: 1; } }
