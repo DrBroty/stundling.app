@@ -5,8 +5,9 @@ import { canChangeRole, canInvite, canRemove, ROLE_LABEL, type Role } from "@/li
 import { getMemberships, listInvitations, listMembers } from "@/lib/service";
 import { getCompany, listHolidayOptions, listLocationInfos, STATES } from "@/lib/company";
 import { EXTRA_DAYS } from "@/lib/holidays";
+import { GeoPick } from "@/components/GeoPick";
 import { listTerminals } from "@/lib/terminal";
-import { createTerminalAction, deleteTerminalAction, newPairingAction, revokeTerminalAction } from "../../terminal-actions";
+import { createTerminalAction, deleteTerminalAction, newPairingAction, revokeTerminalAction, saveTerminalGeoAction } from "../../terminal-actions";
 import { ActionForm } from "@/components/ActionForm";
 import { changeRoleAction, inviteAction, removeMemberAction, revokeInviteAction } from "../../actions";
 import {
@@ -290,9 +291,27 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
                     </span>
                   </div>
                   {!t.revoked && (
-                    <ActionForm action={newPairingAction} submit="Neu koppeln" quiet>
-                      <input type="hidden" name="companyId" value={company.id} /><input type="hidden" name="id" value={t.id} />
-                    </ActionForm>
+                    <>
+                      <ActionForm action={newPairingAction} submit="Neu koppeln" quiet>
+                        <input type="hidden" name="companyId" value={company.id} /><input type="hidden" name="id" value={t.id} />
+                      </ActionForm>
+                      <details style={{ marginTop: ".5rem" }}>
+                        <summary>Standortprüfung: {t.geoMode === "off" ? "aus" : t.geoMode === "hinweis" ? "Hinweis" : "Pflicht"}{t.geoMode !== "off" && ` (${t.geoRadius} m)`}</summary>
+                        <ActionForm action={saveTerminalGeoAction} submit="Speichern">
+                          <input type="hidden" name="companyId" value={company.id} /><input type="hidden" name="id" value={t.id} />
+                          <label htmlFor={`gm-${t.id}`}>Modus</label>
+                          <select id={`gm-${t.id}`} name="mode" defaultValue={t.geoMode}>
+                            <option value="off">Aus</option>
+                            <option value="hinweis">Hinweis: Eintrag wird markiert, wenn die Person nicht am Terminal war</option>
+                            <option value="pflicht">Pflicht: Stempeln nur am Terminal</option>
+                          </select>
+                          <label htmlFor={`gr-${t.id}`}>Radius (Meter)</label>
+                          <input id={`gr-${t.id}`} name="radius" inputMode="numeric" defaultValue={t.geoRadius} />
+                          <GeoPick />
+                          <p className="muted hint" style={{ margin: 0 }}>{t.geoSet ? "Ein Standort ist gespeichert." : "Noch kein Standort."} Öffnen Sie diese Seite am Terminal und übernehmen Sie dort den Standort. Das Handy der Person schickt seine Position nur zum Vergleich, sie wird nicht gespeichert. Die Position kommt vom Gerät und lässt sich fälschen: Das ist ein Hinweis, kein Beweis. Zeigen Sie das Ihrem Betriebsrat, wenn es einen gibt.</p>
+                        </ActionForm>
+                      </details>
+                    </>
                   )}
                 </li>
               ))}
