@@ -1,9 +1,9 @@
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { getPool } from "@/lib/db";
 import { DEVICE_COOKIE, terminalByDevice } from "@/lib/terminal";
 import { pinEnabled } from "@/lib/pin";
 import { TerminalScreen } from "@/components/TerminalScreen";
+import { urls } from "@/lib/hosts";
 import "./terminal.css";
 
 export const metadata = { title: "Stempeluhr" };
@@ -18,7 +18,7 @@ export default async function Terminal() {
         <section className="card">
           <p>Dieses Gerät ist nicht als Terminal eingerichtet (oder wurde gesperrt).</p>
           <p className="muted">Der Inhaber oder die Leitung legt unter Firma → Terminals ein Terminal an und öffnet den Koppel-Link auf diesem Gerät.</p>
-          <p><Link href="/app">Zur App</Link></p>
+          <p><a href={`${urls().app}/app`}>Zur App</a></p>
         </section>
       </main>
     );

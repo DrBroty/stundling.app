@@ -1,0 +1,10 @@
+# Setzt die Demo (demo.stundling.app) zurück: Datenbank leeren und Beispieldaten neu anlegen
+[Unit]
+Description=Stundling: Demo zurücksetzen
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /opt/stundling/deploy/demo-reset.sh
+TimeoutStartSec=10min

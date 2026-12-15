@@ -16,6 +16,14 @@ COPY src/lib/migrate.ts src/lib/datacrypt.ts src/lib/pii.ts ./src/lib/
 COPY migrations ./migrations
 CMD ["bun", "scripts/migrate.ts"]
 
+# Demo: setzt die Demo-Datenbank zurück und füllt sie (nur mit eigenem Postgres, siehe deploy/docker-compose.yml)
+FROM deps AS demo
+COPY tsconfig.json ./
+COPY scripts ./scripts
+COPY src ./src
+COPY migrations ./migrations
+CMD ["bun", "scripts/demo-seed.ts"]
+
 FROM oven/bun:1-slim AS app
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0

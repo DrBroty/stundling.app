@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
+import { urls } from "@/lib/hosts";
 
 const DAYS = [
   { d: "Mo", h: 8.0, w: 80 }, { d: "Di", h: 7.5, w: 75 }, { d: "Mi", h: 8.5, w: 85 },
@@ -18,7 +19,7 @@ export default async function Home() {
             <p className="lead">Stundling erfasst die Arbeitszeit deines Teams in Kita, Hort, Pflege und Handwerk: stempeln, Pausen, Monatsübersicht und Überstunden. Ohne Zettel, auf Handy, Tablet und Computer.</p>
             <div className="row">
               <Link className="btn primary big" href="/register">Kostenlos starten</Link>
-              <Link className="btn ghost-light big" href="/demo">Demo ansehen</Link>
+              <a className="btn ghost-light big" href={urls().demo}>Demo ansehen</a>
             </div>
             <ul className="checks">
               <li>Keine Installation nötig</li>

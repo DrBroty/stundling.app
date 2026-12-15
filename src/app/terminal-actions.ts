@@ -9,10 +9,12 @@ import { AppError } from "@/lib/service";
 import { rateLimited } from "@/lib/ratelimit";
 import { createTerminal, deleteTerminal, DEVICE_COOKIE, newPairing, pairDevice, redeemAndStamp, revokeTerminal, saveTerminalGeo, type GeoMode } from "@/lib/terminal";
 import { clearPin, resetPin, setTerminalPinEnabled } from "@/lib/pin";
+import { urls } from "@/lib/hosts";
 import type { FormState } from "./actions";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
-const base = () => (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+/** Koppel-Links gehören auf die Terminal-Adresse: Der Geräteschlüssel (Cookie) gilt nur dort. */
+const base = () => urls().terminal;
 
 function fail(e: unknown): { error: string } {
   if (e instanceof AppError) return { error: e.message };
