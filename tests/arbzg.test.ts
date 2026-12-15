@@ -57,7 +57,7 @@ describe("Arbeitszeitgesetz", () => {
 
 describe("Zuschläge", () => {
   it("Nacht 23–6 Uhr, Pausen anteilig", () => {
-    expect(surchargeMinutes([seg("2026-03-03", "22:00", "06:00", 0, "2026-03-04")], none)).toEqual({ nightMin: 7 * 60, sundayMin: 0, holidayMin: 0 });
+    expect(surchargeMinutes([seg("2026-03-03", "22:00", "06:00", 0, "2026-03-04")], none)).toEqual({ nightMin: 7 * 60, sundayMin: 0, holidayMin: 0, sundayHolidayMin: 0 });
     expect(surchargeMinutes([seg("2026-03-03", "22:00", "06:00", 60, "2026-03-04")], none).nightMin).toBe(Math.round(420 * (420 / 480)));
   });
   it("Sonntag und Feiertag, Mitternacht trennt", () => {
@@ -65,7 +65,7 @@ describe("Zuschläge", () => {
     expect(s.sundayMin).toBe(120);
     expect(s.nightMin).toBe(180); // 23–24 (60) und 0–2 (120)
     const h = new Map([["2026-04-03", "Karfreitag"]]);
-    expect(surchargeMinutes([seg("2026-04-03", "08:00", "16:00")], h)).toEqual({ nightMin: 0, sundayMin: 0, holidayMin: 480 });
+    expect(surchargeMinutes([seg("2026-04-03", "08:00", "16:00")], h)).toEqual({ nightMin: 0, sundayMin: 0, holidayMin: 480, sundayHolidayMin: 0 });
   });
   it("Sommerzeit-Umstellung: Nacht mit 23 Stunden Länge", () => {
     // 28.3.2026 22:00 bis 29.3. 06:00 (Uhr springt 2→3): reale Dauer 7 Std

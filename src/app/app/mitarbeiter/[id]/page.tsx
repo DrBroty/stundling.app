@@ -11,7 +11,8 @@ import { QUAL_LABEL, type Qualification } from "@/lib/rules";
 import { fmtDays, vacationBalance } from "@/lib/absence";
 import { fmtDay, localDay } from "@/lib/time";
 import { ActionForm } from "@/components/ActionForm";
-import { saveEmploymentAction } from "../../../profile-actions";
+import { getPay, euro, minijobMonthLimitCents, minijobYearLimitCents } from "@/lib/pay";
+import { saveEmploymentAction, savePayAction } from "../../../profile-actions";
 
 export const metadata = { title: "Mitarbeiter" };
 export const dynamic = "force-dynamic";
@@ -31,11 +32,11 @@ export default async function Person({ params, searchParams }: { params: Promise
     const e = await getEmployment(c, current.companyId, id, year);
     if (!e) return undefined;
     const locs = await listLocationInfos(c, current.companyId);
-    return { current, e, locs, settings: await getSettings(c, current.companyId, id), b: await vacationBalance(c, current.companyId, id, year) };
+    return { current, e, locs, settings: await getSettings(c, current.companyId, id), pay: await getPay(c, current.companyId, id), b: await vacationBalance(c, current.companyId, id, year) };
   });
   if (data === null) redirect("/app");
   if (!data) notFound();
-  const { current, e, locs, settings, b } = data;
+  const { current, e, locs, settings, b, pay } = data;
   const cid = current.companyId;
   const addr = [e.street, [e.zip, e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   return (
@@ -92,6 +93,18 @@ export default async function Person({ params, searchParams }: { params: Promise
               {(Object.keys(QUAL_LABEL) as Qualification[]).map((k) => <option key={k} value={k}>{QUAL_LABEL[k]}</option>)}
             </select>
             <div className="days-check" style={{ marginTop: ".75rem" }}><label><input type="checkbox" name="springer" defaultChecked={e.springer} />Springer (springt ein, wenn die Besetzung nicht reicht)</label></div>
+          </ActionForm>
+        </section>
+
+        <section className="card">
+          <h2>Lohn</h2>
+          <p className="muted hint">Nur für Inhaber und Leitung sichtbar, die Person selbst sieht das nicht. Grundlage für die Personalkosten.</p>
+          <ActionForm action={savePayAction} submit="Speichern">
+            <input type="hidden" name="companyId" value={cid} /><input type="hidden" name="userId" value={e.userId} />
+            <label htmlFor="hourly">Stundenlohn brutto (Euro)</label>
+            <input id="hourly" name="hourly" inputMode="decimal" defaultValue={pay.hourlyCents ? dec(pay.hourlyCents / 100) : ""} placeholder="z. B. 15,50" />
+            <div className="days-check" style={{ marginTop: ".75rem" }}><label><input type="checkbox" name="minijob" defaultChecked={pay.minijob} />Minijob (geringfügig beschäftigt)</label></div>
+            <p className="muted hint" style={{ margin: 0 }}>Minijob-Grenze {year}: {euro(minijobMonthLimitCents(year))} im Monat, {euro(minijobYearLimitCents(year))} im Jahr. Stundling warnt in den Personalkosten.</p>
           </ActionForm>
         </section>
       </div>

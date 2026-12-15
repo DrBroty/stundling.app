@@ -5,6 +5,7 @@ import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { AppError } from "@/lib/service";
 import { updateProfile } from "@/lib/account";
+import { savePay, saveRules } from "@/lib/pay";
 import { saveEmployment } from "@/lib/employment";
 import type { FormState } from "./actions";
 
@@ -43,6 +44,31 @@ export async function saveEmploymentAction(_: FormState, f: FormData): Promise<F
         prepMinutes: f.has("prepHours") ? Math.round(num("prepHours") * 60) : undefined,
       }),
     );
+    revalidatePath("/app", "layout");
+    return { ok: "Gespeichert." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function savePayAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    const euro = Number(str(f, "hourly").replace(",", ".") || "0");
+    if (!Number.isFinite(euro)) throw new AppError("invalid", "Bitte eine Zahl eingeben");
+    await asUser(getPool(), user.id, (c) => savePay(c, user.id, str(f, "companyId"), str(f, "userId"), { hourlyEuro: euro, minijob: f.get("minijob") === "on" }));
+    revalidatePath("/app", "layout");
+    return { ok: "Gespeichert." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function saveRulesAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    const n = (k: string) => Number(str(f, k).replace(",", "."));
+    await asUser(getPool(), user.id, (c) => saveRules(c, user.id, str(f, "companyId"), { nightPct: n("night"), sundayPct: n("sunday"), holidayPct: n("holiday") }));
     revalidatePath("/app", "layout");
     return { ok: "Gespeichert." };
   } catch (e) {

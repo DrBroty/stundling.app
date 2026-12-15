@@ -19,7 +19,7 @@ function mkEntries(days: string[], note = ""): Entry[] {
 function mkData(entries: Entry[], approved = false): MonthData {
   return {
     month: "2026-11", settings, entries, approval: approved ? { id: "a", approvedAt: NOW, approvedByName: "Chefin (Test)" } : null, signatures: [],
-    findings: [], surcharge: { nightMin: 0, sundayMin: 0, holidayMin: 0 },
+    findings: [], surcharge: { nightMin: 0, sundayMin: 0, holidayMin: 0, sundayHolidayMin: 0 },
     overview: overview({ month: monthRange("2026-11")!, entries, settings, now: NOW }),
   };
 }
