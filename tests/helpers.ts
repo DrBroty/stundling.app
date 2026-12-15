@@ -25,7 +25,7 @@ export async function setupDb() {
 
 export async function resetDb() {
   await admin.query(
-    "truncate users, sessions, passkeys, webauthn_challenges, companies, memberships, invitations, work_entries, work_audit, member_settings, member_pay, company_pay, balance_bookings, company_policy, member_pins, month_approvals, month_signatures, locations, shift_templates, shifts, stamp_sync, push_log, terminals restart identity cascade",
+    "truncate users, sessions, passkeys, webauthn_challenges, companies, memberships, invitations, work_entries, work_audit, member_settings, member_pay, company_pay, balance_bookings, company_policy, member_pins, shift_swaps, month_approvals, month_signatures, locations, shift_templates, shifts, stamp_sync, push_log, terminals restart identity cascade",
   );
 }
 
