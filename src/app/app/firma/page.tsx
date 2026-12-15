@@ -5,6 +5,8 @@ import { canChangeRole, canInvite, canRemove, ROLE_LABEL, type Role } from "@/li
 import { getMemberships, listInvitations, listMembers } from "@/lib/service";
 import { getCompany, listHolidayOptions, listLocationInfos, STATES } from "@/lib/company";
 import { EXTRA_DAYS } from "@/lib/holidays";
+import { listTerminals } from "@/lib/terminal";
+import { createTerminalAction, deleteTerminalAction, newPairingAction, revokeTerminalAction } from "../../terminal-actions";
 import { ActionForm } from "@/components/ActionForm";
 import { changeRoleAction, inviteAction, removeMemberAction, revokeInviteAction } from "../../actions";
 import {
@@ -30,6 +32,7 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
       extras: await listHolidayOptions(c, current.companyId),
       members: lead ? await listMembers(c, current.companyId) : [],
       invites: lead ? await listInvitations(c, current.companyId) : [],
+      terminals: lead ? await listTerminals(c, current.companyId) : [],
     };
   });
   const { memberships, current } = data;
@@ -46,11 +49,11 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
       </>
     );
   }
-  const { company, locations, members, invites, extras } = data;
+  const { company, locations, members, invites, extras, terminals } = data;
   const owner = current.role === "owner";
   const lead = current.role !== "employee";
   const others = members.filter((m) => m.userId !== user.id);
-  const tabs = [["allgemein", "Allgemein"], ["standorte", "Standorte"], ["feiertage", "Feiertage"], ...(lead ? [["team", "Team"]] : []), ...(owner ? [["abo", "Abo"]] : []), ["beenden", "Beenden"]] as const;
+  const tabs = [["allgemein", "Allgemein"], ["standorte", "Standorte"], ["feiertage", "Feiertage"], ...(lead ? [["team", "Team"], ["terminals", "Terminals"]] : []), ...(owner ? [["abo", "Abo"]] : []), ["beenden", "Beenden"]] as const;
   const view = tabs.some(([k]) => k === ansicht) ? ansicht! : "allgemein";
   return (
     <>
@@ -260,6 +263,57 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
           </section>
         )}
 
+        </div>
+      )}
+      {view === "terminals" && lead && (
+        <div className="grid">
+          <section className="card">
+            <h2>Terminals (Tablet-Stempeluhr)</h2>
+            <p className="muted">Ein Tablet im Betrieb zeigt einen QR-Code. Er gilt nur einmal und 2 Minuten. Mitarbeiter scannen ihn mit dem eigenen Handy (angemeldet) und bestätigen. Die Zeit setzt der Server.</p>
+            <ul className="list">
+              {terminals.map((t) => (
+                <li key={t.id}>
+                  <div className="row between">
+                    <span>{t.name}{t.locationId && <span className="muted"> · {locations.find((l) => l.id === t.locationId)?.name}</span>}<br />
+                      <span className="muted hint">{t.revoked ? "Gesperrt" : t.pairing ? "Wartet auf Kopplung" : t.lastSeenAt ? `Zuletzt aktiv ${t.lastSeenAt.toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "short" })}` : "Noch nie aktiv"}</span></span>
+                    <span className="row">
+                      {!t.revoked && (
+                        <form action={revokeTerminalAction}>
+                          <input type="hidden" name="companyId" value={company.id} /><input type="hidden" name="id" value={t.id} />
+                          <button className="small">Sperren</button>
+                        </form>
+                      )}
+                      <form action={deleteTerminalAction}>
+                        <input type="hidden" name="companyId" value={company.id} /><input type="hidden" name="id" value={t.id} />
+                        <button className="small danger">Löschen</button>
+                      </form>
+                    </span>
+                  </div>
+                  {!t.revoked && (
+                    <ActionForm action={newPairingAction} submit="Neu koppeln" quiet>
+                      <input type="hidden" name="companyId" value={company.id} /><input type="hidden" name="id" value={t.id} />
+                    </ActionForm>
+                  )}
+                </li>
+              ))}
+              {terminals.length === 0 && <li className="muted">Noch kein Terminal.</li>}
+            </ul>
+          </section>
+          <section className="card">
+            <h2>Terminal anlegen</h2>
+            <ActionForm action={createTerminalAction} submit="Terminal anlegen">
+              <input type="hidden" name="companyId" value={company.id} />
+              <label htmlFor="tn">Name (z. B. Eingang)</label>
+              <input id="tn" name="name" required maxLength={60} />
+              {locations.length > 0 && (
+                <>
+                  <label htmlFor="tl">Standort</label>
+                  <select id="tl" name="locationId" defaultValue=""><option value="">Ohne Standort</option>{locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
+                </>
+              )}
+            </ActionForm>
+            <p className="muted hint">Danach erscheint ein Link, der nur einmal und 30 Minuten gilt. Öffnen Sie ihn auf dem Tablet. Das Tablet zeigt dann dauerhaft den QR-Code unter <code>/terminal</code>. Gesperrte oder gelöschte Terminals hören sofort auf.</p>
+          </section>
         </div>
       )}
       {view === "abo" && (
