@@ -13,3 +13,11 @@ Sicherheit: Code zufällig (192 Bit), nur als Hash gespeichert, einmal einlösba
 - Das Handy schickt seine Position beim Bestätigen. Der Server (`terminal_redeem_geo`, SQL) vergleicht und **speichert keine Koordinaten der Mitarbeiter**. Toleranz: gemeldete Genauigkeit, höchstens 200 m.
 - Ehrlich: Die Position kommt vom Gerät und lässt sich fälschen. Es ist ein Hinweis, kein Beweis. Bei Betriebsrat vorher abstimmen.
 - `Permissions-Policy` erlaubt `geolocation=(self)`, sonst blockiert der Browser die Abfrage.
+
+## PIN-Stempeln (0.0.9.9)
+
+- Für Leute ohne Smartphone. Je Terminal einschaltbar (Firma → Terminals → „PIN-Stempeln“), standardmäßig aus.
+- PIN: sechs Ziffern, vom System zufällig vergeben, nur einmal sichtbar. Erzeugen: Leitung unter Mitarbeiter, oder die Person selbst unter Konto → Sicherheit. Eine neue PIN macht die alte ungültig.
+- Gespeichert wird nur ein HMAC (Schlüssel `PIN_KEY`, sonst `DATA_KEY`; Schlüsselwechsel macht alle PINs ungültig). Die App kann den Hash nicht lesen.
+- Schutz vor Raten: 5 Fehlversuche sperren das Terminal 15 Minuten für PINs (auch für richtige), zusätzlich Ratenbegrenzung. Der QR-Code geht weiter.
+- Ehrlich: Eine PIN ist schwächer als der QR-Code mit Login (Zuschauen, Weitergeben). Die Zeit setzt trotzdem der Server, `device_id` = `terminal:<id>`.

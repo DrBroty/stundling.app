@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { getPool } from "@/lib/db";
 import { DEVICE_COOKIE, terminalByDevice } from "@/lib/terminal";
+import { pinEnabled } from "@/lib/pin";
 import { TerminalScreen } from "@/components/TerminalScreen";
 import "./terminal.css";
 
@@ -22,5 +23,5 @@ export default async function Terminal() {
       </main>
     );
   }
-  return <TerminalScreen name={t.name} company={t.companyName} />;
+  return <TerminalScreen name={t.name} company={t.companyName} pin={await pinEnabled(getPool(), (await cookies()).get(DEVICE_COOKIE)?.value)} />;
 }

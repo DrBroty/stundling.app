@@ -7,7 +7,7 @@ import { getCompany, listHolidayOptions, listLocationInfos, STATES } from "@/lib
 import { EXTRA_DAYS } from "@/lib/holidays";
 import { GeoPick } from "@/components/GeoPick";
 import { listTerminals } from "@/lib/terminal";
-import { createTerminalAction, deleteTerminalAction, newPairingAction, revokeTerminalAction, saveTerminalGeoAction } from "../../terminal-actions";
+import { createTerminalAction, deleteTerminalAction, newPairingAction, revokeTerminalAction, saveTerminalGeoAction, setTerminalPinAction } from "../../terminal-actions";
 import { ActionForm } from "@/components/ActionForm";
 import { changeRoleAction, inviteAction, removeMemberAction, revokeInviteAction } from "../../actions";
 import {
@@ -295,6 +295,14 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
                       <ActionForm action={newPairingAction} submit="Neu koppeln" quiet>
                         <input type="hidden" name="companyId" value={company.id} /><input type="hidden" name="id" value={t.id} />
                       </ActionForm>
+                      <details style={{ marginTop: ".5rem" }}>
+                        <summary>PIN-Stempeln: {t.pinEnabled ? "an" : "aus"}</summary>
+                        <ActionForm action={setTerminalPinAction} submit="Speichern">
+                          <input type="hidden" name="companyId" value={company.id} /><input type="hidden" name="id" value={t.id} />
+                          <div className="days-check"><label><input type="checkbox" name="on" defaultChecked={t.pinEnabled} />Am Tablet mit PIN stempeln erlauben</label></div>
+                          <p className="muted hint" style={{ margin: 0 }}>Für Leute ohne Smartphone. Jede Person bekommt eine sechsstellige PIN (unter Mitarbeiter oder im eigenen Konto erzeugt, nur einmal sichtbar). Eine PIN ist schwächer als der QR-Code: Jemand kann zusehen. Nach 5 Fehlversuchen ist das Terminal 15 Minuten für PINs gesperrt, der QR-Code geht weiter.</p>
+                        </ActionForm>
+                      </details>
                       <details style={{ marginTop: ".5rem" }}>
                         <summary>Standortprüfung: {t.geoMode === "off" ? "aus" : t.geoMode === "hinweis" ? "Hinweis" : "Pflicht"}{t.geoMode !== "off" && ` (${t.geoRadius} m)`}</summary>
                         <ActionForm action={saveTerminalGeoAction} submit="Speichern">
