@@ -1,0 +1,86 @@
+"use server";
+
+import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { asUser, getPool } from "@/lib/db";
+import { currentUser, requireUser } from "@/lib/session";
+import { AppError } from "@/lib/service";
+import { rateLimited } from "@/lib/ratelimit";
+import { createTerminal, deleteTerminal, DEVICE_COOKIE, newPairing, pairDevice, redeemAndStamp, revokeTerminal } from "@/lib/terminal";
+import type { FormState } from "./actions";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+const base = () => (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+
+function fail(e: unknown): { error: string } {
+  if (e instanceof AppError) return { error: e.message };
+  console.error(e);
+  return { error: "Unerwarteter Fehler" };
+}
+
+const refresh = () => revalidatePath("/app/firma", "layout");
+
+/** Der Koppel-Link wird nur jetzt angezeigt. */
+export async function createTerminalAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    const token = await asUser(getPool(), user.id, (c) => createTerminal(c, user.id, str(f, "companyId"), { name: str(f, "name"), locationId: str(f, "locationId") || null }));
+    refresh();
+    return { ok: "Terminal angelegt. Öffnen Sie den Link jetzt am Tablet (30 Minuten gültig).", link: `${base()}/terminal/koppeln/${token}` };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function newPairingAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    const token = await asUser(getPool(), user.id, (c) => newPairing(c, user.id, str(f, "companyId"), str(f, "id")));
+    refresh();
+    return { ok: "Neuer Koppel-Link (30 Minuten gültig).", link: `${base()}/terminal/koppeln/${token}` };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function revokeTerminalAction(f: FormData) {
+  const user = await requireUser();
+  await asUser(getPool(), user.id, (c) => revokeTerminal(c, user.id, str(f, "companyId"), str(f, "id"))).catch(console.error);
+  refresh();
+}
+
+export async function deleteTerminalAction(f: FormData) {
+  const user = await requireUser();
+  await asUser(getPool(), user.id, (c) => deleteTerminal(c, user.id, str(f, "companyId"), str(f, "id"))).catch(console.error);
+  refresh();
+}
+
+/** Tablet: Koppel-Link bestätigen. Setzt den Geräteschlüssel. */
+export async function pairAction(f: FormData) {
+  const token = str(f, "token");
+  if (rateLimited(`pair:${token.slice(0, 8)}`, 10, 600_000)) redirect(`/terminal/koppeln/${token}?fehler=1`);
+  const r = await pairDevice(getPool(), token);
+  if (!r) redirect(`/terminal/koppeln/${token}?fehler=1`);
+  (await cookies()).set(DEVICE_COOKIE, r.deviceToken, {
+    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 10 * 365 * 86400,
+  });
+  redirect("/terminal");
+}
+
+/** Handy: Code einlösen und stempeln. */
+export async function stampCodeAction(f: FormData) {
+  const code = str(f, "code");
+  let result: string;
+  const user = await currentUser();
+  if (!user) redirect(`/login?next=${encodeURIComponent(`/s/${code}`)}`);
+  try {
+    if (rateLimited(`stamp:${user.id}`, 20, 60_000)) throw new AppError("rate", "Zu viele Versuche. Bitte kurz warten.");
+    const r = await asUser(getPool(), user.id, (c) => redeemAndStamp(c, user.id, code));
+    result = `ok=${r.action}&firma=${encodeURIComponent(r.company)}`;
+  } catch (e) {
+    result = `fehler=${encodeURIComponent(e instanceof AppError ? e.message : "Das hat nicht geklappt. Bitte erneut scannen.")}`;
+    if (!(e instanceof AppError)) console.error(e);
+  }
+  redirect(`/s/${encodeURIComponent(code)}?${result}`);
+}
