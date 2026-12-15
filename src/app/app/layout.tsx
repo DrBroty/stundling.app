@@ -46,6 +46,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </p>
       )}
       {children}
+      <p className="app-legal"><Link href="/impressum">Impressum</Link><Link href="/datenschutz">Datenschutz</Link></p>
     </div>
   );
 }
