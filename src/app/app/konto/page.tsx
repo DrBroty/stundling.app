@@ -1,3 +1,4 @@
+import { Icon } from "@/components/Icon";
 import { cookies } from "next/headers";
 import { requireUser, SESSION_COOKIE } from "@/lib/session";
 import { asUser, getPool } from "@/lib/db";
@@ -49,6 +50,7 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
   const when = (d: Date) => new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(d);
   return (
     <>
+      <Link className="back-link" href="/app/einstellungen"><Icon name="chevron" />Einstellungen</Link>
       <h1>Konto</h1>
       <nav className="subtabs" aria-label="Konto Bereiche">
         {TABS.map(([k, label]) => <Link key={k} href={k === "profil" ? "/app/konto" : `/app/konto?ansicht=${k}`} aria-current={view === k}>{label}</Link>)}
