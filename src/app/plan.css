@@ -119,3 +119,18 @@ table.plan { min-width: 980px; }
 .stat-cards { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: .75rem; margin: 1.25rem 0 .5rem; padding: 0; }
 .stat-cards li { display: flex; flex-direction: column; padding: .8rem 1rem; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-s); border-top: 3px solid var(--accent); } .stat-cards strong { font-family: var(--font-head); font-size: 1.5rem; font-variant-numeric: tabular-nums; } .stat-cards span { color: var(--muted); font-size: .85rem; } .stat-cards li.warn { border-top-color: var(--danger); }
 @media (max-width: 767px) { .team-row { grid-template-columns: 40px minmax(0, 1fr) auto; gap: .6rem .75rem; } .team-bar { grid-column: 1 / -1; } .team-row .settings-go { display: none; } .team-name { grid-column: 2; } .team-amount { grid-column: 3; grid-row: 1; } }
+
+/* Heute: Kennzahlen, "Braucht dich", Zeitstrahl */
+.today-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem; margin-bottom: 1rem; } .today-cards .card { margin: 0; display: flex; flex-direction: column; gap: .35rem; }
+.big-num { font-family: var(--font-head); font-size: 1.5rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.chips-static { display: flex; flex-wrap: wrap; gap: .35rem; } .chip-on { display: inline-flex; align-items: center; gap: .35rem; padding: .15rem .6rem; border: 1px solid var(--border); border-radius: 6px; font-weight: 700; font-size: .85rem; } .chip-on i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.todo-row { display: flex; align-items: center; gap: .75rem; min-height: 48px; color: var(--text); text-decoration: none; } .todo-row > span:nth-child(2) { flex: 1; font-weight: 700; } .todo-row:hover { color: var(--primary); }
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .8rem; color: var(--muted); } .legend span { display: inline-flex; align-items: center; gap: .35rem; } .lg { display: inline-block; width: 22px; height: 10px; border-radius: 2px; }
+.lg.da, .tl-bar.da { background: var(--primary); color: var(--primary-text); } .lg.done, .tl-bar.done { background: color-mix(in srgb, var(--muted) 35%, var(--card)); color: var(--text); } .lg.soon, .tl-bar.soon { background: color-mix(in srgb, var(--primary) 14%, var(--card)); color: var(--text); } .lg.miss, .tl-bar.miss { background: var(--card); border: 2px solid var(--danger); color: var(--danger); }
+.tl { position: relative; margin-top: 1rem; overflow-x: auto; } .tl > * { min-width: 36rem; }
+.tl-axis { position: relative; height: 1.25rem; margin-left: 5.5rem; font-size: .75rem; font-weight: 700; color: var(--muted); } .tl-axis span { position: absolute; transform: translateX(-50%); }
+.tl-row { display: flex; align-items: center; gap: 0; height: 36px; } .tl-name { width: 5.5rem; flex: none; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-track { position: relative; flex: 1; height: 26px; border-radius: 4px; background: color-mix(in srgb, var(--border) 45%, var(--card)); }
+.tl-bar { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; padding: 0 .6rem; border-radius: 4px; font-size: .75rem; font-weight: 800; white-space: nowrap; overflow: hidden; }
+.tl-now { position: absolute; top: 1.25rem; bottom: 0; width: 2px; background: var(--danger); }
+.tl > .tl-now { min-width: 0; }
