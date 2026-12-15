@@ -12,7 +12,7 @@ RUN bun run build
 
 FROM deps AS migrate
 COPY scripts ./scripts
-COPY src/lib/migrate.ts ./src/lib/migrate.ts
+COPY src/lib/migrate.ts src/lib/datacrypt.ts src/lib/pii.ts ./src/lib/
 COPY migrations ./migrations
 CMD ["bun", "scripts/migrate.ts"]
 
