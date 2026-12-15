@@ -1,4 +1,4 @@
-// Service Worker (0.0.9.2): installierbar, App-Hülle offline, Stempeluhr offline, Update erst nach Zustimmung.
+// Service Worker (0.0.9.4): installierbar, App-Hülle offline, Stempeluhr offline, Update erst nach Zustimmung.
 // - Statische Dateien (Skripte, Schrift, Icons) kommen zuerst aus dem Speicher.
 // - Die Stempelseite /app/zeit wird beim Besuch gemerkt und startet ohne Netz. Bei schwachem Netz (> 3 s) auch.
 // - Stempel-Ereignisse sammelt die Seite im Browser-Speicher (localStorage) und sendet sie später.

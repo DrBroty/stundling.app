@@ -1,6 +1,6 @@
 # PWA (installierbare App)
 
-Stand 0.0.9.2. Stundling ist auf Android, iPhone/iPad und Desktop installierbar.
+Stand 0.0.9.4. Stundling ist auf Android, iPhone/iPad und Desktop installierbar.
 
 | Teil | Datei |
 |---|---|
