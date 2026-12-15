@@ -134,3 +134,9 @@ table.plan { min-width: 980px; }
 .tl-bar { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; padding: 0 .6rem; border-radius: 4px; font-size: .75rem; font-weight: 800; white-space: nowrap; overflow: hidden; }
 .tl-now { position: absolute; top: 1.25rem; bottom: 0; width: 2px; background: var(--danger); }
 .tl > .tl-now { min-width: 0; }
+
+/* Einstellungen: Bereiche, Kennwerte */
+.area-row { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; } .area-row > strong, .area-row > span:not(.area-swatch) { flex: 1; min-width: 6rem; }
+.area-swatch { flex: none; width: 14px; height: 32px; border-radius: 2px; background: var(--primary); } .area-swatch.t0 { background: var(--border-in); } .area-swatch.t2 { background: #d4a50a; } .area-swatch.t3 { background: var(--danger); } .area-swatch.t4 { background: var(--muted); }
+.area-tone select { min-height: 44px; }
+.kv { margin: 0; } .kv > div { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-top: 1px solid var(--border); } .kv > div:first-child { border-top: 0; } .kv dt { color: var(--muted); } .kv dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }

@@ -24,11 +24,13 @@ export default async function Einstellungen({ searchParams }: { searchParams: Pr
       { title: "Betrieb", items: [
         { href: `/app/firma?${f}`, icon: "building" as const, title: "Betrieb", sub: "Name, Adresse, Kontakt" },
         { href: `/app/firma?${f}&ansicht=standorte`, icon: "pin" as const, title: "Standorte", sub: "Filialen, Zeitzone" },
+        { href: `/app/einstellungen/bereiche?${f}`, icon: "grid" as const, title: "Bereiche & Kalender", sub: "Bereiche, Farben, Kategorien" },
         { href: `/app/firma?${f}&ansicht=feiertage`, icon: "calendar" as const, title: "Feiertage", sub: "Bundesland, Sondertage" },
       ] },
       { title: "Planung", items: [
-        { href: `/app/plan?${f}&ansicht=besetzung`, icon: "plan" as const, title: "Planung", sub: "Schichten, Besetzung, Regeln" },
+        { href: `/app/einstellungen/planung?${f}`, icon: "plan" as const, title: "Planung", sub: "Schichtzeiten, Besetzung, Regeln" },
         { href: `/app/firma?${f}&ansicht=terminals`, icon: "monitor" as const, title: "Terminals", sub: "Tablet zum Ein- und Ausstempeln: koppeln, sperren" },
+        { href: `/app/einstellungen/abrechnung?${f}`, icon: "card" as const, title: "Abrechnung", sub: "Zuschläge, Mindestlohn, Minijob" },
       ] },
       { title: "Team", items: [
         { href: `/app/firma?${f}&ansicht=team`, icon: "team" as const, title: "Zugänge & Rollen", sub: "Einladen, Rollen, Entfernen" },
