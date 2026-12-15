@@ -10,6 +10,7 @@ import { fmtMinutes, localDay } from "@/lib/time";
 import { getProfile, listSessions } from "@/lib/account";
 import { PasskeyAdd } from "@/components/Passkey";
 import { ActionForm } from "@/components/ActionForm";
+import { AddCompany } from "@/components/AddCompany";
 import {
   changePasswordAction, deleteAccountAction, deletePasskeyAction, requestEmailChangeAction,
   revokeOtherSessionsAction, revokeSessionAction, setThemeAction,
@@ -85,8 +86,8 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
                 <Link className="btn small" href={`/app/firma?firma=${m.companyId}`}>Verwalten</Link>
               </li>
             ))}
+            <li className="add-row"><AddCompany /></li>
           </ul>
-          <div style={{ marginTop: ".75rem" }}><Link className="btn" href="/app/firma">Weitere Firma anlegen</Link></div>
         </section>
         </div>
       )}

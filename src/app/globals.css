@@ -258,9 +258,9 @@ body:has(.with-rail) .to-app { display: none; }
 .stack { display: grid; gap: 1rem; align-content: start; min-width: 0; } .stack > .card { margin-bottom: 0; }
 
 /* Unterreiter (z. B. Dienstplan): gleiche Optik wie .tabs, aber auch neben der App-Leiste sichtbar */
-.subtabs { display: flex; gap: .25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border); overflow-x: auto; }
-.subtabs a { padding: .6rem 1rem; text-decoration: none; color: var(--muted); font-weight: 700; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -1px; }
-.subtabs a:hover { color: var(--primary); } .subtabs a[aria-current="true"] { color: var(--primary); border-bottom-color: var(--primary); }
+.subtabs { display: flex; gap: .25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; } .subtabs::-webkit-scrollbar { display: none; }
+.subtabs a { padding: .6rem 1rem; text-decoration: none; color: var(--muted); font-weight: 700; white-space: nowrap; }
+.subtabs a:hover { color: var(--primary); } .subtabs a[aria-current="true"] { color: var(--primary); box-shadow: inset 0 -3px 0 var(--primary); }
 .with-rail > .narrowcol, .narrowcol { max-width: 640px; }
 /* Hauptknopf und Nebenknopf nebeneinander: gleiche Höhe, oben bündig */
 .narrowcol .row { align-items: flex-start; } .narrowcol .row > form > div { margin-top: 0 !important; }
@@ -289,3 +289,8 @@ td form { margin: 0; } td form > div { margin-top: 0 !important; } td form butto
 .check-list { display: grid; gap: .5rem; margin: .5rem 0 1rem; }
 .check-list label { display: flex; align-items: flex-start; gap: .6rem; margin: 0; font-weight: 600; cursor: pointer; }
 .check-list input { width: 1.1rem; min-height: 0; height: 1.1rem; margin-top: .15rem; flex: none; }
+
+/* Leeres Feld mit + am Ende einer Liste, gleiche Höhe wie eine Zeile */
+.list .add-row { padding: .5rem 0 0; border: 0; }
+.add-tile { display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; min-height: 3.5rem; background: transparent; border: 1px dashed var(--border-in); border-radius: 8px; color: var(--muted); font-weight: 700; }
+.add-tile span { font-size: 1.4rem; line-height: 1; } .add-tile:hover { color: var(--primary); border-color: var(--primary); background: var(--primary-soft); }
