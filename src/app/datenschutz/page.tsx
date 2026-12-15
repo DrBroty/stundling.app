@@ -17,6 +17,8 @@ export default function Datenschutz() {
       <p>Server in Deutschland bei {HOSTER.name}, {HOSTER.address}. Mit dem Hoster besteht ein Auftragsverarbeitungsvertrag. Für Firmenkunden stellen wir einen AVV bereit.</p>
       <h2>E-Mail-Versand</h2>
       <p>Systemmails (Einladung, Passwort zurücksetzen) werden über Cloudflare Email versendet.</p>
+      <h2>Support</h2>
+      <p>Wenn Sie uns über das Support-System (support.stundling.app oder per Mail an support@stundling.app) schreiben, speichern wir Name, E-Mail-Adresse, Betreff, Nachrichten und Anhänge, um Ihre Anfrage zu beantworten (Art. 6 Abs. 1 lit. b und f DSGVO). Die Daten liegen verschlüsselt in einer eigenen Datenbank, getrennt von den Daten der Stundling-App. Ein Konto ist nicht nötig. Die Anmeldung zu „Meine Anfragen“ geht per Link an Ihre Mail-Adresse.</p>
       <h2>Cookies</h2>
       <p>Nur technisch notwendige Cookies (Anmeldung). Kein Tracking.</p>
       <h2>Ihre Rechte</h2>
