@@ -1,3 +1,4 @@
+import { newId, openMed, sealMed } from "./pii";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { addDays, weekday } from "./time";
@@ -53,15 +54,16 @@ export async function holidayBook(db: Db, companyId: string): Promise<HolidayBoo
 
 type Row = Record<string, unknown>;
 const SELECT = `a.id, a.company_id, a.user_id, u.name as user_name, a.type, a.from_day::text as from_day, a.to_day::text as to_day,
-  a.status, a.note, a.attest, a.decision_note, d.name as decided_by_name, a.created_at`;
+  a.status, a.note, a.attest, a.med_enc, a.decision_note, d.name as decided_by_name, a.created_at`;
 const FROM = `from absences a join users u on u.id = a.user_id left join users d on d.id = a.decided_by`;
 
 function map(r: Row, book: HolidayBook): Absence {
   const hr = book.of(r.user_id as string);
+  const med = openMed(r.id as string, r as { med_enc: string | null; note: string; attest: string });
   return {
     id: r.id as string, companyId: r.company_id as string, userId: r.user_id as string, userName: r.user_name as string,
     type: r.type as AbsenceType, from: r.from_day as string, to: r.to_day as string, status: r.status as AbsenceStatus,
-    note: r.note as string, attest: r.attest as Attest, decisionNote: r.decision_note as string,
+    note: med.note, attest: med.attest as Attest, decisionNote: r.decision_note as string,
     decidedByName: (r.decided_by_name as string) ?? null, createdAt: r.created_at as Date,
     days: workdays(r.from_day as string, r.to_day as string, hr.state, hr.extras),
   };
@@ -135,10 +137,14 @@ export async function createAbsence(db: PoolClient, actorId: string, companyId: 
   }
   await db.query("savepoint a");
   try {
+    // Krankmeldungen: Notiz und Attest nur verschlüsselt speichern
+    const id = newId();
+    const krank = type === "krank";
     const r = await db.query(
-      `insert into absences(company_id, user_id, type, from_day, to_day, status, note, attest, created_by, decided_by, decided_at)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9, $10, $11) returning id`,
-      [companyId, target, type, from, to, status, note, type === "krank" ? p.data.attest : "keiner", actorId,
+      `insert into absences(id, company_id, user_id, type, from_day, to_day, status, note, attest, med_enc, created_by, decided_by, decided_at)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning id`,
+      [id, companyId, target, type, from, to, status, krank ? "" : note, "keiner",
+        krank ? sealMed(id, { note, attest: p.data.attest }) : null, actorId,
         status === "genehmigt" ? actorId : null, status === "genehmigt" ? new Date() : null],
     );
     return r.rows[0].id;
@@ -193,8 +199,10 @@ export async function cancelAbsence(db: PoolClient, actorId: string, companyId: 
 export async function setAttest(db: PoolClient, actorId: string, companyId: string, id: string, attest: Attest) {
   await requireRole(db, actorId, companyId);
   if (!["keiner", "nachgereicht", "liegt_vor"].includes(attest)) throw new AppError("invalid", "Ungültig");
-  const r = await db.query("update absences set attest=$3, updated_at=now() where id=$1 and company_id=$2 and type='krank' and status='gemeldet'", [id, companyId, attest]);
-  if (r.rowCount !== 1) throw new AppError("not_found", "Krankmeldung nicht gefunden");
+  const cur = await db.query("select med_enc, note, attest from absences where id=$1 and company_id=$2 and type='krank' and status='gemeldet' for update", [id, companyId]);
+  if (cur.rowCount !== 1) throw new AppError("not_found", "Krankmeldung nicht gefunden");
+  const med = openMed(id, cur.rows[0]);
+  await db.query("update absences set med_enc=$3, attest='keiner', updated_at=now() where id=$1 and company_id=$2", [id, companyId, sealMed(id, { ...med, attest })]);
 }
 
 export async function listAbsences(db: Db, companyId: string, opts: { userId?: string; status?: AbsenceStatus[]; fromDay?: string; limit?: number } = {}): Promise<Absence[]> {
