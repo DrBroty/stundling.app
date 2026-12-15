@@ -29,7 +29,12 @@ describe("Feldverschlüsselung", () => {
   });
   it("manipulierter Wert und falscher Schlüssel schlagen fehl", () => {
     const c = encryptField("geheim", "a");
-    expect(() => decryptField(c.slice(0, -2) + "AA", "a")).toThrow();
+    // Ein Zeichen im Nutzdaten-Teil sicher verändern (früher: "AA" anhängen, in 1 von 4096 Fällen derselbe Wert).
+    // Das erste Zeichen nach "v1:" gehört zum IV und hat alle 6 Bit in Gebrauch.
+    const i = c.indexOf(":") + 1;
+    const tampered = c.slice(0, i) + (c[i] === "A" ? "B" : "A") + c.slice(i + 1);
+    expect(tampered).not.toBe(c);
+    expect(() => decryptField(tampered, "a")).toThrow();
     expect(() => withEnv({ DATA_KEY: key() }, () => decryptField(c, "a"))).toThrow(DataKeyError);
   });
   it("ohne oder mit ungültigem Schlüssel: klarer Fehler, nie Klartext", () => {
