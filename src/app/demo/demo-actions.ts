@@ -12,10 +12,10 @@ import { startSession } from "@/lib/session";
 export async function demoLoginAction(f: FormData) {
   if (!isDemoMode()) notFound();
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
-  if (rateLimited(`demo:${ip}`, 30, 600_000)) redirect("/demo?fehler=1");
+  if (rateLimited(`demo:${ip}`, 30, 600_000)) redirect("/?fehler=1");
   const mail = f.get("rolle") === "team" ? DEMO_TEAM : DEMO_LEITUNG;
   const r = await getPool().query("select id from auth_user_by_email($1)", [mail]);
-  if (!r.rows[0]) redirect("/demo?fehler=2");
+  if (!r.rows[0]) redirect("/?fehler=2");
   await startSession(r.rows[0].id);
   redirect("/app");
 }

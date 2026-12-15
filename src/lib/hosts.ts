@@ -47,10 +47,12 @@ export function urls(env: Env = process.env) {
 }
 
 /** Regeln je Zone. `null` = durchlassen, sonst was passieren soll. */
-export type Verdict = null | { redirect: string } | { status: number };
+export type Verdict = null | { redirect: string } | { rewrite: string } | { status: number };
 
 const staticPath = /\.(?:png|svg|ico|webmanifest|js|json|woff2?|txt|xml|webp|jpg|css)$/i;
 const under = (p: string, base: string) => p === base || p.startsWith(`${base}/`);
+
+const terminalUrl = (u: { terminal: string }, path: string) => `${u.terminal}${path.slice("/terminal".length) || "/"}`;
 
 export function decide(zone: Zone, path: string, method: string, hasSession: boolean, u = urls()): Verdict {
   const read = method === "GET" || method === "HEAD";
@@ -59,28 +61,33 @@ export function decide(zone: Zone, path: string, method: string, hasSession: boo
   const terminalSeparate = u.terminal !== u.app;
   if (path.startsWith("/_next/") || path === "/api/health") return null;
   if (zone === "terminal") {
-    if (path === "/") return { redirect: "/terminal" };
-    if (under(path, "/terminal") || under(path, "/api/terminal")) return null;
+    // Auf der Terminal-Adresse ist die Stempeluhr die Startseite: terminal.stundling.app/ (ohne /terminal)
+    if (path === "/") return { rewrite: "/terminal" };
+    if (under(path, "/koppeln")) return { rewrite: `/terminal${path}` };
+    if (under(path, "/terminal")) return { redirect: path.slice("/terminal".length) || "/" };
+    if (under(path, "/api/terminal")) return null;
     if (staticPath.test(path) || path.startsWith("/splash/") || path.startsWith("/fonts/")) return null;
     return { status: 404 };
   }
   if (zone === "app") {
     if (path === "/") return { redirect: hasSession ? "/app" : "/login" };
-    if (under(path, "/demo") && demoSeparate) return { redirect: u.demo };
-    if (under(path, "/terminal") && terminalSeparate) return { redirect: `${u.terminal}${path}` };
+    if (under(path, "/demo") && demoSeparate) return { redirect: `${u.demo}/` };
+    if (under(path, "/terminal") && terminalSeparate) return { redirect: terminalUrl(u, path) };
     if (under(path, "/api/terminal") && terminalSeparate) return { status: 404 };
     return null;
   }
   if (zone === "web") {
-    if (under(path, "/demo") && demoSeparate) return { redirect: u.demo };
-    if (under(path, "/terminal") && terminalSeparate) return { redirect: `${u.terminal}${path}` };
+    if (under(path, "/demo") && demoSeparate) return { redirect: `${u.demo}/` };
+    if (under(path, "/terminal") && terminalSeparate) return { redirect: terminalUrl(u, path) };
     if (under(path, "/api/terminal") && terminalSeparate) return { status: 404 };
     return null;
   }
   if (zone === "demo") {
     // Keine echten Anmeldungen, keine Zahlung, keine Konto-Änderungen. Eingang nur über /demo.
-    if (path === "/" || path === "/abgemeldet") return { redirect: "/demo" };
-    if (["/login", "/register", "/forgot", "/invite", "/reset"].some((b) => under(path, b))) return { redirect: "/demo" };
+    // Die Demo-Startseite ist demo.stundling.app/ (ohne /demo)
+    if (path === "/") return { rewrite: "/demo" };
+    if (path === "/demo") return { redirect: "/" };
+    if (path === "/abgemeldet" || ["/login", "/register", "/forgot", "/invite", "/reset"].some((b) => under(path, b))) return { redirect: "/" };
     if (under(path, "/api/passkey") || under(path, "/api/stripe") || under(path, "/abo")) return { status: 404 };
     if (under(path, "/terminal") || under(path, "/api/terminal")) return { status: 404 };
     if (under(path, "/app/konto") && !read) return { status: 403 };

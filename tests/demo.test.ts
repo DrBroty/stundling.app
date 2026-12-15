@@ -60,19 +60,24 @@ describe("Adressen (Host-Regeln)", () => {
   it("mein: / geht zu Login oder App, kein Terminal", () => {
     expect(decide("app", "/", "GET", false, u)).toEqual({ redirect: "/login" });
     expect(decide("app", "/", "GET", true, u)).toEqual({ redirect: "/app" });
-    expect(decide("app", "/terminal", "GET", false, u)).toEqual({ redirect: "https://terminal.stundling.app/terminal" });
+    expect(decide("app", "/terminal", "GET", false, u)).toEqual({ redirect: "https://terminal.stundling.app/" });
+    expect(decide("app", "/terminal/koppeln/x", "GET", false, u)).toEqual({ redirect: "https://terminal.stundling.app/koppeln/x" });
     expect(decide("app", "/api/terminal/code", "POST", false, u)).toEqual({ status: 404 });
     expect(decide("app", "/s/abc", "GET", false, u)).toBeNull();
-    expect(decide("app", "/demo", "GET", false, u)).toEqual({ redirect: "https://demo.stundling.app" });
+    expect(decide("app", "/demo", "GET", false, u)).toEqual({ redirect: "https://demo.stundling.app/" });
   });
   it("terminal: nur Stempeluhr, sonst 404", () => {
-    expect(decide("terminal", "/", "GET", false, u)).toEqual({ redirect: "/terminal" });
-    for (const p of ["/terminal", "/terminal/koppeln/x", "/api/terminal/status", "/api/health", "/icon.svg", "/sw.js"]) expect(decide("terminal", p, "GET", false, u)).toBeNull();
+    expect(decide("terminal", "/", "GET", false, u)).toEqual({ rewrite: "/terminal" });
+    expect(decide("terminal", "/koppeln/abc", "GET", false, u)).toEqual({ rewrite: "/terminal/koppeln/abc" });
+    expect(decide("terminal", "/terminal", "GET", false, u)).toEqual({ redirect: "/" });
+    expect(decide("terminal", "/terminal/koppeln/abc", "GET", false, u)).toEqual({ redirect: "/koppeln/abc" });
+    for (const p of ["/api/terminal/status", "/api/health", "/icon.svg", "/sw.js"]) expect(decide("terminal", p, "GET", false, u)).toBeNull();
     for (const p of ["/app", "/login", "/app/firma", "/api/passkey/login/options", "/api/zeit/sync", "/impressum"]) expect(decide("terminal", p, "GET", false, u)).toEqual({ status: 404 });
   });
   it("demo: keine echte Anmeldung, keine Zahlung, Konto nicht änderbar", () => {
-    expect(decide("demo", "/", "GET", false, u)).toEqual({ redirect: "/demo" });
-    for (const p of ["/login", "/register", "/forgot", "/reset/x", "/invite/x"]) expect(decide("demo", p, "GET", false, u)).toEqual({ redirect: "/demo" });
+    expect(decide("demo", "/", "GET", false, u)).toEqual({ rewrite: "/demo" });
+    expect(decide("demo", "/demo", "GET", false, u)).toEqual({ redirect: "/" });
+    for (const p of ["/login", "/register", "/forgot", "/reset/x", "/invite/x"]) expect(decide("demo", p, "GET", false, u)).toEqual({ redirect: "/" });
     for (const p of ["/api/passkey/login/verify", "/api/stripe/webhook", "/abo", "/terminal", "/api/terminal/code"]) expect(decide("demo", p, "POST", false, u)).toEqual({ status: 404 });
     expect(decide("demo", "/app/konto", "POST", true, u)).toEqual({ status: 403 });
     expect(decide("demo", "/app/konto", "GET", true, u)).toBeNull();
