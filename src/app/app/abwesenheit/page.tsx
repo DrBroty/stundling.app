@@ -53,6 +53,7 @@ export default async function Abwesenheit({ searchParams }: { searchParams: Prom
           <div className="rest"><strong>{fmtDays(b.remaining)}</strong><span>noch frei</span></div>
           <div><strong>{b.entitlement}</strong><span>Anspruch</span></div>
           <div><strong>{b.carryover}</strong><span>aus dem Vorjahr</span></div>
+          {b.forfeited > 0 && <div><strong>{b.forfeited}</strong><span>verfallen</span></div>}
           <div><strong>{b.taken}</strong><span>genommen</span></div>
           <div><strong>{b.planned}</strong><span>beantragt</span></div>
         </div>
@@ -61,7 +62,7 @@ export default async function Abwesenheit({ searchParams }: { searchParams: Prom
 
       <div className="cards-two">
         <section className="card">
-          <h2>Urlaub beantragen</h2>
+          <h2>Urlaub oder Ausgleich beantragen</h2>
           <ActionForm action={requestAbsenceAction} submit="Antrag senden">
             <input type="hidden" name="companyId" value={cid} />
             {pickPerson("u-who")}
@@ -69,6 +70,7 @@ export default async function Abwesenheit({ searchParams }: { searchParams: Prom
             <select id="u-type" name="type" defaultValue="urlaub">
               <option value="urlaub">Urlaub</option>
               <option value="sonder">Sonderurlaub</option>
+              <option value="ausgleich">Freizeitausgleich (Überstunden abbauen)</option>
             </select>
             <label htmlFor="u-from">Von</label>
             <input id="u-from" name="from" type="date" required defaultValue={today} />

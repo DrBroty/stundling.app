@@ -230,7 +230,7 @@ describe("Stempeln und Nachtragen (mit RLS)", () => {
     expect(d).toMatchObject({ weeklyMinutes: 2400, balanceStartMinutes: 0 });
     expect(await fails(asUser(app, emp.userId, (c) => saveSettings(c, emp.userId, o.companyId, emp.userId, { weeklyHours: 10, balanceStartHours: 0, startDay: "2026-01-01" })))).toBe("forbidden");
     await asUser(app, mgr.userId, (c) => saveSettings(c, mgr.userId, o.companyId, emp.userId, { weeklyHours: 30, balanceStartHours: -2.5, startDay: "2026-11-01" }));
-    expect(await asUser(app, emp.userId, (c) => getSettings(c, o.companyId, emp.userId))).toEqual({ weeklyMinutes: 1800, balanceStartMinutes: -150, startDay: "2026-11-01", prepMinutes: 0 });
+    expect(await asUser(app, emp.userId, (c) => getSettings(c, o.companyId, emp.userId))).toEqual({ weeklyMinutes: 1800, balanceStartMinutes: -150, startDay: "2026-11-01", prepMinutes: 0, adjustments: [] });
     expect(await asUser(app, o.userId, (c) => getSettings(c, o.companyId, "00000000-0000-4000-8000-000000000000"))).toBeNull();
     expect(await fails(asUser(app, mgr.userId, (c) => saveSettings(c, mgr.userId, o.companyId, emp.userId, { weeklyHours: 99, balanceStartHours: 0, startDay: "2026-11-01" })))).toBe("invalid");
   });

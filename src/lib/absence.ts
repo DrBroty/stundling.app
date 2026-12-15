@@ -1,17 +1,18 @@
 import { newId, openMed, sealMed } from "./pii";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
-import { addDays, weekday } from "./time";
+import { addDays, localDay, weekday } from "./time";
+import { getCarryoverExpiry } from "./balance";
 import { holidaysBetween, workdays } from "./holidays";
 import { AppError, requireRole } from "./service";
 
 type Db = Pool | PoolClient;
 
-export type AbsenceType = "urlaub" | "krank" | "sonder";
+export type AbsenceType = "urlaub" | "krank" | "sonder" | "ausgleich";
 export type AbsenceStatus = "beantragt" | "genehmigt" | "abgelehnt" | "storniert" | "gemeldet";
 export type Attest = "keiner" | "nachgereicht" | "liegt_vor";
 
-export const TYPE_LABEL: Record<AbsenceType, string> = { urlaub: "Urlaub", krank: "Krankmeldung", sonder: "Sonderurlaub" };
+export const TYPE_LABEL: Record<AbsenceType, string> = { urlaub: "Urlaub", krank: "Krankmeldung", sonder: "Sonderurlaub", ausgleich: "Freizeitausgleich" };
 export const STATUS_LABEL: Record<AbsenceStatus, string> = {
   beantragt: "beantragt", genehmigt: "genehmigt", abgelehnt: "abgelehnt", storniert: "storniert", gemeldet: "gemeldet",
 };
@@ -69,10 +70,11 @@ function map(r: Row, book: HolidayBook): Absence {
   };
 }
 
-export type VacationBalance = { year: number; entitlement: number; carryover: number; taken: number; planned: number; remaining: number };
+/** `forfeited`: verfallener Resturlaub (nach dem Stichtag, soweit er nicht bis dahin genommen wurde). */
+export type VacationBalance = { year: number; entitlement: number; carryover: number; forfeited: number; expiry: string | null; taken: number; planned: number; remaining: number };
 
 /** Resturlaub eines Jahres: Anspruch + Übertrag − genommen (genehmigt) − beantragt. */
-export async function vacationBalance(db: Db, companyId: string, userId: string, year: number): Promise<VacationBalance> {
+export async function vacationBalance(db: Db, companyId: string, userId: string, year: number, now = new Date()): Promise<VacationBalance> {
   const hr = (await holidayBook(db, companyId)).of(userId);
   const s = await db.query("select vacation_days from member_settings where company_id=$1 and user_id=$2", [companyId, userId]);
   const entitlement = Number(s.rows[0]?.vacation_days ?? 30);
@@ -84,14 +86,19 @@ export async function vacationBalance(db: Db, companyId: string, userId: string,
        and from_day <= $4 and to_day >= $3`,
     [companyId, userId, `${year}-01-01`, `${year}-12-31`],
   );
-  let taken = 0, planned = 0;
+  const md = await getCarryoverExpiry(db, companyId);
+  const expiry = md ? `${year}-${md}` : null;
+  let taken = 0, planned = 0, untilExpiry = 0;
   for (const r of a.rows) {
     const f = r.f < `${year}-01-01` ? `${year}-01-01` : r.f;
     const t = r.t > `${year}-12-31` ? `${year}-12-31` : r.t;
     const n = workdays(f, t, hr.state, hr.extras);
     if (r.status === "genehmigt") taken += n; else planned += n;
+    if (expiry && f <= expiry) untilExpiry += workdays(f, t < expiry ? t : expiry, hr.state, hr.extras);
   }
-  return { year, entitlement, carryover, taken, planned, remaining: entitlement + carryover - taken - planned };
+  // Der Übertrag wird zuerst verbraucht. Nach dem Stichtag verfällt, was bis dahin nicht genommen oder eingeplant war.
+  const forfeited = expiry && localDay(now) > expiry ? Math.max(0, carryover - untilExpiry) : 0;
+  return { year, entitlement, carryover, forfeited, expiry, taken, planned, remaining: entitlement + carryover - forfeited - taken - planned };
 }
 
 export type AbsenceInput = { type: AbsenceType; from: string; to: string; note: string; attest?: Attest; userId?: string };
@@ -114,7 +121,7 @@ export async function createAbsence(db: PoolClient, actorId: string, companyId: 
   const target = input.userId && input.userId !== actorId ? input.userId : actorId;
   if (target !== actorId && role === "employee") throw new AppError("forbidden", "Keine Berechtigung");
   const p = z.object({
-    type: z.enum(["urlaub", "krank", "sonder"]), from: day, to: day, note: z.string().trim().max(500, "Notiz ist zu lang"),
+    type: z.enum(["urlaub", "krank", "sonder", "ausgleich"]), from: day, to: day, note: z.string().trim().max(500, "Notiz ist zu lang"),
     attest: z.enum(["keiner", "nachgereicht", "liegt_vor"]).default("keiner"),
   }).safeParse(input);
   if (!p.success) throw new AppError("invalid", p.error.issues[0].message);
@@ -242,8 +249,9 @@ export async function freeDays(db: Db, companyId: string, userId: string, from: 
   const out = new Map<string, string>();
   for (const [d, n] of holidaysBetween(from, to, hr.state, hr.extras)) if (d >= from && d <= to) out.set(d, n);
   const r = await db.query(
+    // Freizeitausgleich nimmt das Soll nicht weg: Der Tag zählt als Soll ohne Arbeit und baut das Konto ab.
     `select type, from_day::text as f, to_day::text as t from absences
-     where company_id=$1 and user_id=$2 and status in ('genehmigt','gemeldet') and from_day <= $4 and to_day >= $3`,
+     where company_id=$1 and user_id=$2 and status in ('genehmigt','gemeldet') and type <> 'ausgleich' and from_day <= $4 and to_day >= $3`,
     [companyId, userId, from, to],
   );
   for (const a of r.rows) {

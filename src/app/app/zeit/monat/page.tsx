@@ -89,7 +89,7 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
       </div>
       <p className="muted hint">
         Soll: {fmtMinutes(settings.weeklyMinutes)} pro Woche, Mo–Fr, ab {fmtDay(settings.startDay)}{!!settings.prepMinutes && <>. Verfügungszeit {fmtMinutes(settings.prepMinutes)} pro Woche ist im Ist enthalten</>}
-        {settings.balanceStartMinutes !== 0 && <>, Startsaldo {fmtMinutes(settings.balanceStartMinutes, true)}</>}.
+        {settings.balanceStartMinutes !== 0 && <>, Startsaldo {fmtMinutes(settings.balanceStartMinutes, true)}</>}{!!settings.adjustments?.length && <>, Buchungen (Auszahlung, Korrektur) zusammen {fmtMinutes(settings.adjustments.reduce((a, x) => a + x.minutes, 0), true)}</>}.
       </p>
 
       <section className="card" aria-labelledby="arbzg-h">

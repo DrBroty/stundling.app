@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/session";
 import { AppError } from "@/lib/service";
 import { updateProfile } from "@/lib/account";
 import { savePay, saveRules } from "@/lib/pay";
+import { addBooking, saveCarryoverExpiry, type BookingKind } from "@/lib/balance";
 import { saveEmployment } from "@/lib/employment";
 import type { FormState } from "./actions";
 
@@ -69,6 +70,34 @@ export async function saveRulesAction(_: FormState, f: FormData): Promise<FormSt
     const user = await requireUser();
     const n = (k: string) => Number(str(f, k).replace(",", "."));
     await asUser(getPool(), user.id, (c) => saveRules(c, user.id, str(f, "companyId"), { nightPct: n("night"), sundayPct: n("sunday"), holidayPct: n("holiday") }));
+    revalidatePath("/app", "layout");
+    return { ok: "Gespeichert." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function addBookingAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    const kind = str(f, "kind") as BookingKind;
+    const hours = Number(str(f, "hours").replace(",", "."));
+    if (!Number.isFinite(hours)) throw new AppError("invalid", "Bitte Stunden als Zahl eingeben");
+    // Auszahlung und Jahresabschluss ziehen ab: Eingabe als positive Zahl ist üblich, wir drehen das Vorzeichen.
+    const signed = kind === "korrektur" ? hours : -Math.abs(hours);
+    await asUser(getPool(), user.id, (c) => addBooking(c, user.id, str(f, "companyId"), str(f, "userId"), { day: str(f, "day"), hours: signed, kind, note: str(f, "note") }));
+    revalidatePath("/app", "layout");
+    return { ok: "Gebucht." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function saveExpiryAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    const value = f.get("never") === "on" ? "" : `${str(f, "month").padStart(2, "0")}-${str(f, "dayOfMonth").padStart(2, "0")}`;
+    await asUser(getPool(), user.id, (c) => saveCarryoverExpiry(c, user.id, str(f, "companyId"), value));
     revalidatePath("/app", "layout");
     return { ok: "Gespeichert." };
   } catch (e) {
