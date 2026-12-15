@@ -58,3 +58,20 @@ self.addEventListener("fetch", (e) => {
     );
   }
 });
+
+// Push-Benachrichtigungen: jede Nachricht muss eine Anzeige erzeugen (iPhone/Safari verlangt das).
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { /* ungültig */ }
+  e.waitUntil(self.registration.showNotification(d.title || "Stundling", {
+    body: d.body || "", tag: d.tag, icon: "/icon-192.png", badge: "/icon-192.png", data: { url: d.url || "/app" },
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || "/app";
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    for (const c of list) if ("focus" in c) { c.navigate(url).catch(() => {}); return c.focus(); }
+    return self.clients.openWindow(url);
+  }));
+});

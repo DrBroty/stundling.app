@@ -10,6 +10,9 @@ import { fmtMinutes, localDay } from "@/lib/time";
 import { getProfile, listSessions } from "@/lib/account";
 import { PasskeyAdd } from "@/components/Passkey";
 import { ActionForm } from "@/components/ActionForm";
+import { PushToggle } from "@/components/PushToggle";
+import { pushEnabled, vapidPublicKey } from "@/lib/push";
+import { savePrefsAction } from "../../push-actions";
 import { AddCompany } from "@/components/AddCompany";
 import {
   changePasswordAction, deleteAccountAction, deletePasskeyAction, requestEmailChangeAction,
@@ -17,7 +20,7 @@ import {
 } from "../../actions";
 import { updateProfileAction } from "../../profile-actions";
 
-const TABS = [["profil", "Profil"], ["firmen", "Firmen"], ["sicherheit", "Sicherheit"], ["darstellung", "Darstellung"], ["daten", "Daten"]] as const;
+const TABS = [["profil", "Profil"], ["firmen", "Firmen"], ["sicherheit", "Sicherheit"], ["mitteilungen", "Mitteilungen"], ["darstellung", "Darstellung"], ["daten", "Daten"]] as const;
 
 export const metadata = { title: "Konto" };
 export const dynamic = "force-dynamic";
@@ -31,9 +34,10 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
   const t = jar.get("theme")?.value;
   const theme = t === "light" || t === "dark" ? t : "auto";
   const year = Number(localDay(new Date()).slice(0, 4));
-  const { passkeys, sessions, memberships, profile, contracts } = await asUser(getPool(), user.id, async (c) => {
+  const { passkeys, sessions, memberships, profile, contracts, prefs } = await asUser(getPool(), user.id, async (c) => {
     const ms = await getMemberships(c, user.id);
     return {
+      prefs: (await c.query("select plan, absence, reminder, staffing from push_prefs where user_id = $1", [user.id])).rows[0] ?? { plan: true, absence: true, reminder: true, staffing: true },
       passkeys: await listPasskeys(c, user.id),
       sessions: await listSessions(c, user.id, token),
       memberships: ms,
@@ -150,6 +154,28 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
         </section>
         </div>
       )}
+      {view === "mitteilungen" && (
+        <section className="card narrowcol">
+          <h2>Mitteilungen</h2>
+          {pushEnabled() ? (
+            <>
+              <PushToggle publicKey={vapidPublicKey()} />
+              <h3 style={{ marginTop: "1.25rem" }}>Worüber</h3>
+              <ActionForm action={savePrefsAction} submit="" auto>
+                <div className="check-list">
+                  <label><input type="checkbox" name="plan" defaultChecked={prefs.plan} />Dienstplan veröffentlicht</label>
+                  <label><input type="checkbox" name="absence" defaultChecked={prefs.absence} />Urlaub genehmigt oder abgelehnt</label>
+                  <label><input type="checkbox" name="reminder" defaultChecked={prefs.reminder} />Erinnerung, wenn die Schicht begonnen hat und nicht gestempelt wurde</label>
+                  <label><input type="checkbox" name="staffing" defaultChecked={prefs.staffing} />Unterbesetzung im Plan (nur Leitung)</label>
+                </div>
+              </ActionForm>
+            </>
+          ) : (
+            <p className="muted">Benachrichtigungen sind noch nicht eingerichtet.</p>
+          )}
+        </section>
+      )}
+
       {view === "darstellung" && (
         <div className="grid">
           <section className="card">
