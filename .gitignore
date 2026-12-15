@@ -1,8 +1,9 @@
-node_modules
-.next
-out
-next-env.d.ts
 *.tsbuildinfo
 .env
 .env.local
+.next
 coverage
+e2e/bilder/
+next-env.d.ts
+node_modules
+out

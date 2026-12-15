@@ -58,7 +58,7 @@ select { width: auto; max-width: 100%; } .card form select { width: 100%; } li.r
 .hint { font-size: .85rem; margin: .5rem 0 0; }
 
 /* Raster und Tabs */
-.grid { display: grid; gap: 1rem; grid-template-columns: 1fr; } .grid > .card { margin-bottom: 0; }
+.grid { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); } .grid > .card { margin-bottom: 0; }
 .tabs { margin-bottom: 1.25rem; gap: .25rem; padding: .25rem; background: var(--card); border: 1px solid var(--border); border-radius: 8px; display: inline-flex; max-width: 100%; overflow-x: auto; flex-wrap: nowrap; }
 .tabs .btn { border-color: transparent; background: transparent; padding: .45rem 1rem; min-height: 40px; white-space: nowrap; }
 .tabs .btn[aria-current="true"] { background: var(--primary); color: var(--primary-text); }
@@ -70,7 +70,7 @@ nav a.btn.small[aria-current="true"] { background: var(--primary); color: var(--
 .stempel-buttons { justify-content: center; gap: .75rem; }
 button.big, .btn.big { min-height: 56px; min-width: 9rem; font-size: 1.1rem; padding: .75rem 1.5rem; border-radius: 8px; }
 .warn { color: var(--warn); margin: .5rem 0 0; font-weight: 600; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .75rem; }
 .stats { display: grid; gap: .75rem; grid-template-columns: 1fr 1fr; margin-bottom: .75rem; }
 .stats .card { margin: 0; display: flex; flex-direction: column; padding: .85rem 1rem; border-top: 3px solid var(--accent); }
 .stats .muted { font-size: .85rem; } .stats strong { font-family: var(--font-head); font-size: 1.5rem; font-variant-numeric: tabular-nums; }
@@ -115,7 +115,7 @@ mark { background: linear-gradient(transparent 62%, color-mix(in srgb, var(--acc
   .auth-main { padding: 2.5rem; } main { padding-top: 2rem; }
 }
 @media (min-width: 900px) {
-  .grid { grid-template-columns: 1fr 1fr; align-items: start; }
+  .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
   .auth { grid-template-columns: 5fr 6fr; } .auth-main { padding: 3rem; }
   .auth-side { display: flex; flex-direction: column; justify-content: center; gap: 1rem; padding: 3rem; color: #fff; background: #0b5c56; }
   .auth-side img { border-radius: 8px; } .auth-side h2 { font-size: 2rem; font-weight: 900; margin: .5rem 0; }
@@ -255,7 +255,7 @@ main > * + h2 { margin-top: var(--s-5); }
 
 /* In der App führt die Leiste schon zur Übersicht: kein zweites "Zur App" oben */
 body:has(.with-rail) .to-app { display: none; }
-.stack { display: grid; gap: 1rem; align-content: start; min-width: 0; } .stack > .card { margin-bottom: 0; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-content: start; min-width: 0; } .stack > .card { margin-bottom: 0; }
 
 /* Unterreiter (z. B. Dienstplan): gleiche Optik wie .tabs, aber auch neben der App-Leiste sichtbar */
 .subtabs { display: flex; gap: .25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; } .subtabs::-webkit-scrollbar { display: none; }
@@ -294,3 +294,14 @@ td form { margin: 0; } td form > div { margin-top: 0 !important; } td form butto
 .list .add-row { padding: .5rem 0 0; border: 0; }
 .add-tile { display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; min-height: 3.5rem; background: transparent; border: 1px dashed var(--border-in); border-radius: 8px; color: var(--muted); font-weight: 700; }
 .add-tile span { font-size: 1.4rem; line-height: 1; } .add-tile:hover { color: var(--primary); border-color: var(--primary); background: var(--primary-soft); }
+
+/* PWA: Update-Hinweis und Installieren (eckig, mit Rand wie die übrigen Flächen) */
+.pwa-bar { position: fixed; z-index: 40; left: max(.5rem, env(safe-area-inset-left)); right: max(.5rem, env(safe-area-inset-right)); bottom: calc(.5rem + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .6rem .8rem; background: var(--card); border: 1.5px solid var(--primary); border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,.18); font-weight: 700; }
+.pwa-bar span { flex: 1 1 100%; } .pwa-bar button { flex: 1 1 8rem; }
+@media (min-width: 640px) { .pwa-bar span { flex: 1 1 auto; } .pwa-bar button { flex: none; } }
+body:has(.rail) .pwa-bar { bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+@media (min-width: 900px) { .pwa-bar { left: auto; max-width: 30rem; } body:has(.rail) .pwa-bar { bottom: calc(.5rem + env(safe-area-inset-bottom)); } }
+.install-hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin: .75rem 0 1rem; padding: .6rem .8rem; background: var(--primary-soft); border: 1.5px solid var(--primary); border-radius: 6px; }
+.install-hint p { margin: 0; flex: 1 1 16rem; }
+.with-rail > .install-hint { margin-inline: 1rem; }
+@media (min-width: 900px) { .with-rail > .install-hint { margin-inline: 0; } }

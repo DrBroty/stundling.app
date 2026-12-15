@@ -1,5 +1,32 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#172120" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="noindex">
 <title>Offline · Stundling</title>
-<style>body{font:16px system-ui;margin:2rem;color:#14181f;background:#f6f7f9}@media(prefers-color-scheme:dark){body{color:#e7ebf1;background:#0e1116}}a{color:#1f6feb}</style></head>
-<body><h1>Keine Verbindung</h1><p>Diese Seite braucht gerade Internet. Bitte später erneut versuchen.</p>
-<p>Stempeln geht auch offline: <a href="/app/zeit">Zur Stempeluhr</a> (nur, wenn sie hier schon einmal geöffnet war).</p></body></html>
+<style>
+:root{--bg:#f5f7f6;--card:#fff;--text:#10201e;--muted:#5a6b68;--border:#dde5e3;--primary:#0f766e;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1514;--card:#172120;--text:#e8f0ee;--muted:#9bb0ab;--border:#2a3836;--primary:#2dd4bf;--on:#042f2e}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;font:16px/1.55 system-ui,sans-serif;background:var(--bg);color:var(--text);padding:max(1rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left))}
+main{width:100%;max-width:30rem;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.5rem}
+h1{margin:0 0 .75rem;font-size:1.6rem;line-height:1.15;font-weight:800}
+p{margin:0 0 1rem;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:.5rem}
+a,button{display:inline-flex;justify-content:center;padding:.65rem 1.1rem;font:inherit;font-weight:700;border:1.5px solid var(--border);border-radius:6px;background:var(--card);color:var(--text);text-decoration:none;cursor:pointer}
+.primary{background:var(--primary);border-color:var(--primary);color:var(--on)}
+#queue{color:var(--text);font-weight:700}
+</style></head>
+<body><main>
+<h1>Keine Verbindung</h1>
+<p>Diese Seite braucht Internet. Bitte später erneut versuchen.</p>
+<p>Stempeln geht auch ohne Netz. Die Zeiten werden gespeichert und später gesendet, sobald Sie wieder online sind (nur, wenn die Stempeluhr hier schon einmal geöffnet war).</p>
+<p id="queue" hidden></p>
+<div class="row"><a class="primary" href="/app/zeit">Zur Stempeluhr</a><button onclick="location.reload()">Erneut versuchen</button></div>
+</main>
+<script>
+// Wartende Stempelungen anzeigen (Schlüssel beginnt mit "stundling.", enthält "queue")
+try{var n=0;for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf("stundling.")===0){try{var v=JSON.parse(localStorage.getItem(k)||"null");if(v&&Array.isArray(v.queue))n+=v.queue.length}catch(e){}}}
+if(n){var q=document.getElementById("queue");q.hidden=false;q.textContent=n+(n===1?" Stempelung wartet":" Stempelungen warten")+" auf die Verbindung."}}catch(e){}
+window.addEventListener("online",function(){location.reload()});
+</script></body></html>
