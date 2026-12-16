@@ -68,6 +68,7 @@ describe("Adressen (Host-Regeln)", () => {
   });
   it("terminal: nur Stempeluhr, sonst 404", () => {
     expect(decide("terminal", "/", "GET", false, u)).toEqual({ rewrite: "/terminal" });
+    expect(decide("terminal", "/manifest.webmanifest", "GET", false, u)).toEqual({ rewrite: "/terminal.webmanifest" });
     expect(decide("terminal", "/koppeln/abc", "GET", false, u)).toEqual({ rewrite: "/terminal/koppeln/abc" });
     expect(decide("terminal", "/terminal", "GET", false, u)).toEqual({ redirect: "/" });
     expect(decide("terminal", "/terminal/koppeln/abc", "GET", false, u)).toEqual({ redirect: "/koppeln/abc" });

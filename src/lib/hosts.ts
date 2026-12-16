@@ -63,6 +63,7 @@ export function decide(zone: Zone, path: string, method: string, hasSession: boo
   if (zone === "terminal") {
     // Auf der Terminal-Adresse ist die Stempeluhr die Startseite: terminal.stundling.app/ (ohne /terminal)
     if (path === "/") return { rewrite: "/terminal" };
+    if (path === "/manifest.webmanifest") return { rewrite: "/terminal.webmanifest" }; // eigene App: Name, Icon, Vollbild
     if (under(path, "/koppeln")) return { rewrite: `/terminal${path}` };
     if (under(path, "/terminal")) return { redirect: path.slice("/terminal".length) || "/" };
     if (under(path, "/api/terminal")) return null;
