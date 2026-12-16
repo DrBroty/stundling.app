@@ -88,3 +88,28 @@ describe("Service Worker", () => {
     expect(clear).toContain(name);
   });
 });
+
+describe("Terminal-Manifest (eigene App)", () => {
+  const m = JSON.parse(readFileSync(join(pub, "terminal.webmanifest"), "utf8"));
+  test("eigener Name, Start in der Stempeluhr, Vollbild, Querformat", () => {
+    expect(m.name).toBe("Stundling Stempeluhr");
+    expect(m.short_name).not.toBe(manifest.short_name);
+    expect(m.id).not.toBe(manifest.id);
+    expect(m.start_url).toBe("/");
+    expect(m.display).toBe("fullscreen");
+    expect(m.orientation).toBe("landscape");
+  });
+  test("Icons existieren, Größe stimmt, 192 und 512 vorhanden, anders als die App", () => {
+    for (const i of m.icons) {
+      expect(existsSync(join(pub, i.src))).toBe(true);
+      if (i.type === "image/png") {
+        const [w, h] = i.sizes.split("x").map(Number);
+        expect(png(i.src)).toEqual({ w, h });
+      }
+    }
+    for (const size of ["192x192", "512x512"]) expect(m.icons.some((i: { sizes: string }) => i.sizes === size)).toBe(true);
+    expect(m.icons.some((i: { purpose: string }) => i.purpose === "maskable")).toBe(true);
+    expect(m.icons.some((i: { src: string }) => manifest.icons.some((a: { src: string }) => a.src === i.src))).toBe(false);
+    expect(png("terminal-apple-touch-icon.png")).toEqual({ w: 180, h: 180 });
+  });
+});

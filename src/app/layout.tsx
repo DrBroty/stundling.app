@@ -18,7 +18,7 @@ const startupImage = splashDevices.flatMap((d) =>
   })),
 );
 
-export const metadata: Metadata = {
+const baseMetadata: Metadata = {
   title: { default: "Stundling", template: "%s · Stundling" },
   description: "Arbeitszeit, Dienstplan und Urlaub für Ihr Team.",
   manifest: "/manifest.webmanifest",
@@ -27,6 +27,18 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
   other: { "apple-mobile-web-app-capable": "yes" },
 };
+
+/** Auf der Terminal-Adresse ist es eine eigene App: eigener Name, Icon und Manifest (der Proxy liefert dort terminal.webmanifest). */
+export async function generateMetadata(): Promise<Metadata> {
+  if (zoneOf((await headers()).get("host")) !== "terminal") return baseMetadata;
+  return {
+    ...baseMetadata,
+    title: { default: "Stundling Stempeluhr", template: "%s · Stundling" },
+    description: "Stempeluhr für das Tablet im Betrieb.",
+    icons: { icon: [{ url: "/terminal-icon.svg", type: "image/svg+xml" }, { url: "/terminal-icon-192.png", sizes: "192x192", type: "image/png" }], apple: "/terminal-apple-touch-icon.png" },
+    appleWebApp: { capable: true, title: "Stempeluhr", statusBarStyle: "default" },
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",
