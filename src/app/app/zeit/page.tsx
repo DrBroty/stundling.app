@@ -32,65 +32,76 @@ export default async function ZeitPage({ searchParams }: { searchParams: Promise
   const { memberships, current, running, entries, members } = data;
 
   if (!current) {
-    return <div className="card"><p>Sie gehören noch zu keiner Firma. <Link href="/app">Zur Übersicht</Link></p></div>;
+    return <div className="status-box"><h1>Noch keine Firma</h1><p className="muted">Sie gehören noch zu keiner Firma. Nehmen Sie eine Einladung an oder legen Sie eine Firma an.</p><Link className="btn primary" href="/app">Zur Übersicht</Link></div>;
   }
   const total = entries.reduce((a, e) => a + netSeconds(e, now), 0) / 60;
 
   return (
     <>
-      <h1>Zeiterfassung</h1>
+      <div className="page-head">
+        <div>
+          <p className="page-sub">{new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Berlin" }).format(now)}</p>
+          <h1>Stempeln</h1>
+        </div>
+      </div>
       <ZeitNav active="stempeln" companyId={current.companyId} lead={canSeeMembers(current.role)} />
       {memberships.length > 1 && !running && (
-        <nav className="row" aria-label="Firma wählen" style={{ marginBottom: "1rem" }}>
+        <nav className="seg company-switch" aria-label="Firma wählen">
           {memberships.map((m) => (
-            <Link key={m.companyId} className="btn small" href={`/app/zeit?firma=${m.companyId}`} aria-current={m.companyId === current.companyId}>{m.companyName}</Link>
+            <Link key={m.companyId} href={`/app/zeit?firma=${m.companyId}`} aria-current={m.companyId === current.companyId ? "page" : undefined}>{m.companyName}</Link>
           ))}
         </nav>
       )}
       <div className="grid">
         <div className="stack">
-        <Stempeluhr
-          userId={user.id}
-          companyId={current.companyId}
-          companyName={current.companyName}
-          server={running ? {
-            id: running.id, companyId: running.companyId, startedAt: running.startedAt.toISOString(),
-            breakStartedAt: running.breakStartedAt?.toISOString() ?? null, breakSeconds: running.breakSeconds,
-          } : null}
-        />
-
-        <section className="card">
-          <h2>Heute · {fmtMinutes(total)}</h2>
-          {entries.length === 0 && <p className="muted">Noch nichts erfasst.</p>}
-          <ul className="list">
-            {entries.map((e) => (
-              <li key={e.id} className="row between">
-                <span>
-                  {fmtTime(e.startedAt)} – {e.endedAt ? fmtTime(e.endedAt) : "läuft"}
-                  <br /><span className="muted">Pause {Math.round(e.breakSeconds / 60)} min · {fmtMinutes(netSeconds(e, now) / 60)}{e.source === "manual" && " · nachgetragen"}</span>
-                </span>
-                {e.endedAt && <Link className="btn small" href={`/app/zeit/eintrag/${e.id}`}>Details</Link>}
-              </li>
-            ))}
-          </ul>
-        </section>
+          <Stempeluhr
+            userId={user.id}
+            companyId={current.companyId}
+            companyName={current.companyName}
+            todayLabel={total > 0 ? `Heute bisher ${fmtMinutes(total)} gearbeitet.` : undefined}
+            server={running ? {
+              id: running.id, companyId: running.companyId, startedAt: running.startedAt.toISOString(),
+              breakStartedAt: running.breakStartedAt?.toISOString() ?? null, breakSeconds: running.breakSeconds,
+            } : null}
+          />
         </div>
 
-        <section className="card">
-          <h2>Nachtragen</h2>
-          <ActionForm action={manualEntryAction} submit="Eintrag speichern">
-            <input type="hidden" name="companyId" value={current.companyId} />
-            {members.length > 0 && (
-              <>
-                <label htmlFor="userId">Für</label>
-                <select id="userId" name="userId" defaultValue={user.id}>
-                  {members.map((m) => <option key={m.userId} value={m.userId}>{m.name} ({ROLE_LABEL[m.role]})</option>)}
-                </select>
-              </>
+        <div className="stack">
+          <section className="card">
+            <div className="sec-head"><h2>Heute</h2><strong className="tnum">{fmtMinutes(total)}</strong></div>
+            {entries.length === 0 ? <p className="muted">Noch nichts erfasst. Ihre Buchungen erscheinen hier, sobald Sie stempeln.</p> : (
+              <ul className="list entry-list">
+                {entries.map((e) => (
+                  <li key={e.id}>
+                    <span>
+                      <strong className="when">{fmtTime(e.startedAt)} – {e.endedAt ? fmtTime(e.endedAt) : "läuft"}</strong>
+                      <br /><span className="muted small">Pause {Math.round(e.breakSeconds / 60)} min · {fmtMinutes(netSeconds(e, now) / 60)}{e.source === "manual" && " · nachgetragen"}</span>
+                    </span>
+                    {e.endedAt && <Link className="btn small ghost" href={`/app/zeit/eintrag/${e.id}`}>Details<span className="sr-only"> zu {fmtTime(e.startedAt)} Uhr</span></Link>}
+                  </li>
+                ))}
+              </ul>
             )}
-            <ManualFields v={{ day: today, start: "08:00", end: "16:00", breakMinutes: 30, note: "" }} />
-          </ActionForm>
-        </section>
+          </section>
+
+          <details className="disclosure" open={members.length > 0}>
+            <summary>Zeit nachtragen<small>Stempeln vergessen?</small></summary>
+            <div className="disclosure-body">
+              <ActionForm action={manualEntryAction} submit="Eintrag speichern">
+                <input type="hidden" name="companyId" value={current.companyId} />
+                {members.length > 0 && (
+                  <>
+                    <label htmlFor="userId">Für</label>
+                    <select id="userId" name="userId" defaultValue={user.id}>
+                      {members.map((m) => <option key={m.userId} value={m.userId}>{m.name} ({ROLE_LABEL[m.role]})</option>)}
+                    </select>
+                  </>
+                )}
+                <ManualFields v={{ day: today, start: "08:00", end: "16:00", breakMinutes: 30, note: "" }} />
+              </ActionForm>
+            </div>
+          </details>
+        </div>
       </div>
     </>
   );

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { notFound, redirect } from "next/navigation";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
@@ -44,7 +45,7 @@ export default async function Person({ params, searchParams }: { params: Promise
   const addr = [e.street, [e.zip, e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   return (
     <>
-      <p className="muted" style={{ margin: 0 }}><Link href={`/app/mitarbeiter?firma=${cid}`}>← Alle Mitarbeiter</Link></p>
+      <Link className="back-link" href={`/app/mitarbeiter?firma=${cid}`}><Icon name="chevron" />Alle Mitarbeiter</Link>
       <h1>{e.name}</h1>
       <p className="muted row" style={{ gap: ".5rem" }}>{e.email}<span className="badge">{ROLE_LABEL[e.role]}</span></p>
       <div className="cards-two">

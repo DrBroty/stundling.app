@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Icon } from "./Icon";
 import { startAuthentication, startRegistration, browserSupportsWebAuthn } from "@simplewebauthn/browser";
 
 async function post(url: string, body?: unknown) {
@@ -37,7 +38,7 @@ export function PasskeyLogin({ next }: { next: string }) {
   }
   return (
     <div>
-      <button type="button" onClick={go} disabled={busy}>Mit Passkey anmelden</button>
+      <button type="button" className="passkey-btn" onClick={go} disabled={busy} aria-busy={busy}><Icon name="lock" size={20} />{busy ? "Passkey wird geprüft …" : "Mit Passkey anmelden"}</button>
       {err && <p className="error" role="alert">{err}</p>}
     </div>
   );
@@ -62,7 +63,7 @@ export function PasskeyAdd() {
   }
   return (
     <div>
-      <button type="button" onClick={go} disabled={busy}>Passkey hinzufügen</button>
+      <button type="button" onClick={go} disabled={busy} aria-busy={busy}><Icon name="plus" size={20} />Passkey hinzufügen</button>
       {msg?.error && <p className="error" role="alert">{msg.error}</p>}
     </div>
   );

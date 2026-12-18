@@ -8,6 +8,8 @@ import { costRows } from "@/lib/costs";
 import { euro, minijobMonthLimitCents } from "@/lib/pay";
 import { fmtMinutes, localDay, MONTH_NAMES, monthRange, shiftMonth } from "@/lib/time";
 import { TeamTabs } from "@/components/TeamTabs";
+import { MonthNav } from "@/components/MonthNav";
+import { Icon } from "@/components/Icon";
 
 export const metadata = { title: "Personalkosten" };
 export const dynamic = "force-dynamic";
@@ -37,10 +39,9 @@ export default async function KostenPage({ searchParams }: { searchParams: Promi
     <>
       <h1>Personalkosten</h1>
       <TeamTabs active="kosten" companyId={current.companyId} month={month} />
-      <div className="row between" style={{ marginBottom: "1rem" }}>
-        <Link className="btn small" href={q(shiftMonth(month, -1))}>← Zurück</Link>
-        <strong>{MONTH_NAMES[mm - 1]} {y}</strong>
-        <Link className="btn small" href={q(shiftMonth(month, 1))}>Weiter →</Link>
+      <div className="toolbar">
+        <MonthNav prev={q(shiftMonth(month, -1))} next={q(shiftMonth(month, 1))} label={`${MONTH_NAMES[mm - 1]} ${y}`} />
+        <div className="push row"><a className="btn small" href={`/api/zeit/export?art=kosten&firma=${cid}&monat=${month}&person=alle`}><Icon name="download" size={18} />CSV Personalkosten</a></div>
       </div>
       <p className="muted">Schätzung aus den gestempelten Stunden: Brutto, ohne Arbeitgeberanteile. {missing > 0 && <>Bei {missing} {missing === 1 ? "Person fehlt" : "Personen fehlt"} der Stundenlohn (unter <Link href={`/app/mitarbeiter?firma=${cid}`}>Mitarbeiter</Link>).</>}</p>
       <div className="card tablewrap">
@@ -67,9 +68,7 @@ export default async function KostenPage({ searchParams }: { searchParams: Promi
           <tfoot><tr><th>Summe</th><td className="num">–</td><td className="num">–</td><td className="num">{euro(sum.base)}</td><td className="num">{euro(sum.extra)}</td><td className="num"><strong>{euro(sum.total)}</strong></td></tr></tfoot>
         </table>
       </div>
-      <p className="row"><a className="btn" href={`/api/zeit/export?art=kosten&firma=${cid}&monat=${month}&person=alle`}>CSV Personalkosten</a></p>
-
-      <p className="muted" style={{ marginTop: "1.5rem" }}>Zuschläge einstellen: <Link href={`/app/einstellungen/abrechnung?firma=${cid}`}>Einstellungen, Abrechnung</Link>.</p>
+      <p className="muted hint" style={{ marginTop: "var(--s-4)" }}>Zuschläge einstellen: <Link href={`/app/einstellungen/abrechnung?firma=${cid}`}>Einstellungen, Abrechnung</Link>.</p>
     </>
   );
 }

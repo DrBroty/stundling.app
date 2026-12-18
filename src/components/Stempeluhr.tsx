@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Icon } from "./Icon";
 
 type Run = { id: string; companyId: string; startedAt: string; breakStartedAt: string | null; breakSeconds: number };
 type Ev = {
@@ -38,8 +39,12 @@ function reduce(run: Run | null, ev: Ev): Run | null {
   return null;
 }
 
-export function Stempeluhr({ userId, companyId, companyName, server }: {
+export function Stempeluhr({ userId, companyId, companyName, server, compact, todayLabel }: {
   userId: string; companyId: string; companyName: string; server: Run | null;
+  /** Kleinere Fassung für die Übersicht */
+  compact?: boolean;
+  /** Text, wenn nicht eingestempelt (z. B. „Heute bisher 7:30 h“) */
+  todayLabel?: string;
 }) {
   const key = `stundling.stempel.${userId}`;
   const clockKey = `stundling.uhr.${userId}`;
@@ -157,27 +162,49 @@ export function Stempeluhr({ userId, companyId, companyName, server }: {
   const total = run && now ? (now - Date.parse(run.startedAt)) / 1000 : 0;
   const brk = run && now ? run.breakSeconds + (run.breakStartedAt ? (now - Date.parse(run.breakStartedAt)) / 1000 : 0) : 0;
   const pending = state.queue.length;
+  const mode = !run ? "idle" : onBreak ? "break" : "running";
+  const since = run ? new Date(run.startedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }) : "";
+  const hm = (sec: number) => { const m = Math.max(0, Math.floor(sec / 60)); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")} h`; };
+  const work = Math.max(0, total - brk);
 
   return (
-    <section className="card stempel" aria-label="Stempeluhr">
-      <p className="muted" style={{ margin: 0 }}>{companyName}</p>
-      <output className="clock" aria-live="off">{run ? fmtClock(total - brk) : "00:00:00"}</output>
-      <p className="muted" style={{ margin: "0 0 1rem" }}>
-        {!run && "Nicht eingestempelt"}
-        {run && !onBreak && `Seit ${new Date(run.startedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })} Uhr`}
-        {run && onBreak && now > 0 && `Pause seit ${fmtClock((now - Date.parse(run.breakStartedAt!)) / 1000).slice(3)} min`}
-        {run && brk > 0 && !onBreak && ` · Pause bisher ${Math.round(brk / 60)} min`}
-      </p>
-      <div className="row stempel-buttons">
-        {!run && <button className="primary big tactile" onClick={() => send("start")}>Einstempeln</button>}
-        {run && !onBreak && <button className="big tactile" onClick={() => send("pause")}>Pause</button>}
-        {run && onBreak && <button className="primary big tactile" onClick={() => send("resume")}>Weiter</button>}
-        {run && <button className="big danger tactile" onClick={() => send("stop")}>Ausstempeln</button>}
+    <section className={`clock-card${compact ? " compact" : ""}${mode === "running" ? " is-running" : mode === "break" ? " is-break" : ""}`} aria-label="Stempeluhr">
+      <div className="clock-top">
+        <span className="clock-company" title={companyName}>{companyName}</span>
+        <output className={`clock-state${mode === "running" ? " is-running" : mode === "break" ? " is-break" : ""}`}>
+          <i className="status-dot" aria-hidden="true" />
+          {mode === "idle" ? "Nicht eingestempelt" : mode === "break" ? "Pause" : "Eingestempelt"}
+        </output>
       </div>
-      <div aria-live="polite">
-        {!online && <p className="warn">Offline: Stempeln geht weiter und wird später gesendet.</p>}
-        {pending > 0 && <p className="muted">{pending} {pending === 1 ? "Ereignis wartet" : "Ereignisse warten"} auf Übertragung.</p>}
-        {msg && <p className="error" role="alert">{msg}</p>}
+      <div className="clock-main">
+        <output className="clock-time" aria-live="off" aria-label={run ? `Arbeitszeit ${fmtClock(total - brk)}` : "Arbeitszeit 0 Stunden"}>{run ? fmtClock(total - brk) : "00:00:00"}</output>
+        <p className="clock-sub">
+          {!run && (todayLabel ?? "Bereit zum Einstempeln.")}
+          {run && !onBreak && <>Seit {since} Uhr{brk >= 60 && <> · Pause bisher {Math.round(brk / 60)} min</>}</>}
+          {run && onBreak && now > 0 && <>Pause seit {fmtClock((now - Date.parse(run.breakStartedAt!)) / 1000).slice(3)} min · gestartet {since} Uhr</>}
+        </p>
+      </div>
+      <div className={`stempel-buttons${run ? " two-up" : ""}`}>
+        {!run && <button className="primary big" onClick={() => send("start")}><Icon name="play" />Einstempeln</button>}
+        {run && !onBreak && <button className="big" onClick={() => send("pause")}><Icon name="pause" />Pause</button>}
+        {run && onBreak && <button className="primary big" onClick={() => send("resume")}><Icon name="play" />Weiter</button>}
+        {run && <button className="big danger" onClick={() => send("stop")}><Icon name="stop" />Ausstempeln</button>}
+      </div>
+      {run && now > 0 && total > 0 && (
+        <div className="clock-strip">
+          <div className="day-strip" aria-hidden="true">
+            <i className="ds-work" style={{ flexGrow: Math.max(work, 1) }} />
+            {brk > 0 && <i className="ds-break" style={{ flexGrow: brk }} />}
+            <i className="ds-now" />
+          </div>
+          <p className="day-legend"><span>Arbeit <b>{hm(work)}</b></span><span>Pause <b>{hm(brk)}</b></span></p>
+        </div>
+      )}
+      <div className="clock-foot" aria-live="polite">
+        {!online && <p className="sync-line is-offline"><Icon name="cloudOff" />Offline: Stempeln geht weiter und wird später gesendet.</p>}
+        {pending > 0 && <p className="sync-line is-pending"><Icon name="sync" />{pending} {pending === 1 ? "Ereignis wartet" : "Ereignisse warten"} auf Übertragung.</p>}
+        {now > 0 && online && pending === 0 && !msg && <p className="sync-line"><Icon name="cloud" />Alles übertragen.</p>}
+        {msg && <p className="error sync-msg" role="alert">{msg}</p>}
       </div>
     </section>
   );

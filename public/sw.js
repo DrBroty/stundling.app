@@ -4,7 +4,7 @@
 // - Stempel-Ereignisse sammelt die Seite im Browser-Speicher (localStorage) und sendet sie später.
 // - Eine neue Version wartet, bis die Seite "SKIP_WAITING" schickt (Knopf "Jetzt aktualisieren").
 // Bei Änderungen an dieser Datei VERSION erhöhen, sonst erkennt der Browser die Änderung nicht zuverlässig.
-const VERSION = "2026-12-15-1";
+const VERSION = "2026-12-18-1"; // Redesign: neue Offline-Seite
 const STATIC = "stundling-static-v2";
 const PAGES = "stundling-pages-v2"; // Name auch in ClearPageCache.tsx und Abmelden
 const SHELL = "stundling-shell-v2";

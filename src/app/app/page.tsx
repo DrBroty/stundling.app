@@ -1,15 +1,20 @@
 import Link from "next/link";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { ROLE_LABEL } from "@/lib/roles";
+import { canSeeMembers } from "@/lib/roles";
 import { getMemberships } from "@/lib/service";
 import { listMyUpcoming, type Shift } from "@/lib/plan";
+import { listAbsences } from "@/lib/absence";
 import { getRunning, listEntries, loadMonth } from "@/lib/worktime";
 import { netSeconds } from "@/lib/calc";
 import { addDays, fmtMinutes, fmtTime, localDay, WEEKDAY_SHORT, weekday, zonedToUtc } from "@/lib/time";
+import { Stempeluhr } from "@/components/Stempeluhr";
+import { Icon } from "@/components/Icon";
 
 export const metadata = { title: "Übersicht" };
 export const dynamic = "force-dynamic";
+
+const dayFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "Europe/Berlin" });
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ firma?: string }> }) {
   const user = await requireUser();
@@ -23,9 +28,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     const running = await getRunning(c, user.id);
     const month = current ? await loadMonth(c, current.companyId, user.id, today.slice(0, 7), new Date()) : null;
     const shifts: Shift[] = current ? (await listMyUpcoming(c, user.id, new Date(), 5)).filter((x) => x.companyId === current.companyId) : [];
-    return { memberships, current, week, monday, today, running, shifts, balance: month?.overview.balanceMin ?? null };
+    const lead = !!current && canSeeMembers(current.role);
+    const requests = lead ? (await listAbsences(c, current.companyId, { status: ["beantragt"] })).length : 0;
+    return { memberships, current, week, monday, today, running, shifts, balance: month?.overview.balanceMin ?? null, lead, requests };
   });
-  const { memberships, current, week, monday, today, running, shifts, balance } = data;
+  const { memberships, current, week, monday, today, running, shifts, balance, lead, requests } = data;
   const recent = [...week].filter((e) => e.endedAt).reverse().slice(0, 5);
   const now = new Date();
   const hour = Number(new Intl.DateTimeFormat("de-DE", { hour: "numeric", hour12: false, timeZone: "Europe/Berlin" }).format(now));
@@ -37,73 +44,113 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   });
   const weekMin = days.reduce((a, d) => a + d.min, 0);
   const todayMin = days.find((d) => d.day === today)?.min ?? 0;
+  const scale = Math.max(8 * 60, ...days.map((d) => d.min));
+  // Läuft die Zeit in einer anderen Firma, zeigt die Stempeluhr diese Firma (wie auf der Stempelseite)
+  const stampAt = (running && memberships.find((m) => m.companyId === running.companyId)) || current;
 
   return (
     <>
-      <p className="muted" style={{ margin: 0 }}>{new Intl.DateTimeFormat("de-DE", { dateStyle: "full", timeZone: "Europe/Berlin" }).format(now)}</p>
-      <h1 style={{ marginBottom: ".25rem" }}>{greeting}, {user.name.split(" ")[0]}</h1>
-      <p className="muted row" style={{ gap: ".5rem" }}>{current ? <Link href={`/app/firma?firma=${current.companyId}`}>{current.companyName}</Link> : "Übersicht"}{current && <span className="badge">{ROLE_LABEL[current.role]}</span>}</p>
-
-      {current && (
-        <>
-          <div className="weekstrip" aria-label="Diese Woche">
-            {days.map((d) => (
-              <div key={d.day} className={`wd${d.day === today ? " today" : ""}${weekday(d.day) % 6 === 0 ? " we" : ""}`}>
-                <span>{WEEKDAY_SHORT[weekday(d.day)]}</span>
-                <strong>{Number(d.day.slice(8))}</strong>
-                <em>{d.min > 0 ? fmtMinutes(d.min) : "–"}</em>
-              </div>
-            ))}
-          </div>
-          <div className="stats stats3">
-            <Link className="card stamp-card" href={`/app/zeit?firma=${current.companyId}`}>
-              <span className="muted">{running ? "Eingestempelt" : "Bereit"}</span><strong>{running ? "Zur Stempeluhr" : "Einstempeln"}</strong>
-            </Link>
-            <div className="card"><span className="muted">Heute</span><strong>{fmtMinutes(todayMin)}</strong></div>
-            <div className="card"><span className="muted">Diese Woche</span><strong>{fmtMinutes(weekMin)}</strong></div>
-            {balance !== null && <div className="card"><span className="muted">Überstundenkonto</span><strong className={balance < 0 ? "neg" : undefined}>{fmtMinutes(balance, true)}</strong></div>}
-          </div>
-          <section className="card">
-            <div className="row between"><h2 style={{ margin: 0 }}>Nächste Schichten</h2><Link className="btn small ghost" href={`/app/plan?firma=${current.companyId}`}>Dienstplan</Link></div>
-            {shifts.length === 0 ? <p className="muted" style={{ margin: ".75rem 0 0" }}>Keine veröffentlichten Schichten.</p> : (
-              <ul className="list" style={{ marginTop: ".5rem" }}>
-                {shifts.map((x) => (
-                  <li key={x.id} className="row between">
-                    <span>{new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "Europe/Berlin" }).format(x.startsAt)} · {fmtTime(x.startsAt)} – {fmtTime(x.endsAt)}</span>
-                    <span className="muted">{x.title}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-          <section className="card">
-            <div className="row between"><h2 style={{ margin: 0 }}>Letzte Buchungen</h2><Link className="btn small ghost" href={`/app/zeit/monat?firma=${current.companyId}`}>Monat ansehen</Link></div>
-            {recent.length === 0 ? <p className="muted" style={{ margin: ".75rem 0 0" }}>Diese Woche noch nichts gebucht.</p> : (
-              <ul className="list" style={{ marginTop: ".5rem" }}>
-                {recent.map((e) => (
-                  <li key={e.id} className="row between">
-                    <span>{new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "Europe/Berlin" }).format(e.startedAt)} · {fmtTime(e.startedAt)} – {e.endedAt && fmtTime(e.endedAt)}</span>
-                    <span className="num">{fmtMinutes(netSeconds(e, now) / 60)}{e.source === "manual" && <span className="badge" style={{ marginLeft: ".5rem" }}>nachgetragen</span>}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </>
-      )}
+      <div className="page-head">
+        <div>
+          <p className="page-sub">{new Intl.DateTimeFormat("de-DE", { dateStyle: "full", timeZone: "Europe/Berlin" }).format(now)}</p>
+          <h1>{greeting}, {user.name.split(" ")[0]}</h1>
+        </div>
+      </div>
 
       {memberships.length > 1 && (
-        <nav className="row" aria-label="Firma wählen" style={{ marginBottom: "1rem" }}>
+        <nav className="seg company-switch" aria-label="Firma wählen">
           {memberships.map((m) => (
-            <Link key={m.companyId} className="btn small" href={`/app?firma=${m.companyId}`} aria-current={m.companyId === current?.companyId}>
-              {m.companyName}
-            </Link>
+            <Link key={m.companyId} href={`/app?firma=${m.companyId}`} aria-current={m.companyId === current?.companyId ? "page" : undefined}>{m.companyName}</Link>
           ))}
         </nav>
       )}
 
-      {!current && <div className="card"><p>Sie gehören noch zu keiner Firma. Bitte Einladung annehmen.</p></div>}
+      {!current && (
+        <section className="status-box">
+          <span className="status-ico"><Icon name="building" /></span>
+          <h2>Noch keine Firma</h2>
+          <p className="muted">Sie gehören noch zu keiner Firma. Öffnen Sie den Einladungslink aus Ihrer E-Mail oder legen Sie selbst eine Firma an.</p>
+          <div className="row"><Link className="btn primary" href="/app/firma">Firma anlegen</Link></div>
+        </section>
+      )}
 
+      {current && (
+        <div className="dash">
+          <div className="stack" style={{ gap: "var(--s-5)" }}>
+            <Stempeluhr
+              compact
+              userId={user.id}
+              companyId={stampAt!.companyId}
+              companyName={stampAt!.companyName}
+              todayLabel={todayMin > 0 ? `Heute bisher ${fmtMinutes(todayMin)} gearbeitet.` : undefined}
+              server={running ? {
+                id: running.id, companyId: running.companyId, startedAt: running.startedAt.toISOString(),
+                breakStartedAt: running.breakStartedAt?.toISOString() ?? null, breakSeconds: running.breakSeconds,
+              } : null}
+            />
+
+            <section aria-labelledby="woche-h">
+              <div className="sec-head"><h2 id="woche-h">Diese Woche</h2><Link className="btn small ghost" href={`/app/zeit/monat?firma=${current.companyId}`}>Monatsübersicht</Link></div>
+              <div className="weekstrip">
+                {days.map((d) => (
+                  <div key={d.day} className={`wd${d.day === today ? " today" : ""}${weekday(d.day) % 6 === 0 ? " we" : ""}`}>
+                    <span>{WEEKDAY_SHORT[weekday(d.day)]} {Number(d.day.slice(8))}.</span>
+                    <span className="wd-bar" aria-hidden="true"><i style={{ height: `${Math.min(100, (d.min / scale) * 100)}%` }} /></span>
+                    <em>{d.min > 0 ? fmtMinutes(d.min) : "–"}</em>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <div className="figures" style={{ "--cols": balance !== null ? 3 : 2 } as React.CSSProperties}>
+              <div><span>Heute</span><strong>{fmtMinutes(todayMin)}</strong></div>
+              <div><span>Diese Woche</span><strong>{fmtMinutes(weekMin)}</strong></div>
+              {balance !== null && <div><span>Überstundenkonto</span><strong className={balance < 0 ? "neg" : undefined}>{fmtMinutes(balance, true)}</strong><small>Stand heute, inkl. Vormonate</small></div>}
+            </div>
+          </div>
+
+          <div className="dash-side">
+            {lead && (
+              <section aria-labelledby="leitung-h">
+                <h2 id="leitung-h" className="settings-group" style={{ marginTop: 0 }}>Für die Leitung</h2>
+                <ul className="settings-list">
+                  <li><Link href={`/app/abwesenheit/team?firma=${current.companyId}`}><span className="settings-ico"><Icon name="palm" /></span><span className="settings-text"><strong>Urlaubsanträge</strong><small>{requests === 0 ? "Keine offenen Anträge" : `${requests} ${requests === 1 ? "Antrag wartet" : "Anträge warten"} auf Entscheidung`}</small></span>{requests > 0 && <span className="badge live">{requests}</span>}<span className="settings-go"><Icon name="chevron" /></span></Link></li>
+                  <li><Link href={`/app/heute?firma=${current.companyId}`}><span className="settings-ico"><Icon name="monitor" /></span><span className="settings-text"><strong>Heute im Betrieb</strong><small>Wer ist da, wer fehlt, was braucht Sie</small></span><span className="settings-go"><Icon name="chevron" /></span></Link></li>
+                  <li><Link href={`/app/zeit/team?firma=${current.companyId}`}><span className="settings-ico"><Icon name="check" /></span><span className="settings-text"><strong>Monatsfreigabe</strong><small>Stunden prüfen und freigeben</small></span><span className="settings-go"><Icon name="chevron" /></span></Link></li>
+                </ul>
+              </section>
+            )}
+
+            <section className="card" aria-labelledby="schichten-h">
+              <div className="sec-head"><h2 id="schichten-h">Nächste Schichten</h2><Link className="btn small ghost" href={`/app/plan?firma=${current.companyId}`}>Dienstplan</Link></div>
+              {shifts.length === 0 ? <p className="muted">Keine veröffentlichten Schichten. Sobald die Leitung den Dienstplan veröffentlicht, stehen Ihre Schichten hier.</p> : (
+                <ul className="list entry-list">
+                  {shifts.map((x) => (
+                    <li key={x.id}>
+                      <span className="when">{dayFmt.format(x.startsAt)} <strong>{fmtTime(x.startsAt)}–{fmtTime(x.endsAt)}</strong></span>
+                      <span className="what">{x.title}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="card" aria-labelledby="buchungen-h">
+              <div className="sec-head"><h2 id="buchungen-h">Letzte Buchungen</h2><Link className="btn small ghost" href={`/app/zeit/monat?firma=${current.companyId}`}>Alle</Link></div>
+              {recent.length === 0 ? <p className="muted">Diese Woche noch nichts gebucht.</p> : (
+                <ul className="list entry-list">
+                  {recent.map((e) => (
+                    <li key={e.id}>
+                      <span className="when">{dayFmt.format(e.startedAt)} <span className="muted">{fmtTime(e.startedAt)}–{e.endedAt && fmtTime(e.endedAt)}</span></span>
+                      <span className="what"><strong className="tnum" style={{ color: "var(--ink)" }}>{fmtMinutes(netSeconds(e, now) / 60)}</strong>{e.source === "manual" && <><br /><small>nachgetragen</small></>}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        </div>
+      )}
     </>
   );
 }

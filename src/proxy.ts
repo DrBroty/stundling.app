@@ -3,7 +3,7 @@ import { decide, urls, zoneOf } from "@/lib/hosts";
 
 const SESSION_COOKIE = "stundling_session";
 
-/** Trennt die Adressen (siehe src/lib/hosts.ts). Bei Demo und Terminal zusätzlich: nicht in Suchmaschinen. */
+/** Trennt die Adressen (siehe src/lib/hosts.ts). Bei Demo, Terminal, App und /app zusätzlich: nicht in Suchmaschinen. */
 export function proxy(req: NextRequest) {
   const host = req.headers.get("host");
   const zone = zoneOf(host);
@@ -20,7 +20,8 @@ export function proxy(req: NextRequest) {
     res = NextResponse.redirect(to, 307);
   }
   else res = new NextResponse("Nicht gefunden", { status: v.status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-  if (zone === "terminal" || zone === "demo") res.headers.set("X-Robots-Tag", "noindex, nofollow");
+  // Nicht in Suchmaschinen: Terminal, Demo, die App-Adresse und angemeldete Bereiche auf jeder Adresse
+  if (zone === "terminal" || zone === "demo" || zone === "app" || pathname === "/app" || pathname.startsWith("/app/") || pathname.startsWith("/api/")) res.headers.set("X-Robots-Tag", "noindex, nofollow");
   if (zone === "terminal") res.headers.set("Cache-Control", "no-store");
   res.headers.set("x-zone", zone);
   return res;

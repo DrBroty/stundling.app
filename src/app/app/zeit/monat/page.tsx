@@ -15,6 +15,8 @@ import { fmtDay, fmtMinutes, fmtTime, localDay, MONTH_NAMES, monthRange, shiftMo
 import { ActionForm } from "@/components/ActionForm";
 import { approveMonthAction, revokeApprovalAction, saveSettingsAction, signMonthAction } from "../../../zeit-actions";
 import { ZeitNav } from "../nav";
+import { MonthNav } from "@/components/MonthNav";
+import { Icon } from "@/components/Icon";
 
 export const metadata = { title: "Monatsübersicht" };
 export const dynamic = "force-dynamic";
@@ -44,7 +46,7 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
     const checks = await monthChecks(c, current.companyId, targetId, range);
     return { checks, signatures, current, isLead, members, targetId, targetName: target?.name ?? user.name, settings, since, inMonth, approval, free };
   });
-  if (!data) return <div className="card"><p>Keine Daten. <Link href="/app">Zur Übersicht</Link></p></div>;
+  if (!data) return <div className="status-box"><h1>Keine Daten</h1><p className="muted">Für diese Ansicht gibt es noch keine Daten.</p><Link className="btn" href="/app">Zur Übersicht</Link></div>;
   const { current, isLead, members, targetId, targetName, settings, since, inMonth, approval, signatures, free, checks } = data;
   const monthEnded = range.last < localDay(now);
   const exp = (art: string, person = targetId) => `/api/zeit/export?art=${art}&firma=${current.companyId}&monat=${month}&person=${person}`;
@@ -60,44 +62,49 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <h1>Monatsübersicht</h1>
+      <div className="page-head">
+        <div>
+          <h1>Monatsübersicht</h1>
+          {targetId !== user.id && <p className="page-sub" style={{ margin: "var(--s-1) 0 0" }}>Ansicht für {targetName}</p>}
+        </div>
+      </div>
       <ZeitNav active="monat" companyId={current.companyId} lead={isLead} />
 
-      <div className="row between" style={{ marginBottom: "1rem" }}>
-        <Link className="btn small" href={q(shiftMonth(month, -1))} aria-label="Vormonat">← Zurück</Link>
-        <strong>{MONTH_NAMES[mm - 1]} {y}</strong>
-        <Link className="btn small" href={q(shiftMonth(month, 1))} aria-label="Folgemonat">Weiter →</Link>
+      <div className="toolbar">
+        <MonthNav prev={q(shiftMonth(month, -1))} next={q(shiftMonth(month, 1))} current={q(localDay(now).slice(0, 7))} label={`${MONTH_NAMES[mm - 1]} ${y}`} />
+        {isLead && (
+          <FilterForm className="row">
+            <input type="hidden" name="firma" value={current.companyId} />
+            <input type="hidden" name="monat" value={month} />
+            <label htmlFor="person" className="sr-only">Person</label>
+            <select id="person" name="person" defaultValue={targetId}>
+              {members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
+            </select>
+          </FilterForm>
+        )}
+        <div className="push row">
+          <a className="btn small" href={exp("pdf")}><Icon name="download" size={18} />PDF</a>
+          <a className="btn small" href={exp("csv")}><Icon name="download" size={18} />CSV</a>
+        </div>
       </div>
 
-      {isLead && (
-        <FilterForm className="row" style={{ marginBottom: "1rem" }}>
-          <input type="hidden" name="firma" value={current.companyId} />
-          <input type="hidden" name="monat" value={month} />
-          <label htmlFor="person" style={{ margin: 0 }}>Person</label>
-          <select id="person" name="person" defaultValue={targetId}>
-            {members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
-          </select>
-        </FilterForm>
-      )}
-      {targetId !== user.id && <p className="muted">Ansicht für {targetName}</p>}
-
-      <div className="stats">
-        <div className="card"><span className="muted">Ist</span><strong>{fmtMinutes(o.istMin)}</strong></div>
-        <div className="card"><span className="muted">Soll</span><strong>{fmtMinutes(o.sollMin)}</strong></div>
-        <div className="card"><span className="muted">Differenz</span><strong>{fmtMinutes(o.diffMin, true)}</strong></div>
-        <div className="card"><span className="muted">Überstundenkonto</span><strong>{fmtMinutes(o.balanceMin, true)}</strong></div>
+      <div className="figures">
+        <div><span>Ist</span><strong>{fmtMinutes(o.istMin)}</strong></div>
+        <div><span>Soll</span><strong>{fmtMinutes(o.sollMin)}</strong></div>
+        <div><span>Differenz</span><strong className={o.diffMin < 0 ? "neg" : undefined}>{fmtMinutes(o.diffMin, true)}</strong></div>
+        <div><span>Überstundenkonto</span><strong className={o.balanceMin < 0 ? "neg" : undefined}>{fmtMinutes(o.balanceMin, true)}</strong></div>
       </div>
-      <p className="muted hint">
+      <p className="muted hint" style={{ margin: "0 0 var(--s-5)" }}>
         Soll: {fmtMinutes(settings.weeklyMinutes)} pro Woche, Mo–Fr, ab {fmtDay(settings.startDay)}{!!settings.prepMinutes && <>. Verfügungszeit {fmtMinutes(settings.prepMinutes)} pro Woche ist im Ist enthalten</>}
         {settings.balanceStartMinutes !== 0 && <>, Startsaldo {fmtMinutes(settings.balanceStartMinutes, true)}</>}{!!settings.adjustments?.length && <>, Buchungen (Auszahlung, Korrektur) zusammen {fmtMinutes(settings.adjustments.reduce((a, x) => a + x.minutes, 0), true)}</>}.
       </p>
 
       <section className="card" aria-labelledby="arbzg-h">
         <h2 id="arbzg-h">Arbeitszeitgesetz</h2>
-        {checks.findings.length === 0 ? <p className="muted" style={{ margin: 0 }}>Keine Auffälligkeiten (Tageshöchstzeit, Pausen, Ruhezeit).</p> : (
+        {checks.findings.length === 0 ? <p className="ok" style={{ margin: 0 }}>Keine Auffälligkeiten bei Tageshöchstzeit, Pausen und Ruhezeit.</p> : (
           <ul className="list">
             {checks.findings.map((f, i) => (
-              <li key={i}><span className={`badge${f.severity === "verstoss" ? " warn" : ""}`}>{f.severity === "verstoss" ? "Verstoß" : "Hinweis"}</span>{" "}
+              <li key={i}><span className={`badge${f.severity === "verstoss" ? " danger" : " warn"}`}>{f.severity === "verstoss" ? "Verstoß" : "Hinweis"}</span>{" "}
                 <strong>{fmtDay(f.day)}</strong> · {f.rule}<br /><span className="muted">{f.text}</span></li>
             ))}
           </ul>
@@ -116,7 +123,7 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
               const es = byDay.get(d.day) ?? [];
               const wd = weekday(d.day);
               return (
-                <tr key={d.day} className={wd === 0 || wd === 6 ? "weekend" : undefined}>
+                <tr key={d.day} className={d.day === localDay(now) ? "is-today" : wd === 0 || wd === 6 ? "weekend" : undefined} aria-current={d.day === localDay(now) ? "date" : undefined}>
                   <td>{WEEKDAY_SHORT[wd]} {d.day.slice(8)}.</td>
                   <td>
                     {d.label && <span className="badge">{d.label}</span>}
@@ -167,16 +174,12 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
         </section>
         <section className="card">
           <h2>Herunterladen</h2>
-          <div className="row">
-            <a className="btn" href={exp("pdf")}>PDF-Monatsnachweis</a>
-            <a className="btn" href={exp("csv")}>CSV Einträge</a>
-          </div>
-          {isLead && (
-            <div className="row" style={{ marginTop: ".5rem" }}>
-              <a className="btn" href={exp("csv", "alle")}>CSV alle Personen</a>
-              <a className="btn" href={exp("summen", "alle")}>CSV Summen (Lohn)</a>
-            </div>
-          )}
+          <ul className="list dl-list">
+            <li><a href={exp("pdf")}><Icon name="file" size={20} /><span><strong>PDF-Monatsnachweis</strong><small>Zum Ausdrucken und Ablegen</small></span></a></li>
+            <li><a href={exp("csv")}><Icon name="download" size={20} /><span><strong>CSV Einträge</strong><small>Alle Buchungen dieses Monats</small></span></a></li>
+            {isLead && <li><a href={exp("csv", "alle")}><Icon name="download" size={20} /><span><strong>CSV alle Personen</strong><small>Buchungen des ganzen Teams</small></span></a></li>}
+            {isLead && <li><a href={exp("summen", "alle")}><Icon name="download" size={20} /><span><strong>CSV Summen (Lohn)</strong><small>Stunden je Person für die Lohnabrechnung</small></span></a></li>}
+          </ul>
         </section>
       </div>
 
@@ -216,8 +219,9 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
       </section>
 
       {isLead && (
-        <section className="card">
-          <h2>Soll für {targetName}</h2>
+        <details className="disclosure">
+          <summary>Soll für {targetName}<small>Wochenstunden, Startsaldo</small></summary>
+          <div className="disclosure-body">
           <ActionForm action={saveSettingsAction} submit="Speichern">
             <input type="hidden" name="companyId" value={current.companyId} />
             <input type="hidden" name="userId" value={targetId} />
@@ -228,7 +232,8 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
             <label htmlFor="balanceStartHours">Startsaldo in Stunden (Überstunden bis dahin)</label>
             <input id="balanceStartHours" name="balanceStartHours" inputMode="decimal" defaultValue={String(settings.balanceStartMinutes / 60).replace(".", ",")} />
           </ActionForm>
-        </section>
+          </div>
+        </details>
       )}
     </>
   );

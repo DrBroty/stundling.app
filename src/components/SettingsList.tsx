@@ -24,7 +24,7 @@ export function SettingsList({ groups }: { groups: SettingsGroup[] }) {
           <h2 className="settings-group">{g.title}</h2>
           <ul className="settings-list">
             {g.items.map((i) => (
-              <li key={i.href}>
+              <li key={`${i.href}-${i.title}`}>
                 <Link href={i.href}>
                   <span className="settings-ico"><Icon name={i.icon} /></span>
                   <span className="settings-text"><strong>{i.title}</strong><small>{i.sub}</small></span>

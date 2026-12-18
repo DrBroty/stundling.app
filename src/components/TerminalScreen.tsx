@@ -128,7 +128,7 @@ export function TerminalScreen({ name, company, pin }: { name: string; company: 
           <p className="muted">Mit der Kamera des Handys scannen, in Stundling bestätigen.</p>
           {code ? <div className="terminal-qr" aria-label="QR-Code zum Stempeln" dangerouslySetInnerHTML={{ __html: code.svg }} /> : <div className="terminal-qr" />}
           <p className="terminal-timer" aria-live="off">Gültig noch <strong>{code ? mm : "–"}</strong></p>
-          <div className="terminal-bar" aria-hidden="true"><span style={{ width: `${code ? Math.min(100, (left / 120) * 100) : 0}%` }} /></div>
+          <div className="terminal-bar" aria-hidden="true"><span style={{ transform: `scaleX(${code ? Math.min(1, left / 120) : 0})` }} /></div>
           {error && <p className="error" role="alert">{error}</p>}
           {pin && <button type="button" className="terminal-pin-link" onClick={() => { setPinMode(true); arm(); }}>Kein Smartphone? Mit PIN stempeln</button>}
         </section>

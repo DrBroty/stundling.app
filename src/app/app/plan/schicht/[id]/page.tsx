@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { notFound } from "next/navigation";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
@@ -34,7 +35,7 @@ export default async function SchichtPage({ params, searchParams }: { params: Pr
     <>
       <h1>Schicht bearbeiten</h1>
       <ZeitNav active="plan" companyId={shift.companyId} lead />
-      <p><Link className="btn small" href={`/app/plan?firma=${shift.companyId}&woche=${woche}`}>← Zurück zum Plan</Link></p>
+      <Link className="back-link" href={`/app/plan?firma=${shift.companyId}&woche=${woche}`}><Icon name="chevron" />Zurück zum Plan</Link>
       <div className="cards-two">
         <section className="card">
           <h2>{shift.published ? "Veröffentlicht" : "Entwurf"}{shift.seriesId && " · Teil einer Serie"}</h2>

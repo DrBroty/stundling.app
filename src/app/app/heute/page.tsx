@@ -12,6 +12,7 @@ import { listPay, euro } from "@/lib/pay";
 import { listTerminals } from "@/lib/terminal";
 import { netSeconds } from "@/lib/calc";
 import { addDays, fmtTime, localDay, zonedToUtc } from "@/lib/time";
+import { Icon } from "@/components/Icon";
 
 export const metadata = { title: "Heute" };
 export const dynamic = "force-dynamic";
@@ -69,8 +70,12 @@ export default async function Heute({ searchParams }: { searchParams: Promise<{ 
 
   return (
     <>
-      <p className="muted" style={{ margin: 0 }}>{new Intl.DateTimeFormat("de-DE", { dateStyle: "full", timeZone: "Europe/Berlin" }).format(now)}</p>
-      <h1>Heute</h1>
+      <div className="page-head">
+        <div>
+          <p className="page-sub">{new Intl.DateTimeFormat("de-DE", { dateStyle: "full", timeZone: "Europe/Berlin" }).format(now)}</p>
+          <h1>Heute im Betrieb</h1>
+        </div>
+      </div>
       <div className="today-cards">
         <section className="card" aria-label="Team heute">
           <span className="muted">Team heute</span>
@@ -95,18 +100,18 @@ export default async function Heute({ searchParams }: { searchParams: Promise<{ 
         </section>
       </div>
 
-      <section className="card" aria-label="Braucht dich">
-        <div className="row between"><h2 style={{ margin: 0 }}>Braucht dich</h2><span className="badge">{todo.length}</span></div>
-        {todo.length === 0 ? <p className="muted" style={{ margin: ".5rem 0 0" }}>Alles in Ordnung.</p> : (
-          <ul className="list">{todo.map((t, i) => <li key={i}><Link href={t.href} className="todo-row"><span className="badge">{t.tag}</span><span>{t.text}</span><span className="settings-go">›</span></Link></li>)}</ul>
+      <section className="card" aria-label="Braucht Sie">
+        <div className="sec-head"><h2>Braucht Sie</h2>{todo.length > 0 && <span className="badge live">{todo.length}</span>}</div>
+        {todo.length === 0 ? <p className="ok" style={{ margin: 0 }}>Alles in Ordnung. Nichts wartet auf Sie.</p> : (
+          <ul className="list">{todo.map((t, i) => <li key={i}><Link href={t.href} className="todo-row"><span className={`badge${t.tag === "Fehlt" ? " danger" : t.tag === "Stempeln" ? " warn" : ""}`}>{t.tag}</span><span>{t.text}</span><span className="settings-go"><Icon name="chevron" size={18} /></span></Link></li>)}</ul>
         )}
       </section>
 
       <section className="card" aria-label="Zeitstrahl heute">
-        <div className="row between"><h2 style={{ margin: 0 }}>Heute</h2>
+        <div className="row between"><h2 style={{ margin: 0 }}>Zeitstrahl</h2>
           <span className="legend"><span><i className="lg da" />da</span><span><i className="lg soon" />kommt noch</span><span><i className="lg miss" />fehlt noch</span><span><i className="lg done" />fertig</span></span>
         </div>
-        {rowsIds.length === 0 ? <p className="muted">Heute ist niemand eingeplant.</p> : (
+        {rowsIds.length === 0 ? <div className="empty"><strong>Heute ist niemand eingeplant</strong><span>Sobald Schichten veröffentlicht sind oder jemand stempelt, erscheint hier der Tagesverlauf.</span></div> : (
           <div className="tl">
             <div className="tl-axis">{[10, 12, 14, 16, 18, 20, 22, 24].map((h) => <span key={h} style={{ left: pos(h) }}>{h === 24 ? "00" : h}</span>)}</div>
             {rowsIds.map((uid) => {
@@ -129,7 +134,7 @@ export default async function Heute({ searchParams }: { searchParams: Promise<{ 
                 </div>
               );
             })}
-            {nowH >= START && nowH <= END && <span className="tl-now" style={{ left: `calc(5.5rem + (100% - 5.5rem) * ${(nowH - START) / (END - START)})` }} aria-hidden="true" />}
+            {nowH >= START && nowH <= END && <span className="tl-now" style={{ left: `calc(6rem + (100% - 6rem) * ${(nowH - START) / (END - START)})` }} aria-hidden="true" />}
           </div>
         )}
       </section>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MonthNav } from "@/components/MonthNav";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { getMemberships } from "@/lib/service";
@@ -47,7 +48,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ f
 
   return (
     <>
-      <h1>Teamkalender</h1>
+      <h1>Urlaub und Abwesenheit</h1>
       <AbsenceNav active="team" companyId={cid} />
 
       {lead && pending.length > 0 && (
@@ -73,10 +74,8 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ f
         </section>
       )}
 
-      <div className="week-nav">
-        <Link className="btn small" href={q(shiftMonth(month, -1))}>← {MONTH_NAMES[(mm + 10) % 12]}</Link>
-        <strong>{MONTH_NAMES[mm - 1]} {y}</strong>
-        <Link className="btn small" href={q(shiftMonth(month, 1))}>{MONTH_NAMES[mm % 12]} →</Link>
+      <div className="toolbar">
+        <MonthNav prev={q(shiftMonth(month, -1))} next={q(shiftMonth(month, 1))} label={`${MONTH_NAMES[mm - 1]} ${y}`} prevLabel={MONTH_NAMES[(mm + 10) % 12]} nextLabel={MONTH_NAMES[mm % 12]} />
       </div>
       {people.length === 0 ? <p className="muted">Niemand ist in diesem Monat abwesend.</p> : (
         <div className="cal-scroll">
@@ -107,10 +106,11 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ f
         </div>
       )}
       <p className="legend">
-        <span><i style={{ background: "var(--primary)" }} />Urlaub</span>
-        <span><i style={{ background: "color-mix(in srgb, var(--primary) 55%, var(--card))" }} />Sonderurlaub</span>
-        {lead ? <span><i style={{ background: "var(--danger)" }} />Krank</span> : <span><i style={{ background: "var(--muted)" }} />Abwesend</span>}
-        <span><i style={{ background: "color-mix(in srgb, var(--accent) 22%, var(--card))", border: "1px solid var(--border)" }} />Feiertag{hol.size > 0 && ` (${[...hol.values()].join(", ")})`}</span>
+        <span><i className="lg-abs urlaub" />Urlaub</span>
+        <span><i className="lg-abs sonder" />Sonderurlaub</span>
+        {lead ? <span><i className="lg-abs krank" />Krank</span> : <span><i className="lg-abs abwesend" />Abwesend</span>}
+        <span><i className="lg-abs hol" />Feiertag{hol.size > 0 && ` (${[...hol.values()].join(", ")})`}</span>
+        <span><i className="lg-abs we" />Wochenende</span>
       </p>
       {!state && <p className="muted hint">Ohne Bundesland gelten nur bundesweite Feiertage. Das Bundesland trägt der Inhaber unter <Link href={`/app/firma?firma=${cid}`}>Firma</Link> ein.</p>}
 
