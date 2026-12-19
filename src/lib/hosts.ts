@@ -71,7 +71,9 @@ export function decide(zone: Zone, path: string, method: string, hasSession: boo
     return { status: 404 };
   }
   if (zone === "app") {
-    if (path === "/") return { redirect: hasSession ? "/app" : "/login" };
+    // Übersicht liegt auf mein.stundling.app/ (URL ohne /app). Die Seite selbst ist intern /app.
+    if (path === "/") return hasSession ? { rewrite: "/app" } : { redirect: "/login" };
+    if (path === "/app" && hasSession && read) return { redirect: "/" };
     if (under(path, "/demo") && demoSeparate) return { redirect: `${u.demo}/` };
     if (under(path, "/terminal") && terminalSeparate) return { redirect: terminalUrl(u, path) };
     if (under(path, "/api/terminal") && terminalSeparate) return { status: 404 };
