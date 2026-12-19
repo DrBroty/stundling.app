@@ -1,17 +1,25 @@
-.terminal { min-height: calc(100dvh - 4rem); display: flex; flex-direction: column; padding: 1rem 1.5rem; max-width: 56rem; margin: 0 auto; }
-.terminal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
-.terminal-clock { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.terminal-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: .5rem; }
-.terminal-body h1 { font-size: clamp(1.6rem, 4vw, 2.6rem); margin: 0; }
-.terminal-qr { width: min(70vw, 24rem); aspect-ratio: 1; background: #fff; border: 1.5px solid var(--border); padding: .75rem; margin: 1rem 0 .5rem; }
+/* Tablet-Stempeluhr: Vollbild, aus der Entfernung lesbar, große Tasten */
+.terminal { min-height: 100dvh; display: flex; flex-direction: column; padding: max(var(--s-5), env(safe-area-inset-top)) max(var(--s-6), env(safe-area-inset-right)) max(var(--s-5), env(safe-area-inset-bottom)) max(var(--s-6), env(safe-area-inset-left)); max-width: 64rem; margin: 0 auto; }
+.terminal-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s-4); padding-bottom: var(--s-4); border-bottom: 1px solid var(--line); }
+.terminal-head strong { font-family: var(--font-display); font-size: 1.25rem; font-weight: 800; }
+.terminal-clock { font-family: var(--font-display); font-size: 2.5rem; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.terminal-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: var(--s-2); padding: var(--s-5) 0; }
+.terminal-body h1 { font-size: clamp(1.75rem, 4vw, 2.75rem); margin: 0; }
+.terminal-body > .muted { font-size: var(--fs-lg); }
+.terminal-qr { width: min(70vw, 24rem); aspect-ratio: 1; margin: var(--s-4) 0 var(--s-2); padding: var(--s-4); background: #fff; border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-2); }
 .terminal-qr svg { width: 100%; height: 100%; display: block; }
-.terminal-timer { font-size: 1.25rem; margin: 0; font-variant-numeric: tabular-nums; }
-.terminal-bar { width: min(70vw, 24rem); height: .4rem; background: var(--border); }
-.terminal-bar span { display: block; height: 100%; background: var(--primary); transition: width .5s linear; }
-.terminal-done h1 { font-size: clamp(2rem, 6vw, 3.5rem); }
-.terminal-done p { font-size: 1.5rem; margin: 0; }
-.terminal-pin { font-size: 2rem; letter-spacing: .5rem; margin: 1rem 0; }
-.terminal-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; width: min(80vw, 22rem); }
-.terminal-keys button { font-size: 1.75rem; padding: 1.1rem 0; min-height: 4rem; }
-.terminal-pin-link { margin-top: 1.5rem; }
-.terminal-host .terminal-main { max-width: none; padding: 0; } .terminal-host .terminal { min-height: 100dvh; }
+.terminal-timer { font-size: var(--fs-lg); margin: 0; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.terminal-bar { width: min(70vw, 24rem); height: 8px; border-radius: var(--r-pill); background: var(--sheet-3); overflow: hidden; }
+.terminal-bar span { display: block; width: 100%; height: 100%; border-radius: var(--r-pill); background: var(--petrol); transform-origin: left; transition: transform .5s linear; }
+.terminal-done h1 { font-size: clamp(2.25rem, 6vw, 3.75rem); }
+.terminal-done p { font-size: 1.5rem; margin: 0; color: var(--ink-2); }
+.terminal-done::before { content: ""; width: 72px; height: 72px; margin-bottom: var(--s-3); border-radius: var(--r-md); background: var(--sun) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233b2f00' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 40px no-repeat; animation: dialog-in var(--dur-3) var(--ease-out); }
+.terminal-pin { font-size: 2rem; letter-spacing: .6rem; margin: var(--s-3) 0 var(--s-4); color: var(--petrol); }
+.terminal-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-3); width: min(80vw, 22rem); }
+.terminal-keys button { font-family: var(--font-display); font-size: 1.75rem; font-weight: 800; min-height: 4.25rem; padding: 0; border-radius: var(--r-md); }
+.terminal-pin-link { margin-top: var(--s-5); }
+.terminal-host { background: var(--paper); }
+.terminal-plain { display: grid; justify-items: start; align-content: center; gap: var(--s-3); min-height: 100dvh; max-width: 36rem; margin: 0 auto; padding: var(--s-6) max(var(--s-5), env(safe-area-inset-right)) var(--s-6) max(var(--s-5), env(safe-area-inset-left)); }
+.terminal-plain h1 { margin: var(--s-3) 0 0; }
+.terminal-plain p { font-size: var(--fs-lg); margin: 0; }
+.terminal-plain form { margin-top: var(--s-3); }

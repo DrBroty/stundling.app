@@ -8,6 +8,8 @@ import { fmtMinutes, localDay, MONTH_NAMES, monthRange, shiftMonth } from "@/lib
 import { ActionForm } from "@/components/ActionForm";
 import { approveMonthAction } from "../../../zeit-actions";
 import { TeamTabs } from "@/components/TeamTabs";
+import { MonthNav } from "@/components/MonthNav";
+import { Icon } from "@/components/Icon";
 
 export const metadata = { title: "Team" };
 export const dynamic = "force-dynamic";
@@ -36,15 +38,16 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <h1>Team</h1>
+      <h1>Monatsfreigabe</h1>
       <TeamTabs active="freigabe" companyId={current.companyId} month={month} />
-      <div className="row between" style={{ marginBottom: "1rem" }}>
-        <Link className="btn small" href={q(shiftMonth(month, -1))}>← Zurück</Link>
-        <strong>{MONTH_NAMES[mm - 1]} {y}</strong>
-        <Link className="btn small" href={q(shiftMonth(month, 1))}>Weiter →</Link>
+      <div className="toolbar">
+        <MonthNav prev={q(shiftMonth(month, -1))} next={q(shiftMonth(month, 1))} label={`${MONTH_NAMES[mm - 1]} ${y}`} />
+        <div className="push row">
+          <a className="btn small" href={`/api/zeit/export?art=summen&firma=${current.companyId}&monat=${month}&person=alle`}><Icon name="download" size={18} />CSV Summen (Lohn)</a>
+          <a className="btn small" href={`/api/zeit/export?art=csv&firma=${current.companyId}&monat=${month}&person=alle`}><Icon name="download" size={18} />CSV alle Einträge</a>
+        </div>
       </div>
-      <p className="muted"><Link href={`/app/mitarbeiter?firma=${current.companyId}`}>Mitarbeiter-Stammdaten, Wochenstunden und Urlaub</Link> · <Link href={`/app/zeit/protokoll?firma=${current.companyId}`}>Änderungsprotokoll</Link></p>
-      <p className="muted">{open === 0 ? "Alles freigegeben." : `${open} ${open === 1 ? "Person wartet" : "Personen warten"} auf Freigabe.`}{!monthEnded && " Freigabe ist erst nach Monatsende möglich."}</p>
+      <p className={open === 0 ? "ok" : "warn"} style={{ margin: "0 0 var(--s-4)" }}>{open === 0 ? "Alles freigegeben." : `${open} ${open === 1 ? "Person wartet" : "Personen warten"} auf Freigabe.`}{!monthEnded && " Freigabe ist erst nach Monatsende möglich."}</p>
       <div className="card tablewrap">
         <table>
           <thead><tr><th>Person</th><th className="num">Ist</th><th className="num">Soll</th><th className="num">Konto</th><th>Status</th></tr></thead>
@@ -60,7 +63,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                 <td className="num">{d ? fmtMinutes(d.overview.sollMin) : ""}</td>
                 <td className="num">{d ? fmtMinutes(d.overview.balanceMin, true) : ""}</td>
                 <td>
-                  {d?.approval ? <span className="badge">Freigegeben</span> : monthEnded && d ? (
+                  {d?.approval ? <span className="badge ok">Freigegeben</span> : monthEnded && d ? (
                     <ActionForm action={approveMonthAction} submit="Freigeben">
                       <input type="hidden" name="companyId" value={current.companyId} />
                       <input type="hidden" name="userId" value={m.userId} />
@@ -73,11 +76,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
           </tbody>
         </table>
       </div>
-      <div className="row">
-        <a className="btn" href={`/api/zeit/export?art=summen&firma=${current.companyId}&monat=${month}&person=alle`}>CSV Summen (Lohn)</a>
-        <a className="btn" href={`/api/zeit/export?art=csv&firma=${current.companyId}&monat=${month}&person=alle`}>CSV alle Einträge</a>
-      </div>
-      <p className="muted" style={{ marginTop: "1.5rem" }}>Mitglieder, Rollen und Einladungen: <Link href={`/app/firma?firma=${current.companyId}&ansicht=team`}>Firma, Team</Link>.</p>
+      <p className="muted hint" style={{ marginTop: "var(--s-4)" }}>Weiter zu <Link href={`/app/mitarbeiter?firma=${current.companyId}`}>Stammdaten, Wochenstunden und Urlaub</Link>, zum <Link href={`/app/zeit/protokoll?firma=${current.companyId}`}>Änderungsprotokoll</Link> oder zu <Link href={`/app/firma?firma=${current.companyId}&ansicht=team`}>Zugängen und Rollen</Link>.</p>
     </>
   );
 }

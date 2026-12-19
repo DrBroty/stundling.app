@@ -7,6 +7,7 @@ import { getMemberships } from "@/lib/service";
 import { listCompanyAudit, snapText, verifyAudit } from "@/lib/worktime";
 import { localDay, MONTH_NAMES, monthRange, shiftMonth } from "@/lib/time";
 import { ZeitNav } from "../nav";
+import { MonthNav } from "@/components/MonthNav";
 
 export const metadata = { title: "Änderungsprotokoll" };
 export const dynamic = "force-dynamic";
@@ -31,16 +32,14 @@ export default async function Protokoll({ searchParams }: { searchParams: Promis
   return (
     <>
       <h1>Änderungsprotokoll</h1>
-      <ZeitNav active="team" companyId={current.companyId} lead />
+      <ZeitNav active="protokoll" companyId={current.companyId} lead />
       {chain.broken === 0
         ? <p className="ok">Protokoll unverändert: {chain.total} {chain.total === 1 ? "Eintrag" : "Einträge"}, die Prüfkette ist lückenlos.</p>
         : <p className="error" role="alert">Achtung: In {chain.broken} von {chain.total} Einträgen stimmt die Prüfkette nicht. Das Protokoll wurde nachträglich verändert.</p>}
-      <div className="week-nav">
-        <Link className="btn small" href={q(shiftMonth(month, -1))}>← Vormonat</Link>
-        <strong>{MONTH_NAMES[mm - 1]} {y}</strong>
-        <Link className="btn small" href={q(shiftMonth(month, 1))}>Weiter →</Link>
+      <div className="toolbar">
+        <MonthNav prev={q(shiftMonth(month, -1))} next={q(shiftMonth(month, 1))} label={`${MONTH_NAMES[mm - 1]} ${y}`} />
       </div>
-      {rows.length === 0 ? <p className="muted">Keine Änderungen in diesem Monat.</p> : (
+      {rows.length === 0 ? <div className="empty"><strong>Keine Änderungen in diesem Monat</strong><span>Nachträge, Korrekturen und Stornos erscheinen hier mit Begründung.</span></div> : (
         <div className="card tablewrap">
           <table>
             <thead><tr><th>Wann</th><th>Person</th><th>Was</th><th>Von</th><th>Grund</th></tr></thead>

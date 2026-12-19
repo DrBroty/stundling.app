@@ -3,6 +3,9 @@
 Arbeitszeit, Dienstplan und Urlaub für Teams. Mandantenfähige PWA (Handy, Tablet, Desktop), Hosting in der EU geplant.
 Lizenz: AGPL-3.0. Roadmap: Versionen 0.0.X.X bis zum Feature-Stand 1.0.0.
 
+## Danke
+Das Design (Designsystem „Dienstplantafel“, Website und App-Oberfläche) stammt von [Rabe](https://github.com/officialrabe) ([Stundling-Redesign](https://github.com/officialrabe/Stundling-Redesign), AGPL-3.0). Einzige Änderung von uns: eckige Formen statt Pillen. Details: [docs/redesign/BERICHT.md](docs/redesign/BERICHT.md).
+
 ## Stand: 0.0.1.0
 Registrierung/Login (E-Mail + Passwort, Passkey), Firmen (Mandanten), Rollen (Inhaber, Leitung, Mitarbeiter),
 Einladungen per Link (mit E-Mail), Passwort zurücksetzen, PWA (installierbar, Dunkelmodus, Deutsch), Platzhalter für Impressum und Datenschutz.

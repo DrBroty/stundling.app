@@ -1,0 +1,9 @@
+/* Demo-Einstieg: zwei Rollen nebeneinander */
+.demo-page { max-width: 60rem; }
+.demo-choice { display: grid; gap: var(--s-4); grid-template-columns: minmax(0, 1fr); margin: var(--s-5) 0; }
+@media (min-width: 720px) { .demo-choice { grid-template-columns: 1fr 1fr; } }
+.demo-choice .card { margin: 0; display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-6); }
+.demo-choice .card h2 { margin: 0; }
+.demo-choice ul { margin: 0; padding: 0; list-style: none; flex: 1; display: grid; gap: var(--s-2); }
+.demo-choice li { display: flex; gap: var(--s-2); align-items: flex-start; }
+.demo-choice li svg { color: var(--petrol); flex: none; margin-top: 2px; }

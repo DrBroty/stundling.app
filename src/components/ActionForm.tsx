@@ -2,6 +2,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { FormState } from "@/app/actions";
 import { HoldButton } from "./HoldButton";
+import { Icon } from "./Icon";
 
 function snapshot(form: HTMLFormElement) {
   return JSON.stringify([...new FormData(form).entries()].filter(([, v]) => typeof v === "string"));
@@ -67,21 +68,21 @@ export function ActionForm({
     <form ref={ref} action={formAction} className={className} {...autoProps}>
       {children}
       {auto ? (
-        <p className="autostate muted" aria-live="polite">
-          {pending ? "Speichert …" : state?.error ? "" : state?.ok ? "✓ Gespeichert" : "Speichert automatisch"}
+        <p className={`autostate${state?.ok && !pending ? " is-saved" : ""}`} aria-live="polite">
+          {pending ? "Speichert …" : state?.error ? "" : state?.ok ? "Gespeichert" : "Speichert automatisch"}
         </p>
       ) : (hold || submit) && (
-        <div style={{ marginTop: "1rem" }}>
+        <div className="form-actions">
           {hold
             ? <HoldButton label={hold} disabled={pending} />
-            : <button className={quiet ? "" : "primary"} disabled={pending}>{pending ? "Bitte warten …" : submit}</button>}
+            : <button className={quiet ? "" : "primary"} disabled={pending} aria-busy={pending}>{pending ? "Bitte warten …" : submit}</button>}
         </div>
       )}
       <div aria-live="polite">
         {state?.error && <p className="error" role="alert">{state.error}</p>}
         {state?.link && <code className="link">{state.link}</code>}
       </div>
-      {toast && <output className="toast">{toast}</output>}
+      {toast && <output className="toast"><Icon name="check" size={18} />{toast}</output>}
     </form>
   );
 }

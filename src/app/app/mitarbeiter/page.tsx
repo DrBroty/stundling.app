@@ -32,7 +32,7 @@ export default async function Mitarbeiter({ searchParams }: { searchParams: Prom
   return (
     <>
       <h1>Mitarbeiter</h1>
-      <p className="muted">{current.companyName} · Stammdaten, Wochenstunden und Urlaub. Einladen und Rollen ändern Sie unter <Link href={`/app/zeit/team?firma=${current.companyId}`}>Team</Link>.</p>
+      <p className="muted" style={{ maxWidth: "60ch" }}>{current.companyName} · Stammdaten, Wochenstunden und Urlaub. Einladen und Rollen ändern Sie unter <Link href={`/app/zeit/team?firma=${current.companyId}`}>Team</Link>.</p>
       <div className="card tablewrap">
         <table>
           <thead><tr><th>Name</th><th>Rolle</th><th className="num">Woche</th><th className="num">Urlaub {year}</th><th>Eintritt</th></tr></thead>
@@ -55,10 +55,10 @@ export default async function Mitarbeiter({ searchParams }: { searchParams: Prom
         <p className="muted hint">Bis zu diesem Tag muss der Übertrag genommen sein, danach verfällt er. Gesetzlich ist das der 31. März (§ 7 BUrlG), aber nur, wenn Sie Ihre Leute vorher in Textform auf den Verfall hingewiesen haben. Sonst verfällt der Urlaub nicht.</p>
         <ActionForm action={saveExpiryAction} submit="Speichern">
           <input type="hidden" name="companyId" value={current.companyId} />
-          <label htmlFor="ex-day">Tag</label>
-          <input id="ex-day" name="dayOfMonth" inputMode="numeric" defaultValue={expiry ? Number(expiry.slice(3)) : 31} />
-          <label htmlFor="ex-month">Monat (1 bis 12)</label>
-          <input id="ex-month" name="month" inputMode="numeric" defaultValue={expiry ? Number(expiry.slice(0, 2)) : 3} />
+          <div className="two" style={{ maxWidth: "22rem" }}>
+            <div><label htmlFor="ex-day">Tag</label><input id="ex-day" name="dayOfMonth" inputMode="numeric" defaultValue={expiry ? Number(expiry.slice(3)) : 31} /></div>
+            <div><label htmlFor="ex-month">Monat (1 bis 12)</label><input id="ex-month" name="month" inputMode="numeric" defaultValue={expiry ? Number(expiry.slice(0, 2)) : 3} /></div>
+          </div>
           <div className="days-check" style={{ marginTop: ".75rem" }}><label><input type="checkbox" name="never" defaultChecked={expiry === ""} />Verfällt nie</label></div>
         </ActionForm>
       </section>

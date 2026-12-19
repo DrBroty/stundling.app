@@ -1,5 +1,6 @@
 import { FilterForm } from "@/components/FilterForm";
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { canSeeMembers } from "@/lib/roles";
@@ -101,7 +102,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       <ZeitNav active="plan" companyId={current.companyId} lead={lead} />
       {lead && (
         <nav className="subtabs" aria-label="Dienstplan Bereiche">
-          {VIEWS.map(([k, label]) => <Link key={k} href={q({ ansicht: k === "plan" ? null : k })} aria-current={view === k}>{label}</Link>)}
+          {VIEWS.map(([k, label]) => <Link key={k} href={q({ ansicht: k === "plan" ? null : k })} aria-current={view === k ? "page" : undefined}>{label}</Link>)}
         </nav>
       )}
 
@@ -374,9 +375,9 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         return (
           <>
             <div className="week-nav">
-              <Link className="btn small" href={q({ woche: addDays(monday, -7) })}>← Vorwoche</Link>
+              <Link className="btn small" href={q({ woche: addDays(monday, -7) })}><Icon name="back" size={18} />Vorwoche</Link>
               <strong>KW {isoWeek(monday)} · {fmtDay(monday)} – {fmtDay(addDays(monday, 6))}</strong>
-              <Link className="btn small" href={q({ woche: addDays(monday, 7) })}>Folgewoche →</Link>
+              <Link className="btn small" href={q({ woche: addDays(monday, 7) })}>Folgewoche<Icon name="chevron" size={18} /></Link>
             </div>
             {rules.length === 0 ? (
               <p className="muted">Noch keine Regel. Legen Sie unten fest, wie viele Kinder (oder Bewohner) in welcher Zeit betreut werden und wie viele je Kraft. Der Plan zeigt dann Lücken.</p>
