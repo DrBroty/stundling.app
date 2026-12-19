@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { urls } from "@/lib/hosts";
 import { euro, PER_SEAT_CENTS, TIERS, TRIAL_DAYS } from "@/lib/pricing";
+import { landingJsonLd, jsonLdString } from "@/lib/jsonld";
 import { HOSTER } from "@/lib/operator";
 import { Icon, type IconName } from "@/components/Icon";
 
@@ -44,20 +45,10 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
 export default async function Home() {
   if (await currentUser()) redirect("/app");
   const demo = urls().demo;
-  const ld = {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    name: "Stundling",
-    applicationCategory: "BusinessApplication",
-    operatingSystem: "Web, Android, iOS, Windows, macOS",
-    inLanguage: "de",
-    description: "Digitale Arbeitszeiterfassung für kleine und mittlere Betriebe: Stempeluhr, Monatsübersicht, Überstundenkonto, Dienstplan und Urlaub.",
-    offers: { "@type": "Offer", price: (PER_SEAT_CENTS / 100).toFixed(2), priceCurrency: "EUR", description: `Pro Platz und Monat, netto. ${TRIAL_DAYS} Tage kostenlos testen.` },
-    license: "https://www.gnu.org/licenses/agpl-3.0.html",
-  };
+  const ld = landingJsonLd(urls().web);
   return (
     <div className="landing">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(ld) }} />
 
       <section className="hero" aria-labelledby="hero-h">
         <div className="wrap">
