@@ -59,7 +59,12 @@ describe("Adressen (Host-Regeln)", () => {
   });
   it("mein: / geht zu Login oder App, kein Terminal", () => {
     expect(decide("app", "/", "GET", false, u)).toEqual({ redirect: "/login" });
-    expect(decide("app", "/", "GET", true, u)).toEqual({ redirect: "/app" });
+    expect(decide("app", "/", "GET", true, u)).toEqual({ rewrite: "/app" });
+    expect(decide("app", "/", "POST", true, u)).toEqual({ rewrite: "/app" });
+    expect(decide("app", "/app", "GET", true, u)).toEqual({ redirect: "/" });
+    expect(decide("app", "/app", "POST", true, u)).toBeNull();
+    expect(decide("app", "/app", "GET", false, u)).toBeNull();
+    expect(decide("app", "/app/plan", "GET", true, u)).toBeNull();
     expect(decide("app", "/terminal", "GET", false, u)).toEqual({ redirect: "https://terminal.stundling.app/" });
     expect(decide("app", "/terminal/koppeln/x", "GET", false, u)).toEqual({ redirect: "https://terminal.stundling.app/koppeln/x" });
     expect(decide("app", "/api/terminal/code", "POST", false, u)).toEqual({ status: 404 });

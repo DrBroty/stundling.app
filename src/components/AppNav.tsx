@@ -21,7 +21,7 @@ export function AppNav({ lead, firma, running, info, logout }: { lead: boolean; 
   const terminals = useSearchParams().get("ansicht") === "terminals";
   const [open, setOpen] = useState(false);
   const items: Item[] = [
-    { href: "/app", label: "Übersicht", icon: "home", match: (p) => p === "/app" },
+    { href: "/app", label: "Übersicht", icon: "home", match: (p) => p === "/app" || p === "/" },
     { href: "/app/zeit", label: "Stempeln", icon: "clock", match: (p) => p === "/app/zeit" || p.startsWith("/app/zeit/eintrag") },
     { href: "/app/kalender", label: "Kalender", icon: "calendar", match: (p) => p.startsWith("/app/kalender") || p.startsWith("/app/zeit/monat") },
     { href: "/app/plan", label: "Dienstplan", icon: "plan", match: (p) => p.startsWith("/app/plan") },
