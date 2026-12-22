@@ -5,6 +5,8 @@ import {
   changePassword, confirmEmailChange, deleteAccount, deviceLabel, exportOwnData, listSessions, requestEmailChange,
   revokeOtherSessions, revokeSession, updateName,
 } from "../src/lib/account";
+import { createAbsence } from "../src/lib/absence";
+import { createManualEntry } from "../src/lib/worktime";
 import { AppError, createSession, getSessionUser, loginWithPassword, deleteSession } from "../src/lib/service";
 
 beforeAll(setupDb);
@@ -129,5 +131,26 @@ describe("Nutzerkonto", () => {
     expect(d.zeiteintraege).toHaveLength(1);
     expect(JSON.stringify(d)).not.toContain("b@b.test");
     expect(JSON.stringify(d)).not.toContain("password");
+  });
+
+  it("Datenexport enthält auch Abwesenheiten, Buchungen, Protokoll, Tausch und Geräte, aber keinen PIN und keine fremden Zeilen", async () => {
+    const o = await makeCompany("A");
+    const a = await addMember(o.userId, o.companyId, "employee"), b = await addMember(o.userId, o.companyId, "employee");
+    for (const [u, note] of [[a.userId, "Meine Notiz"], [b.userId, "Fremde Notiz"]]) {
+      await asUser(app, u, (c) => createAbsence(c, u, o.companyId, { type: "krank", from: "2027-03-01", to: "2027-03-02", note, attest: "liegt_vor" }));
+      await admin.query("insert into balance_bookings(company_id,user_id,day,minutes,kind,note) values ($1,$2,'2026-01-31',-60,'auszahlung',$3)", [o.companyId, u, note]);
+      await admin.query("insert into member_pins(company_id,user_id,pin_hash) values ($1,$2,$3)", [o.companyId, u, `geheimer-hash-${u}`]);
+      await admin.query("insert into push_subscriptions(user_id,endpoint,p256dh,auth,device) values ($1,$2,'k','geheim-auth',$3)", [u, `https://push.example/${u}`, note]);
+      await asUser(app, u, (c) => createManualEntry(c, u, o.companyId, u, { day: "2026-01-05", start: "08:00", end: "12:00", breakMinutes: 0, note: "", reason: note }));
+    }
+    const d = await asUser(app, a.userId, (c) => exportOwnData(c, a.userId));
+    expect(d.abwesenheiten).toHaveLength(1);
+    expect(d.abwesenheiten[0]).toMatchObject({ art: "krank", von: "2027-03-01", notiz: "Meine Notiz", attest: "liegt_vor" });
+    expect(d.stundenkonto_buchungen).toMatchObject([{ day: "2026-01-31", minutes: -60 }]);
+    expect(d.stempel_pin).toHaveLength(1);
+    expect(d.benachrichtigungen.geraete).toHaveLength(1);
+    expect(d.aenderungsprotokoll.length).toBeGreaterThan(0);
+    const text = JSON.stringify(d);
+    for (const no of ["Fremde Notiz", "geheimer-hash", "geheim-auth", b.userId]) expect(text).not.toContain(no);
   });
 });

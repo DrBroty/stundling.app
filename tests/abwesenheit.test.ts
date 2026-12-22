@@ -2,10 +2,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test"
 import { admin, addMember, app, closeDb, makeCompany, resetDb, setupDb } from "./helpers";
 import { asUser } from "../src/lib/db";
 import {
-  cancelAbsence, createAbsence, decideAbsence, freeDays, listAbsences, setAttest, setCarryover, setVacationDays, teamAbsences,
+  absentHint, absentShifts, cancelAbsence, createAbsence, decideAbsence, freeDays, listAbsences, setAttest, setCarryover, setVacationDays, teamAbsences,
   vacationBalance, type AbsenceInput,
 } from "../src/lib/absence";
 import { loadMonth } from "../src/lib/worktime";
+import { createShift } from "../src/lib/plan";
 import { AppError } from "../src/lib/service";
 
 beforeAll(setupDb);
@@ -178,5 +179,113 @@ describe("Mandantentrennung", () => {
     const { m, cid } = await setup();
     const other = await makeCompany("B");
     expect(await code(as(m.userId, (c) => createAbsence(c, m.userId, cid, urlaub("2027-03-01", "2027-03-02", { userId: other.userId }))))).not.toBe("ok");
+  });
+});
+
+const krank = (from: string, to: string, extra: Partial<AbsenceInput> = {}): AbsenceInput => ({ type: "krank", from, to, note: "", attest: "nachgereicht", ...extra });
+const spans = async (u: string, cid: string) =>
+  (await as(u, (c) => listAbsences(c, cid, { userId: u }))).filter((a) => a.status !== "storniert").map((a) => `${a.type} ${a.from} ${a.to} ${a.status}`).sort();
+
+describe("Was Kollegen sehen", () => {
+  it("Kollegen sehen nie die Art, die Person selbst und die Leitung schon; Ausgeschiedene fehlen", async () => {
+    const { o, m, e, f, cid } = await setup();
+    let d = 1;
+    for (const type of ["urlaub", "sonder", "ausgleich", "krank"] as const) {
+      const day = `2027-03-0${d++}`;
+      await as(m.userId, (c) => createAbsence(c, m.userId, cid, { type, from: day, to: day, note: "", userId: e.userId }));
+    }
+    const kinds = async (u: string) => (await as(u, (c) => teamAbsences(c, cid, "2027-03-01", "2027-03-31"))).map((a) => a.kind);
+    expect(await kinds(f.userId)).toEqual(["abwesend", "abwesend", "abwesend", "abwesend"]);
+    expect(await kinds(e.userId)).toEqual(["urlaub", "sonder", "ausgleich", "krank"]);
+    expect(await kinds(o.userId)).toEqual(["urlaub", "sonder", "ausgleich", "krank"]);
+    await admin.query("delete from memberships where company_id=$1 and user_id=$2", [cid, e.userId]);
+    expect(await kinds(o.userId)).toEqual([]);
+  });
+});
+
+describe("Krank im Urlaub (§ 9 BUrlG)", () => {
+  const approved = async (from: string, to: string) => {
+    const s = await setup();
+    const id = await as(s.e.userId, (c) => createAbsence(c, s.e.userId, s.cid, urlaub(from, to)));
+    await as(s.m.userId, (c) => decideAbsence(c, s.m.userId, s.cid, id, true, "ok"));
+    return { ...s, id };
+  };
+
+  it("teilt den Urlaub, die Tage kommen zurück", async () => {
+    const { e, cid } = await approved("2027-03-01", "2027-03-12"); // 10 Arbeitstage
+    const info: { shortened?: number } = {};
+    await as(e.userId, (c) => createAbsence(c, e.userId, cid, krank("2027-03-03", "2027-03-04"), info));
+    expect(info.shortened).toBe(1);
+    expect(await spans(e.userId, cid)).toEqual([
+      "krank 2027-03-03 2027-03-04 gemeldet", "urlaub 2027-03-01 2027-03-02 genehmigt", "urlaub 2027-03-05 2027-03-12 genehmigt",
+    ]);
+    expect(await as(e.userId, (c) => vacationBalance(c, cid, e.userId, 2027))).toMatchObject({ taken: 8, remaining: 22 });
+  });
+
+  it("kürzt am Anfang und am Ende, ganz überdeckter Urlaub wird storniert", async () => {
+    const { m, e, cid } = await approved("2027-03-01", "2027-03-05");
+    await as(e.userId, (c) => createAbsence(c, e.userId, cid, krank("2027-03-05", "2027-03-08")));
+    await as(m.userId, (c) => createAbsence(c, m.userId, cid, krank("2027-02-26", "2027-03-01", { userId: e.userId })));
+    expect(await spans(e.userId, cid)).toContain("urlaub 2027-03-02 2027-03-04 genehmigt");
+    await as(e.userId, (c) => createAbsence(c, e.userId, cid, krank("2027-03-02", "2027-03-04")));
+    expect((await spans(e.userId, cid)).filter((x) => x.startsWith("urlaub"))).toEqual([]);
+    expect((await as(e.userId, (c) => vacationBalance(c, cid, e.userId, 2027))).taken).toBe(0);
+  });
+
+  it("ohne Attest bleibt der Urlaub, zweite Krankmeldung und Sonderurlaub blockieren", async () => {
+    const { m, e, cid } = await approved("2027-03-01", "2027-03-05");
+    expect(await code(as(e.userId, (c) => createAbsence(c, e.userId, cid, krank("2027-03-02", "2027-03-02", { attest: "keiner" }))))).toBe("attest");
+    expect(await spans(e.userId, cid)).toEqual(["urlaub 2027-03-01 2027-03-05 genehmigt"]);
+    await as(e.userId, (c) => createAbsence(c, e.userId, cid, krank("2027-04-01", "2027-04-01")));
+    expect(await code(as(e.userId, (c) => createAbsence(c, e.userId, cid, krank("2027-04-01", "2027-04-02"))))).toBe("overlap");
+    await as(m.userId, (c) => createAbsence(c, m.userId, cid, { type: "sonder", from: "2027-05-04", to: "2027-05-04", note: "", userId: e.userId }));
+    expect(await code(as(e.userId, (c) => createAbsence(c, e.userId, cid, krank("2027-05-03", "2027-05-05"))))).toBe("overlap");
+  });
+
+  it("fremden Urlaub kann niemand kürzen: weder Kollegen noch eine andere Firma", async () => {
+    const { e, f, cid } = await approved("2027-03-01", "2027-03-05");
+    const b = await makeCompany("B");
+    for (const u of [f.userId, b.userId])
+      expect(await code(as(u, (c) => c.query("select absence_make_room($1,$2,'2027-03-01','2027-03-05')", [cid, e.userId])))).toBe("ERR:42501");
+    expect(await spans(e.userId, cid)).toEqual(["urlaub 2027-03-01 2027-03-05 genehmigt"]);
+  });
+});
+
+describe("Stornieren und Eingaben", () => {
+  it("begonnenen Urlaub kann nur die Leitung (oder der Inhaber selbst) stornieren", async () => {
+    const { o, m, e, cid } = await setup();
+    const mk = (by: string, who: string, from: string, to: string) => as(by, (c) => createAbsence(c, by, cid, urlaub(from, to, { userId: who })));
+    const today = new Date(), day = (n: number) => new Date(today.getTime() + n * 86_400_000).toISOString().slice(0, 10);
+    const a = await mk(m.userId, e.userId, day(-10), day(3)), b = await mk(m.userId, e.userId, day(10), day(17));
+    expect(await code(as(e.userId, (c) => cancelAbsence(c, e.userId, cid, a)))).toBe("started");
+    expect(await code(as(e.userId, (c) => c.query("update absences set status='storniert' where id=$1", [a])))).toBe("ERR:42501"); // auch direkt nicht
+    expect(await code(as(e.userId, (c) => cancelAbsence(c, e.userId, cid, b)))).toBe("ok");
+    expect(await code(as(m.userId, (c) => cancelAbsence(c, m.userId, cid, a)))).toBe("ok");
+    const own = await mk(o.userId, m.userId, day(-10), day(3));
+    expect(await code(as(m.userId, (c) => cancelAbsence(c, m.userId, cid, own)))).toBe("started");
+    expect(await code(as(o.userId, (c) => cancelAbsence(c, o.userId, cid, own)))).toBe("ok");
+  });
+
+  it("unsinnige Jahre und zu lange Zeiträume werden sofort abgelehnt", async () => {
+    const { e, cid } = await setup();
+    const t = Date.now();
+    for (const [f, to] of [["0100-01-01", "9999-12-31"], ["2027-01-01", "9999-12-31"], ["2027-01-01", "2028-06-01"], ["1999-12-31", "2000-01-03"]])
+      expect(await code(as(e.userId, (c) => createAbsence(c, e.userId, cid, krank(f, to))))).toBe("invalid");
+    expect(Date.now() - t).toBeLessThan(500);
+  });
+
+  it("Schichten in einer Abwesenheit werden gemeldet, Kollegen sehen nur eigene", async () => {
+    const { m, e, f, cid } = await setup();
+    await as(m.userId, (c) => createAbsence(c, m.userId, cid, urlaub("2027-03-01", "2027-03-05", { userId: e.userId })));
+    const mk = (day: string, start: string, end: string, userId: string) =>
+      as(m.userId, (c) => createShift(c, m.userId, cid, { day, start, end, breakMinutes: 0, userId, locationId: null, title: "", note: "" }));
+    await mk("2027-03-01", "00:00", "06:00", e.userId);
+    await mk("2027-02-28", "22:00", "06:00", f.userId);
+    await mk("2027-03-05", "22:00", "06:00", e.userId);
+    await mk("2027-03-06", "00:00", "05:00", f.userId);
+    expect(await as(m.userId, (c) => absentShifts(c, cid, "2027-02-22", "2027-03-07"))).toHaveLength(2);
+    expect(await as(m.userId, (c) => absentHint(c, cid, "2027-03-01", "2027-03-01", e.userId))).toContain("1 Schicht");
+    expect(await as(m.userId, (c) => absentHint(c, cid, "2027-03-02", "2027-03-04"))).toBe("");
+    expect(await as(f.userId, (c) => absentShifts(c, cid, "2027-02-22", "2027-03-07"))).toEqual([]);
   });
 });

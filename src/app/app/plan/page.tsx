@@ -19,13 +19,15 @@ import { coverage, freeSpringers, requiredStaff, type StaffShift } from "@/lib/s
 import { listRules, listStaffInfo } from "@/lib/rules";
 import { closedBy, KIND_LABEL, listClosures } from "@/lib/closures";
 import { createClosureAction, deleteClosureAction } from "../../plan-actions";
-import { teamAbsences } from "@/lib/absence";
+import { absentShifts, teamAbsences } from "@/lib/absence";
 import { applyPatternAction, createPatternAction, createRuleAction, deletePatternAction, deleteRuleAction } from "../../plan-actions";
 import { listPatterns, patternLabel } from "@/lib/patterns";
 import { listSwaps, SWAP_LABEL } from "@/lib/swap";
 import { decideSwapAction, offerSwapAction, takeSwapAction, withdrawSwapAction } from "../../plan-actions";
 
 const VIEWS = [["plan", "Plan"], ["schicht", "Schicht anlegen"], ["woche", "Woche"], ["vorlagen", "Vorlagen"], ["modelle", "Schichtmodelle"], ["besetzung", "Besetzung"], ["orte", "Standorte"]] as const;
+
+const ABSENT_LABEL = { urlaub: "Urlaub", sonder: "Sonderurlaub", ausgleich: "Ausgleich", krank: "Krank" } as const;
 
 export const metadata = { title: "Dienstplan" };
 export const dynamic = "force-dynamic";
@@ -52,6 +54,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       lead ? listTemplates(c, current.companyId) : Promise.resolve([]),
       listMyUpcoming(c, user.id, now, 8),
     ]);
+    const away = new Map((await absentShifts(c, current.companyId, monday, addDays(monday, 6))).map((a) => [a.shiftId, ABSENT_LABEL[a.kind]]));
     const swaps = await listSwaps(c, current.companyId, now);
     const areas = await listAreas(c, current.companyId);
     const besetzung = lead && sp.ansicht === "besetzung"
@@ -64,10 +67,10 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         }
       : null;
     const modelle = lead && sp.ansicht === "modelle" ? await listPatterns(c, current.companyId) : [];
-    return { memberships, current, lead, locations, ort, people, shifts, templates, mine, besetzung, modelle, swaps, areas };
+    return { memberships, current, lead, locations, ort, people, shifts, templates, mine, besetzung, modelle, swaps, areas, away };
   });
   if (!data) return <div className="card"><p>Sie gehören noch zu keiner Firma. <Link href="/app">Zur Übersicht</Link></p></div>;
-  const { current, lead, locations, ort, people, shifts, templates, mine, besetzung, modelle, swaps, areas } = data;
+  const { current, lead, locations, ort, people, shifts, templates, mine, besetzung, modelle, swaps, areas, away: awayShifts } = data;
   const view = lead && VIEWS.some(([k]) => k === sp.ansicht) ? sp.ansicht! : "plan";
 
   const locName = new Map(locations.map((l) => [l.id, l.name]));
@@ -76,7 +79,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   }));
   const board: BoardShift[] = shifts.map((s) => ({
     id: s.id, userId: s.userId, day: localDay(s.startsAt), start: fmtTime(s.startsAt), end: fmtTime(s.endsAt), minutes: shiftMinutes(s),
-    title: s.title, location: s.locationId ? (locName.get(s.locationId) ?? "") : "", published: s.published,
+    title: s.title, location: s.locationId ? (locName.get(s.locationId) ?? "") : "", published: s.published, away: awayShifts.get(s.id),
   }));
   const minutesOf = (uid: string | null) => board.filter((s) => s.userId === uid).reduce((a, s) => a + s.minutes, 0);
   // Leitung sieht alle Personen; Mitarbeiter nur Personen mit Schichten in dieser Woche (und sich selbst)
@@ -160,7 +163,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         </ul>
       </section>
 
-      {swaps.some((w) => w.status === "offen" || w.status === "angenommen" || w.fromUser === user.id) && (
+      {swaps.some((w) => w.status === "offen" || w.status === "angenommen" || w.fromUser === user.id || w.toUser === user.id) && (
         <section className="card" style={{ marginTop: "1rem" }}>
           <h2>Schichttausch</h2>
           <ul className="list">
@@ -176,6 +179,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                   <span className="muted">{mineOffer ? "Von Ihnen" : w.fromName}{w.toName ? ` an ${w.toUser === user.id ? "Sie" : w.toName}` : w.status === "offen" ? " an alle" : ""} · {SWAP_LABEL[w.status]}{w.note && <> · {w.note}</>}{w.decisionNote && <> · {w.decisionNote}</>}</span>
                   <div className="row">
                     {forMe && <ActionForm action={takeSwapAction} submit="Übernehmen"><input type="hidden" name="id" value={w.id} /></ActionForm>}
+                    {forMe && w.toUser === user.id && <ActionForm action={withdrawSwapAction} submit="Ablehnen" quiet><input type="hidden" name="id" value={w.id} /></ActionForm>}
                     {(mineOffer || (w.status === "angenommen" && w.toUser === user.id)) && (w.status === "offen" || w.status === "angenommen") && (
                       <ActionForm action={withdrawSwapAction} submit={mineOffer ? "Zurückziehen" : "Doch nicht"} quiet><input type="hidden" name="id" value={w.id} /></ActionForm>
                     )}

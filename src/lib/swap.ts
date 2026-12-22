@@ -23,6 +23,7 @@ function dbError(e: unknown): never {
   if (code === "23514" && msg.includes("zu_spaet")) throw new AppError("late", "Die Schicht hat schon begonnen");
   if (code === "23514" && msg.includes("nicht_offen")) throw new AppError("closed", "Dieser Tausch ist nicht mehr offen");
   if (code === "23514" && msg.includes("schicht_geaendert")) throw new AppError("changed", "Die Schicht wurde inzwischen geändert");
+  if (code === "23514" && msg.includes("abwesend")) throw new AppError("absent", "An diesem Tag ist die übernehmende Person abwesend (Urlaub oder krank)");
   if (code === "23514" && msg.includes("person_fremd")) throw new AppError("invalid", "Diese Person gehört nicht zur Firma");
   if (code === "42501") throw new AppError("forbidden", msg.includes("nicht Ihre") ? "Das ist nicht Ihre veröffentlichte Schicht" : "Keine Berechtigung");
   throw e;
