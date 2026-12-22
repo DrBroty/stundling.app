@@ -190,7 +190,7 @@ export async function listMyUpcoming(c: Db, userId: string, now: Date, limit = 2
 
 /**
  * Kopiert alle Schichten der Woche ab `fromMonday` auf die folgenden `weeks` Wochen ab `toMonday` (als Entwurf).
- * Überschneidet sich eine kopierte Schicht mit einer anderen der Person, wird sie als offene Schicht angelegt.
+ * Überschneidet sich eine kopierte Schicht mit einer anderen der Person oder ist die Person ausgeschieden, wird sie als offene Schicht angelegt.
  */
 export async function copyWeek(
   c: PoolClient, actorId: string, companyId: string, fromMonday: string, toMonday: string, weeks: number, locationId?: string | null,
@@ -221,7 +221,9 @@ export async function copyWeek(
         created++;
       } catch (err) {
         await c.query("rollback to savepoint s");
-        if ((err as { code?: string }).code !== "23P01") dbError(err);
+        // Überschneidung oder Person nicht mehr in der Firma: als offene Schicht anlegen
+        const x = err as { code?: string; message?: string };
+        if (x.code !== "23P01" && !(x.code === "23514" && x.message?.includes("person_fremd"))) dbError(err);
         await ins(null);
         created++;
         open++;

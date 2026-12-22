@@ -26,7 +26,7 @@ export default async function EintragPage({ params }: { params: Promise<{ id: st
     const entry = await getEntry(c, id);
     if (!entry) return null;
     const audit = await listAudit(c, id);
-    const who = await c.query("select name from users where id = $1", [entry.userId]);
+    const who = await c.query("select coalesce((select name from users where id = $1), (select name from former_people($2) where user_id = $1)) as name", [entry.userId, entry.companyId]);
     const role = (await getMemberships(c, user.id)).find((m) => m.companyId === entry.companyId)?.role;
     const locked = await getApproval(c, entry.companyId, entry.userId, localDay(entry.startedAt).slice(0, 7));
     return { entry, audit, who: (who.rows[0]?.name as string) ?? "", lead: !!role && canSeeMembers(role), locked };

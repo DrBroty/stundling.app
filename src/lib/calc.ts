@@ -17,7 +17,7 @@ export function netSeconds(e: EntryLike, now: Date): number {
 
 /** `prepMinutes`: Verfügungszeit pro Woche (Vor-/Nachbereitung), zählt ohne Stempeln als gearbeitet (verteilt auf Tage mit Soll). */
 /** `adjustments`: Buchungen auf dem Stundenkonto (Auszahlung, Korrektur, Jahresabschluss), Minuten mit Vorzeichen. */
-export type Settings = { weeklyMinutes: number; balanceStartMinutes: number; startDay: string; prepMinutes?: number; adjustments?: { day: string; minutes: number }[] };
+export type Settings = { weeklyMinutes: number; balanceStartMinutes: number; startDay: string; /** Letzter Tag in der Firma (ausgeschieden): danach fällt kein Soll mehr an */ endDay?: string; prepMinutes?: number; adjustments?: { day: string; minutes: number }[] };
 
 /** Soll-Minuten eines Tages: Wochenstunden / 5, Montag bis Freitag. Feiertage und Abwesenheit nimmt `overview` heraus. */
 export function sollMinutes(day: string, weeklyMinutes: number): number {
@@ -63,7 +63,7 @@ export function overview(opts: {
     cur.count += 1;
     perDay.set(d, cur);
   }
-  const counted = (d: string) => d >= settings.startDay && d <= today;
+  const counted = (d: string) => d >= settings.startDay && d <= today && (!settings.endDay || d <= settings.endDay);
   const row = (d: string): DayRow => {
     const p = perDay.get(d);
     const soll = counted(d) && !free.has(d) ? sollMinutes(d, settings.weeklyMinutes) : 0;

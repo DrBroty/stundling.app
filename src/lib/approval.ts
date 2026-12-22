@@ -56,7 +56,7 @@ export async function approveMonth(
   if (!m.success) throw new AppError("invalid", m.error.issues[0].message);
   const month = m.data;
   await requireLead(c, companyId);
-  const member = await c.query("select app_is_member($1,$2) as m", [companyId, userId]);
+  const member = await c.query("select app_was_member($1,$2) as m", [companyId, userId]);
   if (!member.rows[0].m) throw new AppError("forbidden", "Keine Berechtigung");
   if (userId === actorId) {
     const role = await c.query("select app_role_in($1) as r", [companyId]);

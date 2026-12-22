@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { canSeeMembers, ROLE_LABEL } from "@/lib/roles";
-import { getMemberships, listMembers } from "@/lib/service";
+import { getMemberships, listFormerMembers, listMembers } from "@/lib/service";
 import { getEmployment } from "@/lib/employment";
 import { fmtDays, vacationBalance } from "@/lib/absence";
 import { fmtDay, fmtMinutes, localDay } from "@/lib/time";
@@ -25,10 +25,10 @@ export default async function Mitarbeiter({ searchParams }: { searchParams: Prom
     const members = await listMembers(c, current.companyId);
     const rows = [];
     for (const m of members) rows.push({ e: (await getEmployment(c, current.companyId, m.userId, year))!, b: await vacationBalance(c, current.companyId, m.userId, year) });
-    return { current, rows, expiry: await getCarryoverExpiry(c, current.companyId) };
+    return { current, rows, former: await listFormerMembers(c, current.companyId), expiry: await getCarryoverExpiry(c, current.companyId) };
   });
   if (!data) redirect("/app");
-  const { current, rows, expiry } = data;
+  const { current, rows, former, expiry } = data;
   return (
     <>
       <h1>Mitarbeiter</h1>
@@ -49,6 +49,21 @@ export default async function Mitarbeiter({ searchParams }: { searchParams: Prom
           </tbody>
         </table>
       </div>
+
+      {former.length > 0 && (
+        <section className="card" style={{ marginTop: "1.5rem" }}>
+          <h2>Ausgeschieden</h2>
+          <p className="muted hint">Arbeitszeitnachweise müssen Sie zwei Jahre aufbewahren (§ 16 ArbZG). Sie bleiben hier abrufbar.</p>
+          <ul className="list">
+            {former.map((f) => (
+              <li key={f.userId} className="row between">
+                <span>{f.name}<br /><span className="muted">bis {fmtDay(localDay(f.leftAt))}</span></span>
+                <Link className="btn small" href={`/app/zeit/monat?firma=${current.companyId}&person=${f.userId}&monat=${localDay(f.leftAt).slice(0, 7)}`}>Zeiten ansehen</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="card" style={{ marginTop: "1.5rem" }}>
         <h2>Resturlaub aus dem Vorjahr</h2>

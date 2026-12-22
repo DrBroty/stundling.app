@@ -2,7 +2,7 @@ import Link from "next/link";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { canSeeMembers } from "@/lib/roles";
-import { getMemberships, listMembers } from "@/lib/service";
+import { getMemberships, listFormerMembers, listMembers } from "@/lib/service";
 import { loadMonth } from "@/lib/worktime";
 import { costRows } from "@/lib/costs";
 import { euro, minijobMonthLimitCents } from "@/lib/pay";
@@ -24,7 +24,7 @@ export default async function KostenPage({ searchParams }: { searchParams: Promi
     const ms = await getMemberships(c, user.id);
     const current = ms.find((m) => m.companyId === sp.firma) ?? ms[0];
     if (!current || !canSeeMembers(current.role)) return null;
-    const rows = await costRows(c, current.companyId, await listMembers(c, current.companyId), month, now, loadMonth);
+    const rows = await costRows(c, current.companyId, [...await listMembers(c, current.companyId), ...await listFormerMembers(c, current.companyId, `${month}-01`)], month, now, loadMonth);
     return { current, rows };
   });
   if (!data) return <div className="card"><p>Nur für Inhaber und Leitung. <Link href="/app">Zur Übersicht</Link></p></div>;

@@ -3,7 +3,8 @@ import { asUser, getPool } from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { rateLimited } from "@/lib/ratelimit";
 import { canSeeMembers } from "@/lib/roles";
-import { getMemberships, listMembers } from "@/lib/service";
+import { getMemberships, listFormerMembers, listMembers } from "@/lib/service";
+import type { Member } from "@/lib/service";
 import { loadMonth } from "@/lib/worktime";
 import { entriesCsv, monthPdf, summaryCsv, type PersonMonth } from "@/lib/reports";
 import { monthRange } from "@/lib/time";
@@ -40,8 +41,10 @@ export async function GET(req: Request) {
     if (person !== "alle" && person !== user.id && !lead) return { status: 403 as const };
     if (art === "pdf" && person === "alle") return { status: 400 as const };
 
-    const members = lead ? await listMembers(c, firma) : [{ userId: user.id, name: user.name, email: user.email, role: current.role }];
-    const wanted = person === "alle" || art === "summen" || art === "kosten" ? members : members.filter((m) => m.userId === person);
+    // Ausgeschiedene: einzeln immer abrufbar, in Listen für die Monate, in denen sie noch dabei waren
+    const all = person === "alle" || art === "summen" || art === "kosten";
+    const members: Member[] = lead ? [...await listMembers(c, firma), ...await listFormerMembers(c, firma, all ? monthRange(month)!.first : undefined)] : [{ userId: user.id, name: user.name, email: user.email, role: current.role }];
+    const wanted = all ? members : members.filter((m) => m.userId === person);
     if (!wanted.length) return { status: 404 as const };
     const items: PersonMonth[] = [];
     for (const m of wanted) {

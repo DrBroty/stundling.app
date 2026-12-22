@@ -247,13 +247,13 @@ export async function listAudit(c: Db, entryId: string): Promise<AuditRow[]> {
   }));
 }
 
-/** Soll-Einstellungen. Null, wenn die Person in dieser Firma nicht sichtbar oder kein Mitglied ist. */
+/** Soll-Einstellungen. Null, wenn die Person in dieser Firma nicht sichtbar ist. Die Leitung sieht auch Ausgeschiedene (`endDay`). */
 export async function getSettings(c: Db, companyId: string, userId: string): Promise<Settings | null> {
   const r = await c.query(
-    `select m.created_at, s.weekly_minutes, s.balance_start_minutes, s.start_date::text as start_date, s.prep_minutes
-     from memberships m
-     left join member_settings s on s.company_id = m.company_id and s.user_id = m.user_id
-     where m.company_id = $1 and m.user_id = $2`,
+    `select m.created_at, m.left_at, s.weekly_minutes, s.balance_start_minutes, s.start_date::text as start_date, s.prep_minutes
+     from (select created_at, null::timestamptz as left_at from memberships where company_id = $1 and user_id = $2
+           union all select joined_at, left_at from former_members where company_id = $1 and user_id = $2) m
+     left join member_settings s on s.company_id = $1 and s.user_id = $2`,
     [companyId, userId],
   );
   const row = r.rows[0];
@@ -265,6 +265,7 @@ export async function getSettings(c: Db, companyId: string, userId: string): Pro
     prepMinutes: row.prep_minutes ?? 0,
     balanceStartMinutes: row.balance_start_minutes ?? 0,
     startDay: row.start_date ?? localDay(row.created_at),
+    ...(row.left_at ? { endDay: localDay(row.left_at) } : {}),
   };
 }
 
@@ -479,8 +480,9 @@ export async function listCompanyAudit(c: Db, companyId: string, month: string):
   const range = monthRange(month);
   if (!range) return [];
   const r = await c.query(
-    `select a.id, a.entry_id, a.action, a.reason, a.before, a.after, a.created_at, ua.name as actor_name, uu.name as user_name
+    `select a.id, a.entry_id, a.action, a.reason, a.before, a.after, a.created_at, coalesce(ua.name, fa.name) as actor_name, coalesce(uu.name, fu.name) as user_name
      from work_audit a left join users ua on ua.id = a.actor_id left join users uu on uu.id = a.user_id
+     left join former_people($1) fa on fa.user_id = a.actor_id left join former_people($1) fu on fu.user_id = a.user_id
      where a.company_id = $1 and a.created_at >= $2 and a.created_at < $3 order by a.seq desc`,
     [companyId, zonedToUtc(range.first, "00:00"), zonedToUtc(addDays(range.last, 1), "00:00")],
   );

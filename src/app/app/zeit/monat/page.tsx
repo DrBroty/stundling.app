@@ -3,7 +3,7 @@ import Link from "next/link";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { canSeeMembers } from "@/lib/roles";
-import { getMemberships, listMembers } from "@/lib/service";
+import { getMemberships, listFormerMembers, listMembers } from "@/lib/service";
 import { freeDays } from "@/lib/absence";
 import { monthChecks, getSettings, listEntries, listEntriesSince } from "@/lib/worktime";
 import { getApproval } from "@/lib/approval";
@@ -34,7 +34,9 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
     if (!current) return null;
     const isLead = canSeeMembers(current.role);
     const members = isLead ? await listMembers(c, current.companyId) : [];
-    const target = (isLead && members.find((m) => m.userId === sp.person)) || members.find((m) => m.userId === user.id);
+    const former = isLead ? await listFormerMembers(c, current.companyId) : [];
+    const left = former.find((m) => m.userId === sp.person);
+    const target = (isLead && members.find((m) => m.userId === sp.person)) || left || members.find((m) => m.userId === user.id);
     const targetId = target?.userId ?? user.id;
     const settings = await getSettings(c, current.companyId, targetId);
     if (!settings) return null;
@@ -44,10 +46,10 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
     const signatures = await listSignatures(c, current.companyId, targetId, month, await currentMonthHash(c, current.companyId, targetId, month));
     const free = await freeDays(c, current.companyId, targetId, settings.startDay < range.first ? settings.startDay : range.first, range.last);
     const checks = await monthChecks(c, current.companyId, targetId, range);
-    return { checks, signatures, current, isLead, members, targetId, targetName: target?.name ?? user.name, settings, since, inMonth, approval, free };
+    return { checks, signatures, current, isLead, members, former, leftAt: left?.leftAt ?? null, targetId, targetName: target?.name ?? user.name, settings, since, inMonth, approval, free };
   });
   if (!data) return <div className="status-box"><h1>Keine Daten</h1><p className="muted">Für diese Ansicht gibt es noch keine Daten.</p><Link className="btn" href="/app">Zur Übersicht</Link></div>;
-  const { current, isLead, members, targetId, targetName, settings, since, inMonth, approval, signatures, free, checks } = data;
+  const { current, isLead, members, former, leftAt, targetId, targetName, settings, since, inMonth, approval, signatures, free, checks } = data;
   const monthEnded = range.last < localDay(now);
   const exp = (art: string, person = targetId) => `/api/zeit/export?art=${art}&firma=${current.companyId}&monat=${month}&person=${person}`;
 
@@ -65,7 +67,7 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
       <div className="page-head">
         <div>
           <h1>Monatsübersicht</h1>
-          {targetId !== user.id && <p className="page-sub" style={{ margin: "var(--s-1) 0 0" }}>Ansicht für {targetName}</p>}
+          {targetId !== user.id && <p className="page-sub" style={{ margin: "var(--s-1) 0 0" }}>Ansicht für {targetName}{leftAt && `, ausgeschieden am ${fmtDay(localDay(leftAt))}`}</p>}
         </div>
       </div>
       <ZeitNav active="monat" companyId={current.companyId} lead={isLead} />
@@ -79,6 +81,7 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
             <label htmlFor="person" className="sr-only">Person</label>
             <select id="person" name="person" defaultValue={targetId}>
               {members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
+              {former.length > 0 && <optgroup label="Ausgeschieden">{former.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}</optgroup>}
             </select>
           </FilterForm>
         )}
@@ -216,7 +219,7 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
         </div>
       </section>
 
-      {isLead && (
+      {isLead && !leftAt && (
         <details className="disclosure">
           <summary>Soll für {targetName}<small>Wochenstunden, Startsaldo</small></summary>
           <div className="disclosure-body">
