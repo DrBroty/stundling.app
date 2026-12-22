@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { hoursDecimal, safeCell, toCsv } from "../src/lib/csv";
-import { Pdf } from "../src/lib/pdf";
+import { Pdf, textWidth, winAnsi, wrapText } from "../src/lib/pdf";
 import { entriesCsv, monthPdf, summaryCsv } from "../src/lib/reports";
 import { overview } from "../src/lib/calc";
 import { monthRange, zonedToUtc } from "../src/lib/time";
@@ -18,7 +18,7 @@ function mkEntries(days: string[], note = ""): Entry[] {
 }
 function mkData(entries: Entry[], approved = false): MonthData {
   return {
-    month: "2026-11", settings, entries, approval: approved ? { id: "a", approvedAt: NOW, approvedByName: "Chefin (Test)" } : null, signatures: [],
+    month: "2026-11", settings, weeklyMinutes: settings.weeklyMinutes, entries, approval: approved ? { id: "a", approvedAt: NOW, approvedByName: "Chefin (Test)" } : null, signatures: [],
     findings: [], surcharge: { nightMin: 0, sundayMin: 0, holidayMin: 0, sundayHolidayMin: 0 },
     overview: overview({ month: monthRange("2026-11")!, entries, settings, now: NOW }),
   };
@@ -106,6 +106,30 @@ describe("PDF", () => {
     expect(valid).toContain("(Mia, 14.12.2026)");
     expect(lines(invalid)).toBe(lines(none));
     expect(invalid).toContain("Ung\xFCltig");
+  });
+  it("Namen mit Zeichen außerhalb von cp1252 bleiben lesbar, Minus wird gedruckt", () => {
+    expect(winAnsi("Łukasz Żółć, Çağrı Şahin, Đorđe")).toBe("Lukasz Zólc, Çagri Sahin, Dorde");
+    expect(winAnsi("Иван Щербак")).toBe("Ivan Shcherbak");
+    const pdf = new Pdf();
+    pdf.text(10, 10, "Š š Ž ž Œ œ Ÿ ™ −2:30");
+    expect(text(pdf.build())).toContain("(\x8A \x9A \x8E \x9E \x8C \x9C \x9F \x99 \x962:30)");
+  });
+  it("lange Notizen brechen um und bleiben vor der Spalte Ist", () => {
+    const note = "Übergabe an die Spätschicht und Lieferung geprüft ".repeat(10).trim();
+    const t = text(monthPdf({ companyName: "F", person, data: mkData(mkEntries(["2026-11-03"], note)), now: NOW }));
+    const lines = [...t.matchAll(/F1 9 Tf 112 \d+ Td \((.*)\) Tj/g)].map((m) => m[1]);
+    expect(lines.length).toBeGreaterThan(5);
+    for (const l of lines) expect(textWidth(l, 9)).toBeLessThanOrEqual(338);
+    expect(lines.join(" ")).toContain("gepr\xFCft"); // nichts abgeschnitten
+    expect(wrapText("a".repeat(300), 9, 200).join("")).toBe("a".repeat(300));
+  });
+  it("Feiertag und Urlaub stehen im Nachweis", () => {
+    const data = mkData([]);
+    data.overview = overview({ month: monthRange("2026-11")!, entries: [], settings, now: NOW, freeDays: new Map([["2026-11-04", "Urlaub"], ["2026-11-01", "Allerheiligen"]]) });
+    const t = text(monthPdf({ companyName: "F", person, data, now: NOW }));
+    expect(t).toContain("(Urlaub)");
+    expect(t).not.toContain("Allerheiligen"); // Sonntag ohne Arbeit
+    expect(t).not.toContain("noch nicht eingerechnet");
   });
   it("unbekannte Zeichen werden zu ?, nicht zu kaputtem PDF", () => {
     const pdf = new Pdf();

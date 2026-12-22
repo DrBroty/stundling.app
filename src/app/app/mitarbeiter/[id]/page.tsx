@@ -65,6 +65,7 @@ export default async function Person({ params, searchParams }: { params: Promise
             <input type="hidden" name="companyId" value={cid} /><input type="hidden" name="userId" value={e.userId} /><input type="hidden" name="year" value={year} />
             <label htmlFor="weeklyHours">Wochenstunden</label>
             <input id="weeklyHours" name="weeklyHours" inputMode="decimal" required defaultValue={dec(e.weeklyMinutes / 60)} />
+            <p className="muted hint">Gilt für alle Monate, die noch nicht freigegeben sind. Vor einem neuen Vertrag die alten Monate freigeben, dann bleiben sie unverändert.</p>
             <label htmlFor="prepHours">Verfügungszeit pro Woche (Vor-/Nachbereitung, Stunden)</label>
             <input id="prepHours" name="prepHours" inputMode="decimal" defaultValue={dec(e.prepMinutes / 60)} />
             <p className="muted hint" style={{ margin: 0 }}>Zählt ohne Stempeln als gearbeitet, verteilt auf die Tage mit Soll. Z. B. 2,5 für mittelbare pädagogische Arbeit. 0 = keine.</p>

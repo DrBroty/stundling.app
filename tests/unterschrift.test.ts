@@ -3,7 +3,7 @@ import { addMember, app, admin, closeDb, makeCompany, resetDb, setupDb } from ".
 import { asUser } from "../src/lib/db";
 import { AppError } from "../src/lib/service";
 import { hashEntries, parseStrokes, signMonth, type SignerRole } from "../src/lib/signature";
-import { cancelEntry, createManualEntry, loadMonth } from "../src/lib/worktime";
+import { cancelEntry, createManualEntry, loadMonth, saveSettings } from "../src/lib/worktime";
 
 const NOW = new Date("2026-12-14T12:00:00Z");
 const STROKES = JSON.stringify([[[10, 10], [50, 60], [90, 20]], [[100, 100], [140, 120]]]);
@@ -13,7 +13,7 @@ describe("Unterschrift: Prüfung der Striche", () => {
     const s = parseStrokes(JSON.stringify([[[10.123, 20.987], [30, 40]]]));
     expect(s[0][0]).toEqual([10.1, 21]);
   });
-  it("lehnt leer, kaputt, außerhalb, zu viele Punkte und zu viele Striche ab", () => {
+  it("lehnt leer, kaputt, außerhalb und zu viele Striche ab", () => {
     expect(() => parseStrokes("[]")).toThrow(AppError);
     expect(() => parseStrokes("kaputt")).toThrow(AppError);
     expect(() => parseStrokes("[[[1,1]]]")).toThrow(AppError); // nur 1 Punkt
@@ -21,8 +21,13 @@ describe("Unterschrift: Prüfung der Striche", () => {
     expect(() => parseStrokes(JSON.stringify([[[0, 0], [601, 5]]]))).toThrow(AppError);
     expect(() => parseStrokes(JSON.stringify([Array.from({ length: 601 }, () => [1, 1])]))).toThrow(AppError);
     expect(() => parseStrokes(JSON.stringify(Array.from({ length: 31 }, () => [[1, 1], [2, 2]])))).toThrow(AppError);
-    const big = Array.from({ length: 10 }, () => Array.from({ length: 500 }, () => [1, 1])); // 5000 Punkte
-    expect(() => parseStrokes(JSON.stringify(big))).toThrow(AppError);
+  });
+  it("sehr lange Unterschriften werden ausgedünnt, Anfang und Ende bleiben", () => {
+    const big = Array.from({ length: 30 }, () => Array.from({ length: 600 }, (_, i) => [i, i / 3]));
+    const s = parseStrokes(JSON.stringify(big));
+    expect(s.flat().length).toBeLessThanOrEqual(4000);
+    expect(s[0][0]).toEqual([0, 0]);
+    expect(s[0].at(-1)).toEqual([599, 199.7]);
   });
   it("Hash ändert sich bei jeder Änderung, nicht bei der Reihenfolge", () => {
     const a = { id: "a", startedAt: new Date("2026-11-02T07:00:00Z"), endedAt: new Date("2026-11-02T15:00:00Z"), breakSeconds: 0, note: "" };
@@ -52,6 +57,25 @@ describe("Unterschrift im Betrieb (mit RLS)", () => {
   const entry = (day = "2026-11-10") => asUser(app, emp.userId, (c) => createManualEntry(c, emp.userId, o.companyId, emp.userId,
     { day, start: "08:00", end: "16:00", breakMinutes: 0, note: "", reason: "Test" }, NOW));
   const load = (viewer: string) => asUser(app, viewer, (c) => loadMonth(c, o.companyId, emp.userId, "2026-11", NOW));
+
+  it("die längste erlaubte Unterschrift passt in die Datenbank", async () => {
+    await entry();
+    const big = Array.from({ length: 30 }, () => Array.from({ length: 600 }, (_, i) => [i + 0.3, (i / 3) + 0.17]));
+    expect(await fails(sign(emp.userId, emp.userId, "employee", "2026-11", JSON.stringify(big)))).toBe("ok");
+  });
+
+  it("geändertes Soll macht die Unterschrift ungültig, neu unterschreiben geht", async () => {
+    await entry();
+    await sign(emp.userId, emp.userId, "employee");
+    await asUser(app, o.userId, (c) => saveSettings(c, o.userId, o.companyId, emp.userId, { weeklyHours: 20, balanceStartHours: 0, startDay: "2026-11-01" }));
+    expect((await load(emp.userId))!.signatures[0].valid).toBe(false);
+    await sign(emp.userId, emp.userId, "employee");
+    expect((await load(emp.userId))!.signatures[0].valid).toBe(true);
+    // Unterschriften aus älteren Versionen (ohne Fingerabdruck des Solls) bleiben gültig
+    await admin.query("update month_signatures set days_hash = null where days_hash = (select days_hash from month_signatures order by signed_at desc limit 1)");
+    await asUser(app, o.userId, (c) => saveSettings(c, o.userId, o.companyId, emp.userId, { weeklyHours: 30, balanceStartHours: 0, startDay: "2026-11-01" }));
+    expect((await load(emp.userId))!.signatures[0].valid).toBe(true);
+  });
 
   it("Mitarbeiter und Leitung unterschreiben; beide erscheinen in den Monatsdaten", async () => {
     await entry();

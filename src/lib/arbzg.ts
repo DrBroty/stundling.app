@@ -1,4 +1,4 @@
-import { addDays, isoWeek, localDay, weekday, zonedToUtc } from "./time";
+import { addDays, localDay, weekday, zonedToUtc } from "./time";
 
 /** Ein beendeter Zeiteintrag (laufende Einträge zählen erst nach dem Stempeln „Aus“). */
 export type Seg = { start: Date; end: Date; breakSeconds: number };
@@ -72,7 +72,7 @@ export function checkRules(opts: { segs: Seg[]; holidays: Map<string, string>; b
   const weeks = new Map<string, { ms: number; day: string }>();
   for (const [day, list] of byDay) {
     if (!youth(day)) continue;
-    const key = `${day.slice(0, 4)}-${isoWeek(day)}-${addDays(day, -((weekday(day) + 6) % 7))}`;
+    const key = addDays(day, -((weekday(day) + 6) % 7)); // Montag, auch über Monats- und Jahresgrenzen
     const cur = weeks.get(key) ?? { ms: 0, day };
     cur.ms += list.reduce((a, s) => a + netMs(s), 0);
     weeks.set(key, cur);

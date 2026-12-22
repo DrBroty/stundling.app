@@ -28,6 +28,9 @@ export function sollMinutes(day: string, weeklyMinutes: number): number {
 /** `label`: Feiertag oder Abwesenheit an diesem Tag (dann kein Soll). */
 export type DayRow = { day: string; sollMin: number; istMin: number; count: number; label?: string; /** davon Verfügungszeit */ prepMin?: number };
 
+/** Festgehaltener Tag eines freigegebenen Monats: gilt statt der heutigen Einstellungen. */
+export type FrozenDay = { day: string; soll: number; prep: number; label?: string };
+
 export type MonthOverview = {
   days: DayRow[];
   sollMin: number;
@@ -51,6 +54,8 @@ export function overview(opts: {
   tz?: string;
   /** Feiertage und Abwesenheiten: an diesen Tagen fällt kein Soll an (Tag → Beschriftung). */
   freeDays?: Map<string, string>;
+  /** Tage aus freigegebenen Monaten */
+  frozen?: Map<string, FrozenDay>;
 }): MonthOverview {
   const { month, entries, settings, now } = opts;
   const free = opts.freeDays ?? new Map<string, string>();
@@ -66,16 +71,18 @@ export function overview(opts: {
   const counted = (d: string) => d >= settings.startDay && d <= today && (!settings.endDay || d <= settings.endDay);
   const row = (d: string): DayRow => {
     const p = perDay.get(d);
-    const soll = counted(d) && !free.has(d) ? sollMinutes(d, settings.weeklyMinutes) : 0;
+    const fix = opts.frozen?.get(d);
+    const label = fix ? fix.label : free.get(d);
+    const soll = fix ? fix.soll : counted(d) && !free.has(d) ? sollMinutes(d, settings.weeklyMinutes) : 0;
     // Verfügungszeit nur an Tagen mit Soll (kein Feiertag, keine Abwesenheit)
-    const prep = soll > 0 && settings.prepMinutes ? Math.round(settings.prepMinutes / 5) : 0;
+    const prep = fix ? fix.prep : soll > 0 && settings.prepMinutes ? Math.round(settings.prepMinutes / 5) : 0;
     return {
       day: d,
       sollMin: soll,
       istMin: (p ? Math.round(p.sec / 60) : 0) + prep,
       count: p?.count ?? 0,
       ...(prep ? { prepMin: prep } : {}),
-      ...(free.has(d) ? { label: free.get(d) } : {}),
+      ...(label ? { label } : {}),
     };
   };
   const days: DayRow[] = [];

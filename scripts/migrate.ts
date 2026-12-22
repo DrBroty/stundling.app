@@ -2,6 +2,7 @@ import { Pool } from "pg";
 import { migrate } from "../src/lib/migrate";
 import { assertDataKey } from "../src/lib/datacrypt";
 import { encryptExisting } from "../src/lib/pii";
+import { fillBasis } from "../src/lib/approval";
 
 // Migrationen laufen als Eigentümer-Rolle (umgeht RLS). Die App nutzt DATABASE_URL (stundling_app).
 const url = process.env.DATABASE_MIGRATE_URL ?? process.env.DATABASE_URL;
@@ -13,6 +14,8 @@ const pool = new Pool({ connectionString: url });
   console.log(applied.length ? `Migrationen angewendet: ${applied.join(", ")}` : "Keine neuen Migrationen.");
   const enc = await encryptExisting(pool);
   console.log(`Verschlüsselt: ${enc.users} Personen, ${enc.absences} Krankmeldungen.`);
+  const filled = await fillBasis(pool);
+  if (filled) console.log(`Freigaben mit festgehaltenem Soll ergänzt: ${filled}`);
   const pw = process.env.APP_DB_PASSWORD;
   if (pw) {
     await pool.query("select set_config('stundling.pw', $1, false)", [pw]);

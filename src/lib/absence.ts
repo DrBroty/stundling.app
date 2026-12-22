@@ -5,6 +5,7 @@ import { addDays, localDay, weekday } from "./time";
 import { getCarryoverExpiry } from "./balance";
 import { holidaysBetween, workdays } from "./holidays";
 import { AppError, requireRole } from "./service";
+import { assertDaysUnlocked } from "./approval";
 
 type Db = Pool | PoolClient;
 
@@ -129,6 +130,7 @@ export async function createAbsence(db: PoolClient, actorId: string, companyId: 
   if (to < from) throw new AppError("invalid", "Das Ende liegt vor dem Beginn");
   const hr = (await holidayBook(db, companyId)).of(target);
   if (workdays(from, to, hr.state, hr.extras) === 0) throw new AppError("invalid", "Der Zeitraum enthält keinen Arbeitstag");
+  await assertDaysUnlocked(db, companyId, target, from, to);
   const self = target === actorId;
   const status: AbsenceStatus = type === "krank" ? "gemeldet" : self ? "beantragt" : "genehmigt";
   if (type === "urlaub") {
@@ -174,6 +176,7 @@ export async function decideAbsence(db: PoolClient, actorId: string, companyId: 
   if (!row) throw new AppError("not_found", "Antrag nicht gefunden");
   if (row.status !== "beantragt") throw new AppError("invalid", "Der Antrag ist schon entschieden");
   if (!approve && note.data.length < 3) throw new AppError("invalid", "Bitte einen kurzen Grund für die Ablehnung angeben");
+  if (approve) await assertDaysUnlocked(db, companyId, row.user_id, row.f, row.t);
   await db.query("savepoint d");
   try {
     await db.query(
@@ -190,9 +193,10 @@ export async function decideAbsence(db: PoolClient, actorId: string, companyId: 
 /** Stornieren: die Person selbst (solange nicht abgelehnt/storniert), die Leitung jederzeit. */
 export async function cancelAbsence(db: PoolClient, actorId: string, companyId: string, id: string) {
   await requireRole(db, actorId, companyId);
-  const a = await db.query("select status from absences where id=$1 and company_id=$2", [id, companyId]);
+  const a = await db.query("select status, user_id, from_day::text as f, to_day::text as t from absences where id=$1 and company_id=$2", [id, companyId]);
   if (!a.rows[0]) throw new AppError("not_found", "Eintrag nicht gefunden");
   if (!["beantragt", "genehmigt", "gemeldet"].includes(a.rows[0].status)) throw new AppError("invalid", "Schon storniert oder abgelehnt");
+  if (a.rows[0].status !== "beantragt") await assertDaysUnlocked(db, companyId, a.rows[0].user_id, a.rows[0].f, a.rows[0].t);
   await db.query("savepoint c");
   try {
     const r = await db.query("update absences set status='storniert', updated_at=now() where id=$1 and company_id=$2", [id, companyId]);

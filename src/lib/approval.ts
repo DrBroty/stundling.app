@@ -1,6 +1,8 @@
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { AppError } from "./service";
+import type { FrozenDay } from "./calc";
+import { monthBasis } from "./worktime";
 import { localDay, monthRange, zonedToUtc, addDays } from "./time";
 
 type Db = Pool | PoolClient;
@@ -34,6 +36,49 @@ export async function approvalsForMonth(c: Db, companyId: string, month: string)
 /** Wirft, wenn einer der Zeitpunkte in einem freigegebenen Monat liegt. */
 export async function assertUnlocked(c: Db, companyId: string, userId: string, times: Date[]) {
   const months = [...new Set(times.map((t) => localDay(t).slice(0, 7)))];
+  await assertMonthsUnlocked(c, companyId, userId, months);
+}
+
+/** Wie assertUnlocked, für einen Zeitraum in Tagen (Abwesenheit, Buchung). */
+export async function assertDaysUnlocked(c: Db, companyId: string, userId: string, from: string, to: string) {
+  const r = await c.query(
+    "select month from month_approvals where company_id = $1 and user_id = $2 and month between $3 and $4 and revoked_at is null order by month limit 1",
+    [companyId, userId, from.slice(0, 7), to.slice(0, 7)],
+  );
+  if (r.rowCount) await assertMonthsUnlocked(c, companyId, userId, [r.rows[0].month]);
+}
+
+/** Was eine Freigabe festhält (Spalte `basis`). */
+export type MonthBasis = { weekly: number; days: FrozenDay[]; holidays: [string, string][] };
+
+/** Festgehaltene Stände aller gültigen Freigaben einer Person: Monat → Stand. */
+export async function frozenMonths(c: Db, companyId: string, userId: string): Promise<Map<string, MonthBasis>> {
+  const r = await c.query(
+    "select month, basis from month_approvals where company_id = $1 and user_id = $2 and revoked_at is null and basis is not null",
+    [companyId, userId],
+  );
+  return new Map(r.rows.map((x) => [x.month as string, x.basis as MonthBasis]));
+}
+
+/** Startsaldo und „Zählt ab“ verschieben das Konto rückwirkend. Nach der ersten Freigabe geht das nur noch über eine Buchung. */
+export async function assertStartUnchanged(c: Db, companyId: string, userId: string, old: { startDay: string; balanceStartMinutes: number } | null, startDay: string, balanceStartMinutes: number) {
+  if (!old || (old.startDay === startDay && old.balanceStartMinutes === balanceStartMinutes)) return;
+  const r = await c.query("select 1 from month_approvals where company_id = $1 and user_id = $2 and revoked_at is null limit 1", [companyId, userId]);
+  if (r.rowCount) throw new AppError("locked", "Es gibt schon freigegebene Monate. Startsaldo und „Zählt ab“ lassen sich nicht mehr ändern. Bitte das Stundenkonto mit einer Buchung korrigieren.");
+}
+
+/** Nach dem Update: Freigaben aus älteren Versionen bekommen ihren Stand nachgetragen (Eigentümer-Rolle, siehe scripts/migrate.ts). */
+export async function fillBasis(db: Pool): Promise<number> {
+  const r = await db.query("select id, company_id, user_id, month from month_approvals where revoked_at is null and basis is null");
+  let n = 0;
+  for (const x of r.rows) {
+    const b = await monthBasis(db, x.company_id, x.user_id, x.month);
+    if (b) n += (await db.query("update month_approvals set basis = $2 where id = $1 and basis is null", [x.id, JSON.stringify(b)])).rowCount ?? 0;
+  }
+  return n;
+}
+
+async function assertMonthsUnlocked(c: Db, companyId: string, userId: string, months: string[]) {
   const r = await c.query(
     "select month from month_approvals where company_id = $1 and user_id = $2 and month = any($3) and revoked_at is null",
     [companyId, userId, months],
@@ -72,7 +117,8 @@ export async function approveMonth(
   if (running.rowCount) throw new AppError("invalid", "Es läuft noch ein Eintrag. Bitte zuerst das Stempeln beenden.");
   await c.query("savepoint s");
   try {
-    await c.query("insert into month_approvals(company_id, user_id, month, approved_by) values ($1,$2,$3,$4)", [companyId, userId, month, actorId]);
+    await c.query("insert into month_approvals(company_id, user_id, month, approved_by, basis) values ($1,$2,$3,$4,$5)",
+      [companyId, userId, month, actorId, JSON.stringify(await monthBasis(c, companyId, userId, month))]);
   } catch (e) {
     await c.query("rollback to savepoint s");
     const code = (e as { code?: string }).code;

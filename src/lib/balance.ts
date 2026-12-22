@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { AppError, requireRole } from "./service";
+import { assertDaysUnlocked } from "./approval";
 import { zonedToUtc } from "./time";
 
 type Db = Pool | PoolClient;
@@ -26,6 +27,7 @@ export async function addBooking(db: PoolClient, actorId: string, companyId: str
   if (input.kind === "korrektur" && !p.data.note) throw new AppError("invalid", "Bitte eine Begründung angeben");
   const m = await db.query("select 1 from memberships where company_id=$1 and user_id=$2", [companyId, userId]);
   if (!m.rows[0]) throw new AppError("not_found", "Mitglied nicht gefunden");
+  await assertDaysUnlocked(db, companyId, userId, input.day, input.day);
   await db.query(
     "insert into balance_bookings(company_id, user_id, day, minutes, kind, note, created_by) values ($1,$2,$3,$4,$5,$6,$7)",
     [companyId, userId, input.day, minutes, input.kind, p.data.note, actorId],
