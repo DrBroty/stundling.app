@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from "pg";
 import { AppError } from "./service";
-import { billingEnabled, monthlyEquivalent, type Interval, createCheckout, createCustomer, createPortal, getSubscription, mapStatus, updateSeats, type StripeSub } from "./stripe";
+import { billingEnabled, monthlyEquivalent, type Interval, createCheckout, createCustomer, createPortal, cancelAllSubscriptions, getSubscription, liveSubscriptions, mapStatus, updateSeats, type StripeSub } from "./stripe";
 import { GRACE_DAYS, priceCents } from "./pricing";
 
 type Db = Pool | PoolClient;
@@ -51,11 +51,15 @@ export async function startCheckout(c: PoolClient, companyId: string, user: { em
   const b = await getBilling(c, companyId);
   if (!b) throw new AppError("not_found", "Firma nicht gefunden");
   if (b.hasSubscription && b.status === "active") throw new AppError("invalid", "Es gibt schon ein aktives Abo");
+  if (b.hasSubscription && b.status === "past_due") throw new AppError("invalid", "Es gibt schon ein Abo mit offener Zahlung. Bitte unter „Zahlungsart, Rechnungen, Kündigung“ bezahlen.");
   const name = (await c.query("select name from companies where id=$1", [companyId])).rows[0].name as string;
-  let customer = (await c.query("select stripe_customer_id from billing where company_id=$1", [companyId])).rows[0]?.stripe_customer_id as string | null;
+  let customer = await customerOf(c, companyId);
   if (!customer) {
     customer = await createCustomer(companyId, name, user.email);
     await c.query("select billing_set_customer($1,$2)", [companyId, customer]);
+  } else if ((await liveSubscriptions(customer)).length > 0) {
+    // Gerade abgeschlossen, die Meldung von Stripe ist nur noch nicht da
+    throw new AppError("invalid", "Es gibt schon ein Abo. Bitte die Seite in einer Minute neu laden.");
   }
   return createCheckout({
     companyId, customerId: customer, seats: b.seats, interval, trialEnd: b.status === "trial" ? b.trialEndsAt : null,
@@ -63,10 +67,40 @@ export async function startCheckout(c: PoolClient, companyId: string, user: { em
   });
 }
 
+/**
+ * Firma wird gelöscht: laufende Abos sofort beenden, sonst bucht Stripe weiter ab.
+ * Aufruf nach dem Löschen in derselben Transaktion: Klappt das Beenden nicht, bleibt die Firma bestehen.
+ */
+export async function endBilling(customerId: string | null) {
+  if (!billingEnabled() || !customerId) return;
+  try {
+    await cancelAllSubscriptions(customerId);
+  } catch (e) {
+    console.error("Abo beenden fehlgeschlagen", e);
+    throw new AppError("billing", "Das Abo konnte gerade nicht beendet werden. Es wurde nichts gelöscht. Bitte später noch einmal versuchen.");
+  }
+}
+
+/** Stripe-Kunde der Firma (nur für den Inhaber lesbar) */
+export const customerOf = async (c: Db, companyId: string): Promise<string | null> =>
+  (await c.query("select stripe_customer_id from billing where company_id=$1", [companyId])).rows[0]?.stripe_customer_id ?? null;
+
+/** Ist die Firma zum Zeitpunkt `at` nutzbar? Ohne Stripe-Schlüssel immer ja. */
+export async function companyOpen(db: Db, companyId: string, at = new Date()): Promise<boolean> {
+  if (!billingEnabled()) return true;
+  return accessOf(await getBilling(db, companyId), at).state !== "locked";
+}
+
+export const PAUSED = "Der Zugang dieser Firma ist wegen des Abos pausiert.";
+
+export async function assertOpen(db: Db, companyId: string, at = new Date()) {
+  if (!(await companyOpen(db, companyId, at))) throw new AppError("paused", PAUSED);
+}
+
 export async function openPortal(c: PoolClient, companyId: string): Promise<string> {
   const role = (await c.query("select app_role_in($1) as r", [companyId])).rows[0]?.r;
   if (role !== "owner") throw new AppError("forbidden", "Nur der Inhaber kann das Abo verwalten");
-  const customer = (await c.query("select stripe_customer_id from billing where company_id=$1", [companyId])).rows[0]?.stripe_customer_id as string | null;
+  const customer = await customerOf(c, companyId);
   if (!customer) throw new AppError("invalid", "Noch kein Abo vorhanden");
   return createPortal(customer, `${base()}/abo?firma=${companyId}`);
 }

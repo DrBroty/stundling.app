@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { pickCompany } from "@/lib/access";
 import { canSeeMembers } from "@/lib/roles";
-import { getMemberships, listMembers } from "@/lib/service";
+import { listMembers } from "@/lib/service";
 import { listEntries } from "@/lib/worktime";
 import { listShifts, shiftMinutes } from "@/lib/plan";
 import { listAbsences, TYPE_LABEL } from "@/lib/absence";
@@ -26,8 +27,7 @@ export default async function Heute({ searchParams }: { searchParams: Promise<{ 
   const now = new Date();
   const today = localDay(now);
   const data = await asUser(getPool(), user.id, async (c) => {
-    const ms = await getMemberships(c, user.id);
-    const current = ms.find((m) => m.companyId === sp.firma) ?? ms[0];
+    const { current } = await pickCompany(c, user.id, sp.firma);
     if (!current || !canSeeMembers(current.role)) return null;
     const cid = current.companyId;
     const members = await listMembers(c, cid);

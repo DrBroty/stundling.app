@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { EXTRA_DAYS } from "./holidays";
 import { checkPassword } from "./account";
+import { customerOf, endBilling } from "./billing";
 import { AppError, firstError, requireRole } from "./service";
 
 type Db = Pool | PoolClient;
@@ -68,8 +69,10 @@ export async function deleteCompany(db: Db, actorId: string, companyId: string, 
   if (!c || c.name.trim().toLowerCase() !== nameConfirm.trim().toLowerCase())
     throw new AppError("name_mismatch", "Der Firmenname stimmt nicht überein");
   await checkPassword(db, actorId, password);
+  const customer = await customerOf(db, companyId);
   const r = await db.query("delete from companies where id=$1", [companyId]);
   if (r.rowCount !== 1) throw new AppError("forbidden", "Löschen nicht möglich");
+  await endBilling(customer);
 }
 
 // ---------- Standorte (mit Adresse) ----------

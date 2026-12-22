@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { inCompany } from "@/lib/access";
 import { AppError } from "@/lib/service";
 import { createArea, deleteArea, setAreaTone } from "@/lib/areas";
 import type { FormState } from "./actions";
@@ -18,7 +18,7 @@ const refresh = () => { revalidatePath("/app/einstellungen", "layout"); revalida
 export async function createAreaAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) => createArea(c, user.id, str(f, "companyId"), { name: str(f, "name"), tone: Number(str(f, "tone") || "1") }));
+    await inCompany(user.id, str(f, "companyId"), (c) => createArea(c, user.id, str(f, "companyId"), { name: str(f, "name"), tone: Number(str(f, "tone") || "1") }));
     refresh();
     return { ok: "Angelegt." };
   } catch (e) { return fail(e); }
@@ -27,7 +27,7 @@ export async function createAreaAction(_: FormState, f: FormData): Promise<FormS
 export async function setAreaToneAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) => setAreaTone(c, user.id, str(f, "companyId"), str(f, "id"), Number(str(f, "tone"))));
+    await inCompany(user.id, str(f, "companyId"), (c) => setAreaTone(c, user.id, str(f, "companyId"), str(f, "id"), Number(str(f, "tone"))));
     refresh();
     return { ok: "Gespeichert." };
   } catch (e) { return fail(e); }
@@ -36,7 +36,7 @@ export async function setAreaToneAction(_: FormState, f: FormData): Promise<Form
 export async function deleteAreaAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) => deleteArea(c, user.id, str(f, "companyId"), str(f, "id")));
+    await inCompany(user.id, str(f, "companyId"), (c) => deleteArea(c, user.id, str(f, "companyId"), str(f, "id")));
     refresh();
     return { ok: "Gelöscht." };
   } catch (e) { return fail(e); }

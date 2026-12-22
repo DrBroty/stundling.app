@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { companyOf, inCompany } from "@/lib/access";
 import { AppError } from "@/lib/service";
 import {
   copyWeek, createLocation, createShift, createTemplate, deleteLocation, deleteShift, deleteTemplate, listTemplates, moveShift,
@@ -42,7 +42,7 @@ export async function createShiftAction(_: FormState, f: FormData): Promise<Form
     const templateId = str(f, "templateId");
     const weekdays = f.getAll("wd").map((x) => Number(x)).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
     const untilDay = str(f, "untilDay");
-    const n = await asUser(getPool(), user.id, async (c) => {
+    const n = await inCompany(user.id, companyId, async (c) => {
       if (templateId) {
         const t = (await listTemplates(c, companyId)).find((x) => x.id === templateId);
         if (!t) throw new AppError("invalid", "Vorlage nicht gefunden");
@@ -64,7 +64,7 @@ export async function createShiftAction(_: FormState, f: FormData): Promise<Form
 export async function updateShiftAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) => updateShift(c, str(f, "companyId"), str(f, "shiftId"), shiftInput(f)));
+    await inCompany(user.id, str(f, "companyId"), (c) => updateShift(c, str(f, "companyId"), str(f, "shiftId"), shiftInput(f)));
     refresh();
     return { ok: "Gespeichert." };
   } catch (e) {
@@ -77,7 +77,7 @@ export async function deleteShiftAction(_: FormState, f: FormData): Promise<Form
   try {
     const user = await requireUser();
     const scope = str(f, "scope") === "series" ? "series" : "one";
-    await asUser(getPool(), user.id, (c) => deleteShift(c, companyId, str(f, "shiftId"), scope));
+    await inCompany(user.id, companyId, (c) => deleteShift(c, companyId, str(f, "shiftId"), scope));
     refresh();
   } catch (e) {
     return fail(e);
@@ -89,7 +89,7 @@ export async function deleteShiftAction(_: FormState, f: FormData): Promise<Form
 export async function moveShiftAction(companyId: string, shiftId: string, userId: string | null, day: string): Promise<{ error?: string }> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) => moveShift(c, companyId, shiftId, { userId, day }));
+    await inCompany(user.id, companyId, (c) => moveShift(c, companyId, shiftId, { userId, day }));
     refresh();
     return {};
   } catch (e) {
@@ -102,7 +102,7 @@ export async function publishWeekAction(_: FormState, f: FormData): Promise<Form
     const user = await requireUser();
     const publish = str(f, "publish") === "1";
     const companyId = str(f, "companyId"), woche = str(f, "woche");
-    const n = await asUser(getPool(), user.id, async (c) => {
+    const n = await inCompany(user.id, companyId, async (c) => {
       const users = new Set<string>();
       const count = await setPublished(c, companyId, woche, 7, publish, str(f, "ort") || null, users);
       if (publish && count > 0) {
@@ -131,7 +131,7 @@ export async function publishWeekAction(_: FormState, f: FormData): Promise<Form
 export async function copyWeekAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    const r = await asUser(getPool(), user.id, (c) =>
+    const r = await inCompany(user.id, str(f, "companyId"), (c) =>
       copyWeek(c, user.id, str(f, "companyId"), str(f, "woche"), str(f, "target"), Number(str(f, "weeks") || "1"), str(f, "ort") || null),
     );
     refresh();
@@ -144,7 +144,7 @@ export async function copyWeekAction(_: FormState, f: FormData): Promise<FormSta
 export async function createLocationAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) => createLocation(c, str(f, "companyId"), str(f, "name")));
+    await inCompany(user.id, str(f, "companyId"), (c) => createLocation(c, str(f, "companyId"), str(f, "name")));
     refresh();
     return { ok: "Standort angelegt." };
   } catch (e) {
@@ -154,14 +154,14 @@ export async function createLocationAction(_: FormState, f: FormData): Promise<F
 
 export async function deleteLocationAction(f: FormData) {
   const user = await requireUser();
-  await asUser(getPool(), user.id, (c) => deleteLocation(c, str(f, "companyId"), str(f, "id"))).catch(console.error);
+  await inCompany(user.id, str(f, "companyId"), (c) => deleteLocation(c, str(f, "companyId"), str(f, "id"))).catch(console.error);
   refresh();
 }
 
 export async function createTemplateAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) =>
+    await inCompany(user.id, str(f, "companyId"), (c) =>
       createTemplate(c, str(f, "companyId"), {
         name: str(f, "name"), start: str(f, "start"), end: str(f, "end"), breakMinutes: Number(str(f, "breakMinutes") || "0"), locationId: str(f, "locationId") || null,
       }),
@@ -175,7 +175,7 @@ export async function createTemplateAction(_: FormState, f: FormData): Promise<F
 
 export async function deleteTemplateAction(f: FormData) {
   const user = await requireUser();
-  await asUser(getPool(), user.id, (c) => deleteTemplate(c, str(f, "companyId"), str(f, "id"))).catch(console.error);
+  await inCompany(user.id, str(f, "companyId"), (c) => deleteTemplate(c, str(f, "companyId"), str(f, "id"))).catch(console.error);
   refresh();
 }
 
@@ -183,7 +183,7 @@ export async function createRuleAction(_: FormState, f: FormData): Promise<FormS
   try {
     const user = await requireUser();
     const num = (k: string) => Number(str(f, k).replace(",", "."));
-    await asUser(getPool(), user.id, (c) =>
+    await inCompany(user.id, str(f, "companyId"), (c) =>
       createRule(c, user.id, str(f, "companyId"), {
         name: str(f, "name"), locationId: str(f, "locationId") || null, children: num("children"), ratio: num("ratio"),
         from: str(f, "from"), to: str(f, "to"), weekdays: f.getAll("wd").map(Number), minQualified: Number(str(f, "minQualified") || "0"),
@@ -198,7 +198,7 @@ export async function createRuleAction(_: FormState, f: FormData): Promise<FormS
 
 export async function deleteRuleAction(f: FormData) {
   const user = await requireUser();
-  await asUser(getPool(), user.id, (c) => deleteRule(c, user.id, str(f, "companyId"), str(f, "id"))).catch(console.error);
+  await inCompany(user.id, str(f, "companyId"), (c) => deleteRule(c, user.id, str(f, "companyId"), str(f, "id"))).catch(console.error);
   refresh();
 }
 
@@ -207,7 +207,7 @@ export async function createPatternAction(_: FormState, f: FormData): Promise<Fo
     const user = await requireUser();
     const n = Math.min(56, Math.max(0, Number(str(f, "length"))));
     const days = Array.from({ length: n }, (_x, i) => str(f, `d${i}`) || null);
-    await asUser(getPool(), user.id, (c) => createPattern(c, str(f, "companyId"), { name: str(f, "name"), days }));
+    await inCompany(user.id, str(f, "companyId"), (c) => createPattern(c, str(f, "companyId"), { name: str(f, "name"), days }));
     refresh();
     return { ok: "Schichtmodell angelegt." };
   } catch (e) {
@@ -217,14 +217,14 @@ export async function createPatternAction(_: FormState, f: FormData): Promise<Fo
 
 export async function deletePatternAction(f: FormData) {
   const user = await requireUser();
-  await asUser(getPool(), user.id, (c) => deletePattern(c, str(f, "companyId"), str(f, "id"))).catch(console.error);
+  await inCompany(user.id, str(f, "companyId"), (c) => deletePattern(c, str(f, "companyId"), str(f, "id"))).catch(console.error);
   refresh();
 }
 
 export async function applyPatternAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    const r = await asUser(getPool(), user.id, (c) =>
+    const r = await inCompany(user.id, str(f, "companyId"), (c) =>
       applyPattern(c, user.id, str(f, "companyId"), str(f, "patternId"), str(f, "userId"), str(f, "startDay"), Number(str(f, "weeks") || "0")),
     );
     refresh();
@@ -238,7 +238,7 @@ export async function applyPatternAction(_: FormState, f: FormData): Promise<For
 export async function createClosureAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) =>
+    await inCompany(user.id, str(f, "companyId"), (c) =>
       createClosure(c, user.id, str(f, "companyId"), {
         kind: str(f, "kind") as "schliesstag" | "teamtag", name: str(f, "name"), from: str(f, "from"), to: str(f, "to") || str(f, "from"), locationId: str(f, "locationId") || null,
       }),
@@ -252,14 +252,14 @@ export async function createClosureAction(_: FormState, f: FormData): Promise<Fo
 
 export async function deleteClosureAction(f: FormData) {
   const user = await requireUser();
-  await asUser(getPool(), user.id, (c) => deleteClosure(c, user.id, str(f, "companyId"), str(f, "id"))).catch(console.error);
+  await inCompany(user.id, str(f, "companyId"), (c) => deleteClosure(c, user.id, str(f, "companyId"), str(f, "id"))).catch(console.error);
   refresh();
 }
 
 export async function offerSwapAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) => offerSwap(c, str(f, "shiftId"), str(f, "toUser") || null, str(f, "note")));
+    await inCompany(user.id, companyOf("shifts", str(f, "shiftId")), (c) => offerSwap(c, str(f, "shiftId"), str(f, "toUser") || null, str(f, "note")));
     refresh();
     return { ok: "Angeboten. Sobald jemand übernimmt, entscheidet die Leitung." };
   } catch (e) {
@@ -270,7 +270,7 @@ export async function offerSwapAction(_: FormState, f: FormData): Promise<FormSt
 export async function takeSwapAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) => takeSwap(c, str(f, "id")));
+    await inCompany(user.id, companyOf("shift_swaps", str(f, "id")), (c) => takeSwap(c, str(f, "id")));
     refresh();
     return { ok: "Übernommen. Die Leitung muss noch zustimmen." };
   } catch (e) {
@@ -281,7 +281,7 @@ export async function takeSwapAction(_: FormState, f: FormData): Promise<FormSta
 export async function withdrawSwapAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) => withdrawSwap(c, str(f, "id")));
+    await inCompany(user.id, companyOf("shift_swaps", str(f, "id")), (c) => withdrawSwap(c, str(f, "id")));
     refresh();
     return { ok: "Erledigt." };
   } catch (e) {
@@ -292,7 +292,7 @@ export async function withdrawSwapAction(_: FormState, f: FormData): Promise<For
 export async function decideSwapAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) => decideSwap(c, str(f, "id"), str(f, "decision") === "ja", str(f, "note")));
+    await inCompany(user.id, companyOf("shift_swaps", str(f, "id")), (c) => decideSwap(c, str(f, "id"), str(f, "decision") === "ja", str(f, "note")));
     refresh();
     return { ok: str(f, "decision") === "ja" ? "Genehmigt, die Schicht ist übertragen." : "Abgelehnt." };
   } catch (e) {

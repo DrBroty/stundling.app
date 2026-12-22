@@ -2,8 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { pickCompany } from "@/lib/access";
 import { canSeeMembers, ROLE_LABEL } from "@/lib/roles";
-import { getMemberships, listFormerMembers, listMembers } from "@/lib/service";
+import { listFormerMembers, listMembers } from "@/lib/service";
 import { getEmployment } from "@/lib/employment";
 import { fmtDays, vacationBalance } from "@/lib/absence";
 import { fmtDay, fmtMinutes, localDay } from "@/lib/time";
@@ -19,8 +20,7 @@ export default async function Mitarbeiter({ searchParams }: { searchParams: Prom
   const { firma } = await searchParams;
   const year = Number(localDay(new Date()).slice(0, 4));
   const data = await asUser(getPool(), user.id, async (c) => {
-    const ms = await getMemberships(c, user.id);
-    const current = ms.find((m) => m.companyId === firma) ?? ms[0];
+    const { current } = await pickCompany(c, user.id, firma);
     if (!current || !canSeeMembers(current.role)) return null;
     const members = await listMembers(c, current.companyId);
     const rows = [];

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { pickCompany } from "@/lib/access";
 import { canSeeMembers, ROLE_LABEL } from "@/lib/roles";
 import { getMemberships, listMembers } from "@/lib/service";
 import { getRunning, listEntries, runState } from "@/lib/worktime";
@@ -21,9 +22,11 @@ export default async function ZeitPage({ searchParams }: { searchParams: Promise
   const now = new Date();
   const today = localDay(now);
   const data = await asUser(getPool(), user.id, async (c) => {
-    const memberships = await getMemberships(c, user.id);
     const running = await getRunning(c, user.id);
-    const current = memberships.find((m) => m.companyId === (running?.companyId ?? firma)) ?? memberships[0];
+    // Läuft eine Uhr, muss sie sich beenden lassen, auch wenn die Firma pausiert ist
+    const { memberships, current } = running
+      ? await getMemberships(c, user.id).then((ms) => ({ memberships: ms, current: ms.find((m) => m.companyId === running.companyId) ?? ms[0] }))
+      : await pickCompany(c, user.id, firma);
     if (!current) return { memberships, current, running, entries: [], members: [] };
     const entries = await listEntries(c, current.companyId, user.id, zonedToUtc(today, "00:00")!, zonedToUtc(addDays(today, 1), "00:00")!);
     const members = canSeeMembers(current.role) ? await listMembers(c, current.companyId) : [];

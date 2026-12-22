@@ -3,6 +3,7 @@ import { Icon } from "@/components/Icon";
 import { notFound } from "next/navigation";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { requireOpen } from "@/lib/access";
 import { canSeeMembers } from "@/lib/roles";
 import { getMemberships } from "@/lib/service";
 import { getShift, listLocations, listPeople } from "@/lib/plan";
@@ -22,6 +23,7 @@ export default async function SchichtPage({ params, searchParams }: { params: Pr
   const data = await asUser(getPool(), user.id, async (c) => {
     const shift = await getShift(c, id);
     if (!shift) return null;
+    await requireOpen(c, shift.companyId);
     const role = (await getMemberships(c, user.id)).find((m) => m.companyId === shift.companyId)?.role;
     if (!role || !canSeeMembers(role)) return null;
     return { shift, people: await listPeople(c, shift.companyId), locations: await listLocations(c, shift.companyId) };

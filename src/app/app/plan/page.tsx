@@ -3,8 +3,8 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { pickCompany } from "@/lib/access";
 import { canSeeMembers } from "@/lib/roles";
-import { getMemberships } from "@/lib/service";
 import { listAreas } from "@/lib/areas";
 import { listLocations, listMyUpcoming, listPeople, listShifts, listTemplates, shiftMinutes } from "@/lib/plan";
 import { addDays, fmtDay, fmtTime, isoWeek, localDay, mondayOf, WEEKDAY_SHORT, weekday } from "@/lib/time";
@@ -41,8 +41,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const monday = mondayOf(sp.woche && dayRe.test(sp.woche) ? sp.woche : today);
 
   const data = await asUser(getPool(), user.id, async (c) => {
-    const memberships = await getMemberships(c, user.id);
-    const current = memberships.find((m) => m.companyId === sp.firma) ?? memberships[0];
+    const { memberships, current } = await pickCompany(c, user.id, sp.firma);
     if (!current) return null;
     const lead = canSeeMembers(current.role);
     const locations = await listLocations(c, current.companyId);

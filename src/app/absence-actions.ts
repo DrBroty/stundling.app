@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { inCompany } from "@/lib/access";
 import { AppError } from "@/lib/service";
 import {
   cancelAbsence, createAbsence, decideAbsence, setAttest, TYPE_LABEL, type Attest, type AbsenceType,
@@ -27,7 +27,7 @@ export async function requestAbsenceAction(_: FormState, f: FormData): Promise<F
     const type = str(f, "type") as AbsenceType;
     if (!["urlaub", "krank", "sonder", "ausgleich"].includes(type)) throw new AppError("invalid", "Art ungültig");
     const from = str(f, "from");
-    await asUser(getPool(), user.id, (c) =>
+    await inCompany(user.id, str(f, "companyId"), (c) =>
       createAbsence(c, user.id, str(f, "companyId"), {
         type, from, to: str(f, "to") || from, note: str(f, "note"), attest: (str(f, "attest") || "keiner") as Attest, userId: str(f, "userId") || undefined,
       }),
@@ -44,7 +44,7 @@ export async function decideAbsenceAction(_: FormState, f: FormData): Promise<Fo
   try {
     const user = await requireUser();
     const approve = str(f, "decision") === "ja";
-    await asUser(getPool(), user.id, async (c) => {
+    await inCompany(user.id, str(f, "companyId"), async (c) => {
       const a = await decideAbsence(c, user.id, str(f, "companyId"), str(f, "id"), approve, str(f, "note"));
       if (a.userId !== user.id) {
         const span = a.to === a.from ? fmtDay(a.from) : `${fmtDay(a.from)} – ${fmtDay(a.to)}`;
@@ -62,12 +62,12 @@ export async function decideAbsenceAction(_: FormState, f: FormData): Promise<Fo
 
 export async function cancelAbsenceAction(f: FormData) {
   const user = await requireUser();
-  await asUser(getPool(), user.id, (c) => cancelAbsence(c, user.id, str(f, "companyId"), str(f, "id"))).catch(console.error);
+  await inCompany(user.id, str(f, "companyId"), (c) => cancelAbsence(c, user.id, str(f, "companyId"), str(f, "id"))).catch(console.error);
   refresh();
 }
 
 export async function setAttestAction(f: FormData) {
   const user = await requireUser();
-  await asUser(getPool(), user.id, (c) => setAttest(c, user.id, str(f, "companyId"), str(f, "id"), str(f, "attest") as Attest)).catch(console.error);
+  await inCompany(user.id, str(f, "companyId"), (c) => setAttest(c, user.id, str(f, "companyId"), str(f, "id"), str(f, "attest") as Attest)).catch(console.error);
   refresh();
 }

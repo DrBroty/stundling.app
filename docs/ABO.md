@@ -6,6 +6,8 @@ Ohne `STRIPE_SECRET_KEY` in `/opt/stundling/.env` bleibt alles wie bisher (koste
 - 1 bis 49 Plätze: 2 € pro Platz. Ein Platz ist ein Mitglied der Firma.
 - 50 bis 149: 99 € fest. 150 bis 299: 199 € fest. Ab 300: 349 € fest.
 - 30 Tage Test (ab Firmenanlage, bei bestehenden Firmen ab Migration 017), danach 7 Tage Schonfrist mit Hinweis, dann pausiert (Daten bleiben, Export geht).
+- Pausiert wird die einzelne Firma, auch für direkte Aufrufe. Es geht weiter: Abo abschließen, eigene Daten und Zeitnachweise herunterladen, laufende Uhr beenden, Konto, Firma verlassen, übergeben oder löschen. Stempelungen von vor der Pause kommen noch an.
+- Firma oder Konto löschen beendet laufende Abos sofort. Klappt das bei Stripe nicht, wird nichts gelöscht.
 - Jahreszahlung: 10 Monate zahlen (2 Monate gratis).
 
 ## Einrichtung (einmalig, durch den Inhaber)

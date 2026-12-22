@@ -1,10 +1,9 @@
-import type { Pool, PoolClient } from "pg";
+import type { PoolClient } from "pg";
+import { pickCompany } from "./access";
 import { canSeeMembers } from "./roles";
-import { getMemberships } from "./service";
 
 /** Aktuelle Firma der Person und ob sie Leitung/Inhaber ist (für Einstellungsseiten). */
-export async function leadOf(c: Pool | PoolClient, userId: string, firma?: string) {
-  const ms = await getMemberships(c, userId);
-  const current = ms.find((m) => m.companyId === firma) ?? ms[0];
+export async function leadOf(c: PoolClient, userId: string, firma?: string) {
+  const { current } = await pickCompany(c, userId, firma);
   return current && canSeeMembers(current.role) ? current : null;
 }

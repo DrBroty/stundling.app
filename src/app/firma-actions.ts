@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { inCompany } from "@/lib/access";
 import { AppError, removeMember } from "@/lib/service";
 import { setHolidayOptions, addLocation, createCompany, deleteCompany, transferOwnership, updateCompany, updateLocation } from "@/lib/company";
 import { rateLimited } from "@/lib/ratelimit";
@@ -22,7 +23,7 @@ const refresh = () => revalidatePath("/app", "layout");
 export async function updateCompanyAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) =>
+    await inCompany(user.id, str(f, "companyId"), (c) =>
       updateCompany(c, user.id, str(f, "companyId"), {
         name: str(f, "name"), street: str(f, "street"), zip: str(f, "zip"), city: str(f, "city"), phone: str(f, "phone"), state: str(f, "state"),
       }),
@@ -49,7 +50,7 @@ export async function createCompanyAction(_: FormState, f: FormData): Promise<Fo
 export async function addLocationAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) => addLocation(c, user.id, str(f, "companyId"), { name: str(f, "name"), address: str(f, "address"), state: str(f, "state") }));
+    await inCompany(user.id, str(f, "companyId"), (c) => addLocation(c, user.id, str(f, "companyId"), { name: str(f, "name"), address: str(f, "address"), state: str(f, "state") }));
     refresh();
     return { ok: "Standort angelegt." };
   } catch (e) {
@@ -60,7 +61,7 @@ export async function addLocationAction(_: FormState, f: FormData): Promise<Form
 export async function updateLocationAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) =>
+    await inCompany(user.id, str(f, "companyId"), (c) =>
       updateLocation(c, user.id, str(f, "companyId"), str(f, "id"), { name: str(f, "name"), address: str(f, "address"), state: str(f, "state") }),
     );
     refresh();
@@ -109,7 +110,7 @@ export async function deleteCompanyAction(_: FormState, f: FormData): Promise<Fo
 export async function setHolidayOptionsAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) => setHolidayOptions(c, user.id, str(f, "companyId"), f.getAll("extra").map(String)));
+    await inCompany(user.id, str(f, "companyId"), (c) => setHolidayOptions(c, user.id, str(f, "companyId"), f.getAll("extra").map(String)));
     revalidatePath("/app", "layout");
     return { ok: "Gespeichert." };
   } catch (e) {

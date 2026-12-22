@@ -8,7 +8,7 @@ export const billingEnabled = () => !!process.env.STRIPE_SECRET_KEY;
 
 type Params = Record<string, string | number | undefined>;
 
-async function call<T>(method: "GET" | "POST", path: string, params: Params = {}): Promise<T> {
+async function call<T>(method: "GET" | "POST" | "DELETE", path: string, params: Params = {}): Promise<T> {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) throw new Error("Stripe nicht konfiguriert");
   const body = new URLSearchParams();
@@ -18,8 +18,8 @@ async function call<T>(method: "GET" | "POST", path: string, params: Params = {}
     headers: { Authorization: `Bearer ${key}`, ...(method === "POST" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}) },
     body: method === "POST" ? body : undefined,
   });
-  const json = (await res.json()) as T & { error?: { message?: string } };
-  if (!res.ok) throw new Error(`Stripe: ${json.error?.message ?? res.status}`);
+  const json = (await res.json()) as T & { error?: { message?: string; code?: string } };
+  if (!res.ok) throw Object.assign(new Error(`Stripe: ${json.error?.message ?? res.status}`), { code: json.error?.code });
   return json;
 }
 
@@ -72,6 +72,18 @@ export type StripeSub = {
 };
 
 export const getSubscription = (id: string) => call<StripeSub>("GET", `/subscriptions/${encodeURIComponent(id)}`);
+
+/** Alle Abos eines Kunden, die noch laufen (auch mit offener Zahlung) */
+export async function liveSubscriptions(customerId: string): Promise<StripeSub[]> {
+  const r = await call<{ data: StripeSub[] }>("GET", "/subscriptions", { customer: customerId, status: "all", limit: 100 })
+    .catch((e) => { if ((e as { code?: string }).code === "resource_missing") return { data: [] }; throw e; }); // Kunde bei Stripe schon weg
+  return r.data.filter((s) => s.status !== "canceled" && s.status !== "incomplete_expired");
+}
+
+/** Beendet alle laufenden Abos eines Kunden sofort */
+export async function cancelAllSubscriptions(customerId: string) {
+  for (const s of await liveSubscriptions(customerId)) await call("DELETE", `/subscriptions/${encodeURIComponent(s.id)}`);
+}
 
 /** Passt den Betrag einer laufenden Subscription an die aktuelle Platzzahl an (ohne Nachberechnung). */
 export async function updateSeats(subscriptionId: string, seats: number): Promise<number> {

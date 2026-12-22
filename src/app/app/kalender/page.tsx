@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { pickCompany } from "@/lib/access";
 import { canSeeMembers } from "@/lib/roles";
-import { getMemberships } from "@/lib/service";
 import { holidayBook, teamAbsences, TYPE_LABEL, type AbsenceType } from "@/lib/absence";
 import { holidaysBetween } from "@/lib/holidays";
 import { closedBy, KIND_LABEL, listClosures } from "@/lib/closures";
@@ -29,7 +29,7 @@ export default async function KalenderPage({ searchParams }: { searchParams: Pro
   const needle = (sp.q ?? "").trim().toLowerCase().slice(0, 60);
 
   const data = await asUser(getPool(), user.id, async (c) => {
-    const current = (await getMemberships(c, user.id)).find((m) => m.companyId === sp.firma) ?? (await getMemberships(c, user.id))[0];
+    const { current } = await pickCompany(c, user.id, sp.firma);
     if (!current) return null;
     const hr = (await holidayBook(c, current.companyId)).of(user.id);
     return {

@@ -2,8 +2,9 @@ import { FilterForm } from "@/components/FilterForm";
 import Link from "next/link";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { pickCompany } from "@/lib/access";
 import { canSeeMembers } from "@/lib/roles";
-import { getMemberships, listFormerMembers, listMembers } from "@/lib/service";
+import { listFormerMembers, listMembers } from "@/lib/service";
 import { freeDays } from "@/lib/absence";
 import { monthChecks, getSettings, listEntries, listEntriesSince } from "@/lib/worktime";
 import { getApproval } from "@/lib/approval";
@@ -29,8 +30,7 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
   const range = monthRange(month)!;
 
   const data = await asUser(getPool(), user.id, async (c) => {
-    const memberships = await getMemberships(c, user.id);
-    const current = memberships.find((m) => m.companyId === sp.firma) ?? memberships[0];
+    const { current } = await pickCompany(c, user.id, sp.firma);
     if (!current) return null;
     const isLead = canSeeMembers(current.role);
     const members = isLead ? await listMembers(c, current.companyId) : [];

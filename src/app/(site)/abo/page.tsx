@@ -2,9 +2,10 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { getMemberships } from "@/lib/service";
-import { accessOf, getBilling, syncSeatsIfNeeded } from "@/lib/billing";
+import { getMemberships, type Membership } from "@/lib/service";
+import { accessOf, companyOpen, getBilling, syncSeatsIfNeeded } from "@/lib/billing";
 import { billingEnabled } from "@/lib/stripe";
+import { getRunning } from "@/lib/worktime";
 import { euro, PER_SEAT_CENTS, priceCents, TIERS, TRIAL_DAYS, yearlyCents } from "@/lib/pricing";
 import { fmtDay, localDay } from "@/lib/time";
 import { checkoutAction, portalAction } from "@/app/abo-actions";
@@ -12,6 +13,12 @@ import { logoutAction } from "@/app/actions";
 
 export const metadata = { title: "Abo", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
+
+async function openOnly(c: import("pg").PoolClient, ms: Membership[]) {
+  const r: Membership[] = [];
+  for (const m of ms) if (await companyOpen(c, m.companyId)) r.push(m);
+  return r;
+}
 
 export default async function Abo({ searchParams }: { searchParams: Promise<{ firma?: string; ok?: string; fehler?: string }> }) {
   const user = await requireUser();
@@ -22,10 +29,12 @@ export default async function Abo({ searchParams }: { searchParams: Promise<{ fi
     if (!current) return null;
     const b = await getBilling(c, current.companyId);
     if (b && current.role === "owner") await syncSeatsIfNeeded(c, current.companyId, b);
-    return { current, b };
+    const open = b && accessOf(b, new Date()).state === "locked"
+      ? { others: await openOnly(c, ms.filter((m) => m !== current)), running: !!(await getRunning(c, user.id)) } : null;
+    return { current, b, paused: open };
   });
   if (!data) return <div className="narrowcol"><div className="card"><p>Sie gehören noch zu keiner Firma. <Link href="/app">Zur Übersicht</Link></p></div></div>;
-  const { current, b } = data;
+  const { current, b, paused } = data;
   const owner = current.role === "owner";
   const enabled = billingEnabled();
   const access = accessOf(b, new Date());
@@ -33,10 +42,25 @@ export default async function Abo({ searchParams }: { searchParams: Promise<{ fi
 
   return (
     <div className="narrowcol stack">
-      <div><Link className="back-link" href="/app"><Icon name="chevron" />Zurück zur App</Link>
+      <div>{!paused && <Link className="back-link" href="/app"><Icon name="chevron" />Zurück zur App</Link>}
       <h1>Abo</h1></div>
       {sp.fehler && <p className="error" role="alert">{sp.fehler}</p>}
       {sp.ok && <p className="ok">Danke! Das Abo wird gleich freigeschaltet, das dauert nur einen Moment.</p>}
+
+      {paused && (
+        <section className="card">
+          <h2>Zugang pausiert</h2>
+          <p>{owner
+            ? "Mit einem laufenden Abo geht es sofort weiter. Alle Daten bleiben erhalten."
+            : "Der Zugang dieser Firma ist pausiert. Bitte wenden Sie sich an den Inhaber der Firma. Alle Daten bleiben erhalten."}</p>
+          <div className="row">
+            {paused.running && <Link className="btn" href="/app/zeit"><Icon name="clock" size={20} />Laufende Uhr beenden</Link>}
+            {paused.others.map((m) => <Link key={m.companyId} className="btn" href={`/app?firma=${m.companyId}`}><Icon name="building" size={20} />Zu {m.companyName}</Link>)}
+            <Link className="btn" prefetch={false} href="/api/konto/export"><Icon name="download" size={20} />Meine Daten herunterladen</Link>
+          </div>
+          <p className="muted abo-links"><Link href="/app/konto">Konto verwalten</Link>{owner && <> oder <Link href={`/app/firma?firma=${current.companyId}`}>Firma übergeben oder löschen</Link></>}</p>
+        </section>
+      )}
 
       <section className="card">
         <h2>{current.companyName}</h2>
@@ -56,17 +80,17 @@ export default async function Abo({ searchParams }: { searchParams: Promise<{ fi
         )}
         {enabled && owner && b && (
           <div className="row">
-            {b.status !== "active" && (
-              <form action={checkoutAction}>
+            {!(b.hasSubscription && (b.status === "active" || b.status === "past_due")) && (
+              <form action={checkoutAction} className="row">
                 <input type="hidden" name="companyId" value={current.companyId} />
                 <button className="primary" name="interval" value="month">Monatlich zahlen</button>
-                <button name="interval" value="year">Jährlich zahlen ({euro(yearlyCents(seats))}, 2 Monate gratis)</button>
+                <button name="interval" value="year" className="multiline">Jährlich zahlen ({euro(yearlyCents(seats))}, 2 Monate gratis)</button>
               </form>
             )}
             {b.hasCustomer && (
               <form action={portalAction}>
                 <input type="hidden" name="companyId" value={current.companyId} />
-                <button>Zahlungsart, Rechnungen, Kündigung</button>
+                <button className={b.status === "past_due" ? "primary" : undefined}>Zahlungsart, Rechnungen, Kündigung</button>
               </form>
             )}
           </div>

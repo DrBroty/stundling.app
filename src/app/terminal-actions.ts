@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { asUser, getPool } from "@/lib/db";
 import { currentUser, requireUser } from "@/lib/session";
+import { inCompany } from "@/lib/access";
 import { AppError } from "@/lib/service";
 import { rateLimited } from "@/lib/ratelimit";
 import { createTerminal, deleteTerminal, DEVICE_COOKIE, newPairing, pairDevice, redeemAndStamp, revokeTerminal, saveTerminalGeo, type GeoMode } from "@/lib/terminal";
@@ -28,7 +29,7 @@ const refresh = () => revalidatePath("/app/firma", "layout");
 export async function createTerminalAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    const token = await asUser(getPool(), user.id, (c) => createTerminal(c, user.id, str(f, "companyId"), { name: str(f, "name"), locationId: str(f, "locationId") || null }));
+    const token = await inCompany(user.id, str(f, "companyId"), (c) => createTerminal(c, user.id, str(f, "companyId"), { name: str(f, "name"), locationId: str(f, "locationId") || null }));
     refresh();
     return { ok: "Terminal angelegt. Öffnen Sie den Link jetzt am Tablet (30 Minuten gültig).", link: `${base()}/koppeln/${token}` };
   } catch (e) {
@@ -39,7 +40,7 @@ export async function createTerminalAction(_: FormState, f: FormData): Promise<F
 export async function newPairingAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    const token = await asUser(getPool(), user.id, (c) => newPairing(c, user.id, str(f, "companyId"), str(f, "id")));
+    const token = await inCompany(user.id, str(f, "companyId"), (c) => newPairing(c, user.id, str(f, "companyId"), str(f, "id")));
     refresh();
     return { ok: "Neuer Koppel-Link (30 Minuten gültig).", link: `${base()}/koppeln/${token}` };
   } catch (e) {
@@ -95,7 +96,7 @@ export async function saveTerminalGeoAction(_: FormState, f: FormData): Promise<
     const user = await requireUser();
     const lat = str(f, "lat") ? Number(str(f, "lat")) : null, lng = str(f, "lng") ? Number(str(f, "lng")) : null;
     if ((lat !== null && !Number.isFinite(lat)) || (lng !== null && !Number.isFinite(lng))) throw new AppError("invalid", "Position ungültig");
-    await asUser(getPool(), user.id, (c) =>
+    await inCompany(user.id, str(f, "companyId"), (c) =>
       saveTerminalGeo(c, user.id, str(f, "companyId"), str(f, "id"), { mode: str(f, "mode") as GeoMode, lat, lng, radius: Math.round(Number(str(f, "radius"))) }),
     );
     refresh();
@@ -110,7 +111,7 @@ export async function resetPinAction(_: FormState, f: FormData): Promise<FormSta
   try {
     const user = await requireUser();
     const target = str(f, "userId") || user.id;
-    const pin = await asUser(getPool(), user.id, (c) => resetPin(c, user.id, str(f, "companyId"), target));
+    const pin = await inCompany(user.id, str(f, "companyId"), (c) => resetPin(c, user.id, str(f, "companyId"), target));
     revalidatePath("/app", "layout");
     return { ok: `Neue PIN: ${pin}. Sie wird nur jetzt angezeigt. Eine alte PIN gilt nicht mehr.` };
   } catch (e) {
@@ -132,7 +133,7 @@ export async function clearPinAction(_: FormState, f: FormData): Promise<FormSta
 export async function setTerminalPinAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) => setTerminalPinEnabled(c, user.id, str(f, "companyId"), str(f, "id"), f.get("on") === "on"));
+    await inCompany(user.id, str(f, "companyId"), (c) => setTerminalPinEnabled(c, user.id, str(f, "companyId"), str(f, "id"), f.get("on") === "on"));
     refresh();
     return { ok: "Gespeichert." };
   } catch (e) {

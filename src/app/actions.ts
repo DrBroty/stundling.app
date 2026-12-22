@@ -6,6 +6,8 @@ import { revalidatePath } from "next/cache";
 import { asUser, getPool } from "@/lib/db";
 import { rateLimited } from "@/lib/ratelimit";
 import { endSession, requireUser, startSession } from "@/lib/session";
+import { inCompany } from "@/lib/access";
+import { safeNext } from "@/lib/next-path";
 import {
   AppError, getMemberships, acceptInvitationAsUser, acceptInvitationNewUser, changeRole, createInvitation,
   createPasswordReset, loginWithPassword, registerOwner, removeMember, resetPassword, revokeInvitation,
@@ -65,7 +67,7 @@ export async function loginAction(_: FormState, f: FormData): Promise<FormState>
   } catch (e) {
     return fail(e);
   }
-  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/app");
+  redirect(safeNext(next));
 }
 
 export async function logoutAction() {
@@ -79,11 +81,11 @@ export async function inviteAction(_: FormState, f: FormData): Promise<FormState
     const companyId = str(f, "companyId");
     const role = str(f, "role") as Role;
     if (role !== "manager" && role !== "employee") throw new AppError("invalid", "Ungültige Rolle");
-    const { token, email } = await asUser(getPool(), user.id, (c) =>
+    const { token, email } = await inCompany(user.id, companyId, (c) =>
       createInvitation(c, user.id, companyId, { email: str(f, "email"), role }),
     );
     const link = inviteLink(token);
-    const company = (await getMemberships(getPool(), user.id).catch(() => [])).find((m) => m.companyId === companyId);
+    const company = (await asUser(getPool(), user.id, (c) => getMemberships(c, user.id)).catch(() => [])).find((m) => m.companyId === companyId);
     const sent = await sendMail({ to: email, ...mailTexts.invite(company?.companyName ?? "Ihrem Team", link) }).catch((e) => {
       console.error("Mailversand fehlgeschlagen", e);
       return false;
@@ -117,7 +119,7 @@ export async function changeRoleAction(f: FormData) {
   const user = await requireUser();
   const role = str(f, "role") as Role;
   if (!["owner", "manager", "employee"].includes(role)) return;
-  await asUser(getPool(), user.id, (c) => changeRole(c, user.id, str(f, "companyId"), str(f, "userId"), role)).catch(console.error);
+  await inCompany(user.id, str(f, "companyId"), (c) => changeRole(c, user.id, str(f, "companyId"), str(f, "userId"), role)).catch(console.error);
   revalidatePath("/app");
 }
 
