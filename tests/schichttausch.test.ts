@@ -3,6 +3,7 @@ import { addMember, admin, app, closeDb, makeCompany, resetDb, setupDb } from ".
 import { asUser } from "../src/lib/db";
 import { createShift, getShift, setPublished } from "../src/lib/plan";
 import { decideSwap, listSwaps, offerSwap, takeSwap, withdrawSwap } from "../src/lib/swap";
+import { createAbsence } from "../src/lib/absence";
 import { AppError } from "../src/lib/service";
 
 beforeAll(setupDb);
@@ -117,3 +118,29 @@ describe("Schichttausch", () => {
 async function getShiftOwner(id: string): Promise<string | null> {
   return (await admin.query("select user_id from shifts where id=$1", [id])).rows[0].user_id;
 }
+
+describe("Ablehnen und Abwesenheit", () => {
+  it("ein gezieltes Angebot kann nur die gemeinte Person ablehnen, danach geht ein neues", async () => {
+    const { o, a, b, m, mk } = await setup();
+    const shift = await mk(a.userId);
+    const id = await as(a.userId, (c) => offerSwap(c, shift, b.userId, ""));
+    expect(await code(as(m.userId, (c) => withdrawSwap(c, id)))).toBe("forbidden");
+    await as(b.userId, (c) => withdrawSwap(c, id));
+    expect((await as(a.userId, (c) => listSwaps(c, o.companyId)))[0]).toMatchObject({ status: "abgelehnt", toUser: b.userId });
+    expect(await getShiftOwner(shift)).toBe(a.userId);
+    const open = await as(a.userId, (c) => offerSwap(c, shift, null, ""));
+    expect(await code(as(b.userId, (c) => withdrawSwap(c, open)))).toBe("forbidden"); // offen für alle: nichts abzulehnen
+  });
+
+  it("wer an dem Tag Urlaub hat oder krank ist, kann nicht übernehmen; auch die Genehmigung prüft das", async () => {
+    const { o, a, b, m, mk } = await setup();
+    const id = await as(a.userId, async (c) => offerSwap(c, await mk(a.userId), null, ""));
+    const off = (userId: string, type: "urlaub" | "krank") => as(o.userId, (c) => createAbsence(c, o.userId, o.companyId, { type, from: DAY, to: DAY, note: "", userId }));
+    await off(m.userId, "urlaub");
+    expect(await code(as(m.userId, (c) => takeSwap(c, id)))).toBe("absent");
+    await as(b.userId, (c) => takeSwap(c, id));
+    await off(b.userId, "krank");
+    expect(await code(as(o.userId, (c) => decideSwap(c, id, true, "")))).toBe("absent");
+    expect(await code(as(o.userId, (c) => decideSwap(c, id, false, "krank")))).toBe("ok");
+  });
+});

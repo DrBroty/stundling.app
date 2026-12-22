@@ -43,6 +43,10 @@ export function holidays(year: number, state: string, extras: ReadonlySet<string
     [`${y}-12-25`, "1. Weihnachtstag"],
     [`${y}-12-26`, "2. Weihnachtstag"],
   ]);
+  if (state === "BB") {
+    out.set(e, "Ostersonntag");
+    out.set(addDays(e, 49), "Pfingstsonntag");
+  }
   if (has("BW BY ST", state)) out.set(`${y}-01-06`, "Heilige Drei Könige");
   if (state === "BE" || (state === "MV" && year >= 2023)) out.set(`${y}-03-08`, "Internationaler Frauentag");
   if (has("BW BY HE NW RP SL", state)) out.set(addDays(e, 60), "Fronleichnam");

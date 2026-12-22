@@ -39,6 +39,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ f
   const state = book.company.state;
   const cid = current.companyId;
   const hol = holidaysBetween(range.first, range.last, state, book.company.extras);
+  const holNames = [...hol].filter(([d]) => d >= range.first && d <= range.last).map(([, n]) => n);
   const holOf = (uid: string) => { const r = book.of(uid); return r.state === state ? hol : holidaysBetween(range.first, range.last, r.state, r.extras); };
   const days = Array.from({ length: range.count }, (_, i) => addDays(range.first, i));
   const people = [...new Map(cal.map((a) => [a.userId, a.name])).entries()];
@@ -105,10 +106,9 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ f
         </div>
       )}
       <p className="legend">
-        <span><i className="lg-abs urlaub" />Urlaub</span>
-        <span><i className="lg-abs sonder" />Sonderurlaub</span>
-        {lead ? <span><i className="lg-abs krank" />Krank</span> : <span><i className="lg-abs abwesend" />Abwesend</span>}
-        <span><i className="lg-abs hol" />Feiertag{hol.size > 0 && ` (${[...hol.values()].join(", ")})`}</span>
+        {["urlaub", "sonder", "ausgleich", "krank", "abwesend"].filter((k) => (lead ? k !== "abwesend" : k === "abwesend" || cal.some((a) => a.kind === k)))
+          .map((k) => <span key={k}><i className={`lg-abs ${k}`} />{KIND_LABEL[k]}</span>)}
+        <span><i className="lg-abs hol" />Feiertag{holNames.length > 0 && ` (${holNames.join(", ")})`}</span>
         <span><i className="lg-abs we" />Wochenende</span>
       </p>
       {!state && <p className="muted hint">Ohne Bundesland gelten nur bundesweite Feiertage. Das Bundesland trägt der Inhaber unter <Link href={`/app/firma?firma=${cid}`}>Firma</Link> ein.</p>}

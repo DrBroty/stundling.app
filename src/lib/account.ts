@@ -1,6 +1,7 @@
 import { loadPii, savePii } from "./pii";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
+import { listAbsences } from "./absence";
 import { endBilling } from "./billing";
 import { hashPassword, hashToken, newToken, verifyPassword } from "./crypto";
 import { AppError, emailSchema, firstError, passwordSchema } from "./service";
@@ -171,6 +172,14 @@ export async function deleteAccount(db: Db, userId: string, password: string): P
 /** Alle Daten der Person (DSGVO Art. 15/20) als JSON-fähiges Objekt. */
 export async function exportOwnData(db: Db, userId: string) {
   const q = async (sql: string) => (await db.query(sql, [userId])).rows;
+  // Über listAbsences, damit Notiz und Attest entschlüsselt sind. Auch Firmen, aus denen die Person ausgeschieden ist.
+  const abwesenheiten = [];
+  for (const r of await q("select distinct company_id from absences where user_id=$1"))
+    for (const a of await listAbsences(db, r.company_id, { userId, limit: 10_000 }))
+      abwesenheiten.push({
+        company_id: a.companyId, art: a.type, von: a.from, bis: a.to, status: a.status, notiz: a.note,
+        attest: a.type === "krank" ? a.attest : undefined, entscheidung: a.decisionNote, erstellt: a.createdAt,
+      });
   return {
     erstellt: new Date().toISOString(),
     konto: { ...(await q("select id, email, name, created_at from users where id=$1"))[0], ...(await loadPii(db, userId)) },
@@ -183,6 +192,22 @@ export async function exportOwnData(db: Db, userId: string) {
     einstellungen: await q("select * from member_settings where user_id=$1"),
     monatsfreigaben: await q("select company_id, month, approved_at, revoked_at from month_approvals where user_id=$1 order by month"),
     schichten: await q("select company_id, starts_at, ends_at, break_minutes, title, note, published from shifts where user_id=$1 order by starts_at"),
+    abwesenheiten,
+    resturlaub_uebertrag: await q("select company_id, year, days from vacation_carryover where user_id=$1 order by year"),
+    stundenkonto_buchungen: await q("select company_id, day::text as day, minutes, kind, note, created_at from balance_bookings where user_id=$1 order by day, created_at"),
+    unterschriften: await q("select company_id, month, signer_role, signed_at, strokes from month_signatures where user_id=$1 order by signed_at"),
+    aenderungsprotokoll: await q(
+      "select company_id, entry_id, action, reason, before, after, created_at, actor_id = $1 as selbst from work_audit where user_id=$1 order by created_at",
+    ),
+    schichttausch: await q(
+      `select company_id, shift_id, status, note, decision_note, created_at, updated_at, from_user = $1 as angeboten
+       from shift_swaps where from_user=$1 or to_user=$1 order by created_at`,
+    ),
+    stempel_pin: await q("select company_id, set_at from member_pins where user_id=$1"),
+    benachrichtigungen: {
+      einstellungen: (await q("select plan, absence, reminder, staffing from push_prefs where user_id=$1"))[0] ?? null,
+      geraete: await q("select device, endpoint, created_at from push_subscriptions where user_id=$1 order by created_at"),
+    },
     passkeys: await q("select label, created_at from passkeys where user_id=$1"),
     geraete: await q("select device, created_at from sessions where user_id=$1 and expires_at > now()"),
   };

@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/session";
 import { pickCompany } from "@/lib/access";
 import { listMembers } from "@/lib/service";
 import { canSeeMembers } from "@/lib/roles";
-import { ATTEST_LABEL, fmtDays, listAbsences, STATUS_LABEL, TYPE_LABEL, vacationBalance, type Attest } from "@/lib/absence";
+import { ATTEST_LABEL, canCancelOwn, fmtDays, listAbsences, STATUS_LABEL, TYPE_LABEL, vacationBalance, type Attest } from "@/lib/absence";
 import { fmtDay, localDay } from "@/lib/time";
 import { ActionForm } from "@/components/ActionForm";
 import { cancelAbsenceAction, requestAbsenceAction, setAttestAction } from "../../absence-actions";
@@ -99,7 +99,7 @@ export default async function Abwesenheit({ searchParams }: { searchParams: Prom
             <label htmlFor="k-note">Notiz (optional, bitte keine Diagnose)</label>
             <input id="k-note" name="note" maxLength={500} />
           </ActionForm>
-          <p className="muted hint">Das Attest geben Sie bitte persönlich oder per Post ab. Hier steht nur, ob es vorliegt. Die Leitung sieht „krank“, Kollegen nur „abwesend“.</p>
+          <p className="muted hint">Das Attest geben Sie bitte persönlich oder per Post ab. Hier steht nur, ob es vorliegt. Die Leitung sieht „krank“, Kollegen nur „abwesend“. Krank im Urlaub: Mit Attest bekommen Sie die Urlaubstage zurück.</p>
         </section>
       </div>
 
@@ -114,21 +114,21 @@ export default async function Abwesenheit({ searchParams }: { searchParams: Prom
                     <strong>{TYPE_LABEL[a.type]}</strong> · {fmtDay(a.from)}{a.to !== a.from && ` – ${fmtDay(a.to)}`} · {fmtDays(a.days)}
                     {" "}<span className={`status-${a.status}`}>{STATUS_LABEL[a.status]}</span>
                   </span>
-                  {["beantragt", "genehmigt", "gemeldet"].includes(a.status) && a.to >= today && (
-                    <form action={cancelAbsenceAction}>
+                  {a.to >= today && canCancelOwn(a, current.role, today) && (
+                    <ActionForm action={cancelAbsenceAction} submit="">
                       <input type="hidden" name="companyId" value={cid} /><input type="hidden" name="id" value={a.id} />
                       <button className="small danger">Stornieren</button>
-                    </form>
+                    </ActionForm>
                   )}
                 </div>
                 {a.type === "krank" && a.status === "gemeldet" && (
-                  <form action={setAttestAction} className="row" style={{ marginTop: ".4rem" }}>
+                  <div style={{ marginTop: ".5rem" }}><ActionForm action={setAttestAction} submit="" className="row">
                     <input type="hidden" name="companyId" value={cid} /><input type="hidden" name="id" value={a.id} />
                     <select name="attest" defaultValue={a.attest} aria-label="Attest" style={{ width: "auto" }}>
                       {(Object.keys(ATTEST_LABEL) as Attest[]).map((k) => <option key={k} value={k}>{ATTEST_LABEL[k]}</option>)}
                     </select>
                     <button className="small">Attest-Hinweis speichern</button>
-                  </form>
+                  </ActionForm></div>
                 )}
                 {(a.note || a.decisionNote) && (
                   <p className="muted hint" style={{ margin: ".25rem 0 0" }}>

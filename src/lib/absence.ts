@@ -1,10 +1,11 @@
 import { newId, openMed, sealMed } from "./pii";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
-import { addDays, localDay, weekday } from "./time";
+import { addDays, daysBetween, fmtDay, localDay, weekday } from "./time";
 import { getCarryoverExpiry } from "./balance";
 import { holidaysBetween, workdays } from "./holidays";
 import { AppError, requireRole } from "./service";
+import type { Role } from "./roles";
 import { assertDaysUnlocked } from "./approval";
 
 type Db = Pool | PoolClient;
@@ -24,7 +25,9 @@ export type Absence = {
   status: AbsenceStatus; note: string; attest: Attest; decisionNote: string; decidedByName: string | null; createdAt: Date; days: number;
 };
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Datum ungültig").refine((d) => !Number.isNaN(Date.parse(d)), "Datum ungültig");
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Datum ungültig")
+  .refine((d) => !Number.isNaN(Date.parse(d)), "Datum ungültig")
+  .refine((d) => d >= "2000-01-01" && d <= "2100-12-31", "Bitte das Jahr prüfen (2000 bis 2100)");
 
 export async function companyState(db: Db, companyId: string): Promise<string> {
   const r = await db.query("select state from companies where id=$1", [companyId]);
@@ -116,8 +119,9 @@ function dbError(e: unknown): never {
  * Antrag (Urlaub, Sonderurlaub) oder Krankmeldung.
  * Mitarbeiter: für sich selbst. Urlaub wird „beantragt“, Krankmeldung gilt sofort („gemeldet“).
  * Leitung/Inhaber können für andere eintragen: dann gilt Urlaub sofort als „genehmigt“.
+ * Krank im Urlaub: Mit Attest wird der Urlaub in diesem Zeitraum gekürzt oder geteilt (§ 9 BUrlG), `info.shortened` meldet das.
  */
-export async function createAbsence(db: PoolClient, actorId: string, companyId: string, input: AbsenceInput): Promise<string> {
+export async function createAbsence(db: PoolClient, actorId: string, companyId: string, input: AbsenceInput, info?: { shortened?: number }): Promise<string> {
   const role = await requireRole(db, actorId, companyId);
   const target = input.userId && input.userId !== actorId ? input.userId : actorId;
   if (target !== actorId && role === "employee") throw new AppError("forbidden", "Keine Berechtigung");
@@ -128,6 +132,7 @@ export async function createAbsence(db: PoolClient, actorId: string, companyId: 
   if (!p.success) throw new AppError("invalid", p.error.issues[0].message);
   const { type, from, to, note } = p.data;
   if (to < from) throw new AppError("invalid", "Das Ende liegt vor dem Beginn");
+  if (daysBetween(from, to) > 366) throw new AppError("invalid", "Höchstens ein Jahr am Stück");
   const hr = (await holidayBook(db, companyId)).of(target);
   if (workdays(from, to, hr.state, hr.extras) === 0) throw new AppError("invalid", "Der Zeitraum enthält keinen Arbeitstag");
   await assertDaysUnlocked(db, companyId, target, from, to);
@@ -144,8 +149,13 @@ export async function createAbsence(db: PoolClient, actorId: string, companyId: 
       }
     }
   }
+  if (type === "krank") await assertSickPossible(db, companyId, target, from, to, p.data.attest);
   await db.query("savepoint a");
   try {
+    if (type === "krank") {
+      const n = (await db.query("select absence_make_room($1,$2,$3,$4) as n", [companyId, target, from, to])).rows[0].n as number;
+      if (info) info.shortened = n;
+    }
     // Krankmeldungen: Notiz und Attest nur verschlüsselt speichern
     const id = newId();
     const krank = type === "krank";
@@ -161,6 +171,22 @@ export async function createAbsence(db: PoolClient, actorId: string, companyId: 
     await db.query("rollback to savepoint a");
     return dbError(e);
   }
+}
+
+/** Verständliche Meldung, wenn eine Krankmeldung auf eine andere Abwesenheit trifft. Urlaub gibt es nur mit Attest zurück. */
+async function assertSickPossible(db: Db, companyId: string, userId: string, from: string, to: string, attest: Attest) {
+  const r = await db.query(
+    `select type, from_day::text as f, to_day::text as t from absences
+     where company_id=$1 and user_id=$2 and status in ('beantragt','genehmigt','gemeldet') and from_day <= $4 and to_day >= $3
+     order by type = 'urlaub', from_day limit 1`,
+    [companyId, userId, from, to],
+  );
+  const a = r.rows[0];
+  if (!a) return;
+  const span = a.f === a.t ? fmtDay(a.f) : `${fmtDay(a.f)} – ${fmtDay(a.t)}`;
+  if (a.type === "krank") throw new AppError("overlap", `Für diese Zeit gibt es schon eine Krankmeldung (${span})`);
+  if (a.type !== "urlaub") throw new AppError("overlap", `In dieser Zeit ist ${TYPE_LABEL[a.type as AbsenceType]} eingetragen (${span}). Bitte zuerst von der Leitung stornieren lassen.`);
+  if (attest === "keiner") throw new AppError("attest", `In dieser Zeit ist Urlaub eingetragen (${span}). Die Urlaubstage gibt es nur mit Attest zurück. Bitte bei Attest „wird nachgereicht“ oder „liegt vor“ wählen.`);
 }
 
 export const fmtDays = (n: number) => `${String(n).replace(".", ",")} ${n === 1 ? "Tag" : "Tage"}`;
@@ -190,12 +216,18 @@ export async function decideAbsence(db: PoolClient, actorId: string, companyId: 
   return { userId: row.user_id as string, type: row.type as AbsenceType, from: row.f as string, to: row.t as string };
 }
 
-/** Stornieren: die Person selbst (solange nicht abgelehnt/storniert), die Leitung jederzeit. */
-export async function cancelAbsence(db: PoolClient, actorId: string, companyId: string, id: string) {
-  await requireRole(db, actorId, companyId);
+/** Begonnenen, genehmigten Urlaub kann die Person nicht selbst stornieren, sonst kämen genommene Tage zurück. Der Inhaber schon. */
+export const canCancelOwn = (a: Pick<Absence, "status" | "from">, role: Role, today: string) =>
+  a.status === "beantragt" || a.status === "gemeldet" || (a.status === "genehmigt" && (role === "owner" || a.from > today));
+
+/** Stornieren: die Person selbst (siehe canCancelOwn), die Leitung für andere jederzeit. */
+export async function cancelAbsence(db: PoolClient, actorId: string, companyId: string, id: string, now = new Date()) {
+  const role = await requireRole(db, actorId, companyId);
   const a = await db.query("select status, user_id, from_day::text as f, to_day::text as t from absences where id=$1 and company_id=$2", [id, companyId]);
   if (!a.rows[0]) throw new AppError("not_found", "Eintrag nicht gefunden");
   if (!["beantragt", "genehmigt", "gemeldet"].includes(a.rows[0].status)) throw new AppError("invalid", "Schon storniert oder abgelehnt");
+  if (a.rows[0].user_id === actorId && !canCancelOwn({ status: a.rows[0].status, from: a.rows[0].f }, role, localDay(now)))
+    throw new AppError("started", "Diese Abwesenheit hat schon begonnen. Bitte wenden Sie sich an die Leitung.");
   if (a.rows[0].status !== "beantragt") await assertDaysUnlocked(db, companyId, a.rows[0].user_id, a.rows[0].f, a.rows[0].t);
   await db.query("savepoint c");
   try {
@@ -245,6 +277,27 @@ export async function setCarryover(db: Db, actorId: string, companyId: string, u
      on conflict (company_id,user_id,year) do update set days=excluded.days`,
     [companyId, userId, year, days],
   );
+}
+
+export type AbsentShift = { shiftId: string; userId: string; kind: AbsenceType };
+
+/** Schichten, die (nach ihrem Starttag) in einer gültigen Abwesenheit der Person liegen. Leitung: alle, sonst nur eigene (RLS). */
+export async function absentShifts(db: Db, companyId: string, from: string, to: string, userId?: string | null): Promise<AbsentShift[]> {
+  const r = await db.query(
+    `select s.id, s.user_id, a.type from shifts s
+     join absences a on a.company_id = s.company_id and a.user_id = s.user_id and a.status in ('genehmigt','gemeldet')
+       and (s.starts_at at time zone 'Europe/Berlin')::date between a.from_day and a.to_day
+     where s.company_id = $1 and a.from_day <= $3 and a.to_day >= $2
+       and (s.starts_at at time zone 'Europe/Berlin')::date between $2 and $3 and ($4::uuid is null or s.user_id = $4)`,
+    [companyId, from, to, userId ?? null],
+  );
+  return r.rows.map((x) => ({ shiftId: x.id, userId: x.user_id, kind: x.type }));
+}
+
+/** Zusatz für Erfolgsmeldungen, wenn Schichten in einer Abwesenheit liegen (sonst leer). */
+export async function absentHint(db: Db, companyId: string, from: string, to: string, userId?: string | null): Promise<string> {
+  const n = (await absentShifts(db, companyId, from, to, userId)).length;
+  return n === 0 ? "" : n === 1 ? " Achtung: 1 Schicht liegt in einer Abwesenheit." : ` Achtung: ${n} Schichten liegen in einer Abwesenheit.`;
 }
 
 /** Tage mit Abwesenheit oder Feiertag, an denen kein Soll anfällt: Tag → Beschriftung. */

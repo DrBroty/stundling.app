@@ -23,6 +23,9 @@ describe("Feiertage", () => {
     expect(holidays(2026, "SN").get("2026-11-18")).toBe("Buß- und Bettag");
     expect(holidays(2026, "SN").get("2026-10-31")).toBe("Reformationstag");
     expect(holidays(2026, "NW").get("2026-11-01")).toBe("Allerheiligen");
+    expect(holidays(2026, "BB").get("2026-04-05")).toBe("Ostersonntag"); // nur Brandenburg
+    expect(holidays(2026, "BB").get("2026-05-24")).toBe("Pfingstsonntag");
+    expect(holidays(2026, "BE").has("2026-04-05")).toBe(false);
     expect(holidays(2026, "TH").get("2026-09-20")).toBe("Weltkindertag");
     expect(holidays(2026, "HH").get("2026-10-31")).toBe("Reformationstag");
     expect(holidays(2026, "BE").has("2026-06-04")).toBe(false);

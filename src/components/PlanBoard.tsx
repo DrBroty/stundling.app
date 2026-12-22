@@ -10,7 +10,7 @@ import { ShiftFields } from "./ShiftFields";
 
 export type BoardShift = {
   id: string; userId: string | null; day: string; start: string; end: string; minutes: number;
-  title: string; location: string; published: boolean;
+  title: string; location: string; published: boolean; /** Abwesenheit der Person an diesem Tag, z. B. „Urlaub“ */ away?: string;
 };
 export type BoardRow = { userId: string | null; name: string; minutes: number };
 export type BoardDay = { day: string; label: string; today: boolean };
@@ -51,6 +51,7 @@ export function PlanBoard({ companyId, days, rows, shifts, canEdit, woche, peopl
     start(async () => {
       const r = await moveShiftAction(companyId, shiftId, userId, day);
       if (r.error) setError(r.error);
+      else if (r.warning) { setNotice(r.warning); setTimeout(() => setNotice(""), 6000); }
       router.refresh();
     });
   }
@@ -115,6 +116,7 @@ export function PlanBoard({ companyId, days, rows, shifts, canEdit, woche, peopl
                               <strong>{s.start}–{s.end}</strong>
                               {s.title && <span>{s.title}</span>}
                               {s.location && <span className="muted">{s.location}</span>}
+                              {s.away && <span className="badge warn">{s.away}</span>}
                               {!s.published && <span className="badge">Entwurf</span>}
                             </button>
                           ) : (
@@ -122,6 +124,7 @@ export function PlanBoard({ companyId, days, rows, shifts, canEdit, woche, peopl
                               <strong>{s.start}–{s.end}</strong>
                               {s.title && <span>{s.title}</span>}
                               {s.location && <span className="muted">{s.location}</span>}
+                              {s.away && <span className="badge warn">{s.away}</span>}
                             </div>
                           )}
                           {canEdit && <Link className="shift-edit" href={`/app/plan/schicht/${s.id}?firma=${companyId}&woche=${woche}`} aria-label={`Schicht ${s.start}–${s.end} bearbeiten`}>Bearbeiten</Link>}

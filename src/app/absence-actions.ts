@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/session";
 import { inCompany } from "@/lib/access";
 import { AppError } from "@/lib/service";
 import {
-  cancelAbsence, createAbsence, decideAbsence, setAttest, TYPE_LABEL, type Attest, type AbsenceType,
+  absentHint, cancelAbsence, createAbsence, decideAbsence, setAttest, TYPE_LABEL, type Attest, type AbsenceType,
 } from "@/lib/absence";
 import { notify } from "@/lib/push";
 import { fmtDay } from "@/lib/time";
@@ -26,15 +26,19 @@ export async function requestAbsenceAction(_: FormState, f: FormData): Promise<F
     const user = await requireUser();
     const type = str(f, "type") as AbsenceType;
     if (!["urlaub", "krank", "sonder", "ausgleich"].includes(type)) throw new AppError("invalid", "Art ungültig");
-    const from = str(f, "from");
-    await inCompany(user.id, str(f, "companyId"), (c) =>
-      createAbsence(c, user.id, str(f, "companyId"), {
-        type, from, to: str(f, "to") || from, note: str(f, "note"), attest: (str(f, "attest") || "keiner") as Attest, userId: str(f, "userId") || undefined,
-      }),
-    );
+    const from = str(f, "from"), to = str(f, "to") || from, cid = str(f, "companyId");
+    const info: { shortened?: number } = {};
+    const hint = await inCompany(user.id, cid, async (c) => {
+      await createAbsence(c, user.id, cid, {
+        type, from, to, note: str(f, "note"), attest: (str(f, "attest") || "keiner") as Attest, userId: str(f, "userId") || undefined,
+      }, info);
+      return absentHint(c, cid, from, to, str(f, "userId") || user.id);
+    });
     refresh();
     const forOther = str(f, "userId") && str(f, "userId") !== user.id;
-    return { ok: type === "krank" ? "Krankmeldung gespeichert. Gute Besserung!" : forOther ? "Eingetragen und genehmigt." : "Antrag gestellt. Die Leitung entscheidet." };
+    const done = type === "krank" ? `Krankmeldung gespeichert.${forOther ? "" : " Gute Besserung!"}${info.shortened ? " Der Urlaub in dieser Zeit wurde gekürzt." : ""}`
+      : forOther ? "Eingetragen und genehmigt." : "Antrag gestellt. Die Leitung entscheidet.";
+    return { ok: done + hint };
   } catch (e) {
     return fail(e);
   }
@@ -44,7 +48,7 @@ export async function decideAbsenceAction(_: FormState, f: FormData): Promise<Fo
   try {
     const user = await requireUser();
     const approve = str(f, "decision") === "ja";
-    await inCompany(user.id, str(f, "companyId"), async (c) => {
+    const hint = await inCompany(user.id, str(f, "companyId"), async (c) => {
       const a = await decideAbsence(c, user.id, str(f, "companyId"), str(f, "id"), approve, str(f, "note"));
       if (a.userId !== user.id) {
         const span = a.to === a.from ? fmtDay(a.from) : `${fmtDay(a.from)} – ${fmtDay(a.to)}`;
@@ -52,22 +56,33 @@ export async function decideAbsenceAction(_: FormState, f: FormData): Promise<Fo
           title: approve ? "Urlaub genehmigt" : "Antrag abgelehnt", body: `${TYPE_LABEL[a.type]}, ${span}`, url: "/app/abwesenheit", tag: `absence-${str(f, "id")}`,
         });
       }
+      return approve ? absentHint(c, str(f, "companyId"), a.from, a.to, a.userId) : "";
     });
     refresh();
-    return { ok: str(f, "decision") === "ja" ? "Genehmigt." : "Abgelehnt." };
+    return { ok: approve ? `Genehmigt.${hint}` : "Abgelehnt." };
   } catch (e) {
     return fail(e);
   }
 }
 
-export async function cancelAbsenceAction(f: FormData) {
-  const user = await requireUser();
-  await inCompany(user.id, str(f, "companyId"), (c) => cancelAbsence(c, user.id, str(f, "companyId"), str(f, "id"))).catch(console.error);
-  refresh();
+export async function cancelAbsenceAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await inCompany(user.id, str(f, "companyId"), (c) => cancelAbsence(c, user.id, str(f, "companyId"), str(f, "id")));
+    refresh();
+    return { ok: "Storniert." };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
-export async function setAttestAction(f: FormData) {
-  const user = await requireUser();
-  await inCompany(user.id, str(f, "companyId"), (c) => setAttest(c, user.id, str(f, "companyId"), str(f, "id"), str(f, "attest") as Attest)).catch(console.error);
-  refresh();
+export async function setAttestAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await inCompany(user.id, str(f, "companyId"), (c) => setAttest(c, user.id, str(f, "companyId"), str(f, "id"), str(f, "attest") as Attest));
+    refresh();
+    return { ok: "Attest-Hinweis gespeichert." };
+  } catch (e) {
+    return fail(e);
+  }
 }

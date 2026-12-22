@@ -12,7 +12,8 @@ import {
 import { createRule, deleteRule, weekGapCount } from "@/lib/rules";
 import { notify } from "@/lib/push";
 import { createClosure, deleteClosure } from "@/lib/closures";
-import { fmtDay } from "@/lib/time";
+import { absentHint } from "@/lib/absence";
+import { addDays, fmtDay } from "@/lib/time";
 import { applyPattern, createPattern, deletePattern } from "@/lib/patterns";
 import { decideSwap, offerSwap, takeSwap, withdrawSwap } from "@/lib/swap";
 import type { FormState } from "./actions";
@@ -42,6 +43,7 @@ export async function createShiftAction(_: FormState, f: FormData): Promise<Form
     const templateId = str(f, "templateId");
     const weekdays = f.getAll("wd").map((x) => Number(x)).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
     const untilDay = str(f, "untilDay");
+    let hint = "";
     const n = await inCompany(user.id, companyId, async (c) => {
       if (templateId) {
         const t = (await listTemplates(c, companyId)).find((x) => x.id === templateId);
@@ -52,10 +54,12 @@ export async function createShiftAction(_: FormState, f: FormData): Promise<Form
         if (!input.title) input.title = t.name;
         if (!input.locationId) input.locationId = t.locationId;
       }
-      return createShift(c, user.id, companyId, input, weekdays.length && untilDay ? { weekdays, untilDay } : undefined);
+      const count = await createShift(c, user.id, companyId, input, weekdays.length && untilDay ? { weekdays, untilDay } : undefined);
+      if (input.userId) hint = await absentHint(c, companyId, input.day, weekdays.length && untilDay ? untilDay : input.day, input.userId);
+      return count;
     });
     refresh();
-    return { ok: n === 1 ? "Schicht angelegt (Entwurf)." : `${n} Schichten angelegt (Entwurf).` };
+    return { ok: (n === 1 ? "Schicht angelegt (Entwurf)." : `${n} Schichten angelegt (Entwurf).`) + hint };
   } catch (e) {
     return fail(e);
   }
@@ -64,9 +68,13 @@ export async function createShiftAction(_: FormState, f: FormData): Promise<Form
 export async function updateShiftAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await inCompany(user.id, str(f, "companyId"), (c) => updateShift(c, str(f, "companyId"), str(f, "shiftId"), shiftInput(f)));
+    const cid = str(f, "companyId"), input = shiftInput(f);
+    const hint = await inCompany(user.id, cid, async (c) => {
+      await updateShift(c, cid, str(f, "shiftId"), input);
+      return input.userId ? absentHint(c, cid, input.day, input.day, input.userId) : "";
+    });
     refresh();
-    return { ok: "Gespeichert." };
+    return { ok: `Gespeichert.${hint}` };
   } catch (e) {
     return fail(e);
   }
@@ -86,12 +94,15 @@ export async function deleteShiftAction(_: FormState, f: FormData): Promise<Form
 }
 
 /** Verschieben per Ziehen oder Tippen (aufgerufen von der Plantafel). */
-export async function moveShiftAction(companyId: string, shiftId: string, userId: string | null, day: string): Promise<{ error?: string }> {
+export async function moveShiftAction(companyId: string, shiftId: string, userId: string | null, day: string): Promise<{ error?: string; warning?: string }> {
   try {
     const user = await requireUser();
-    await inCompany(user.id, companyId, (c) => moveShift(c, companyId, shiftId, { userId, day }));
+    const hint = await inCompany(user.id, companyId, async (c) => {
+      await moveShift(c, companyId, shiftId, { userId, day });
+      return userId ? absentHint(c, companyId, day, day, userId) : "";
+    });
     refresh();
-    return {};
+    return hint ? { warning: `Verschoben.${hint}` } : {};
   } catch (e) {
     return fail(e);
   }
@@ -131,11 +142,15 @@ export async function publishWeekAction(_: FormState, f: FormData): Promise<Form
 export async function copyWeekAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    const r = await inCompany(user.id, str(f, "companyId"), (c) =>
-      copyWeek(c, user.id, str(f, "companyId"), str(f, "woche"), str(f, "target"), Number(str(f, "weeks") || "1"), str(f, "ort") || null),
-    );
+    const cid = str(f, "companyId"), target = str(f, "target"), weeks = Number(str(f, "weeks") || "1");
+    let hint = "";
+    const r = await inCompany(user.id, cid, async (c) => {
+      const res = await copyWeek(c, user.id, cid, str(f, "woche"), target, weeks, str(f, "ort") || null);
+      hint = await absentHint(c, cid, target, addDays(target, weeks * 7 - 1));
+      return res;
+    });
     refresh();
-    return { ok: `${r.created} Schichten kopiert (Entwurf).${r.open ? ` ${r.open} davon ohne Person, weil sie sich überschnitten hätten.` : ""}` };
+    return { ok: `${r.created} Schichten kopiert (Entwurf).${r.open ? ` ${r.open} davon ohne Person, weil sie sich überschnitten hätten.` : ""}${hint}` };
   } catch (e) {
     return fail(e);
   }
