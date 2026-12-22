@@ -2,7 +2,7 @@ import Link from "next/link";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { canSeeMembers } from "@/lib/roles";
-import { getMemberships, listMembers } from "@/lib/service";
+import { getMemberships, listFormerMembers, listMembers } from "@/lib/service";
 import { loadMonth, type MonthData } from "@/lib/worktime";
 import { fmtMinutes, localDay, MONTH_NAMES, monthRange, shiftMonth } from "@/lib/time";
 import { ActionForm } from "@/components/ActionForm";
@@ -24,7 +24,10 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const data = await asUser(getPool(), user.id, async (c) => {
     const current = (await getMemberships(c, user.id)).find((m) => m.companyId === sp.firma) ?? (await getMemberships(c, user.id))[0];
     if (!current || !canSeeMembers(current.role)) return null;
-    const members = await listMembers(c, current.companyId);
+    const members = [
+      ...(await listMembers(c, current.companyId)).map((m) => ({ ...m, left: false })),
+      ...(await listFormerMembers(c, current.companyId, range.first)).map((m) => ({ ...m, left: true })),
+    ];
     const rows: { m: (typeof members)[number]; d: MonthData | null }[] = [];
     for (const m of members) rows.push({ m, d: await loadMonth(c, current.companyId, m.userId, month, now) });
     return { current, rows };
@@ -56,6 +59,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
               <tr key={m.userId}>
                 <td>
                   <Link href={`/app/zeit/monat?firma=${current.companyId}&person=${m.userId}&monat=${month}`}>{m.name}</Link>
+                  {m.left && <span className="badge" style={{ marginLeft: ".5rem" }}>Ausgeschieden</span>}
                   {d && d.findings.some((f) => f.severity === "verstoss") && <span className="badge warn" style={{ marginLeft: ".5rem" }} title="Arbeitszeitgesetz: siehe Monatsübersicht">{d.findings.filter((f) => f.severity === "verstoss").length} Verstoß</span>}
                   {d && d.entries.some((e) => e.timeFlag) && <span className="badge warn" style={{ marginLeft: ".5rem" }}>{d.entries.filter((e) => e.timeFlag).length} Hinweis</span>}
                 </td>

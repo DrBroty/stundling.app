@@ -147,6 +147,23 @@ export async function listMembers(db: Db, companyId: string): Promise<Member[]> 
   return r.rows;
 }
 
+export type FormerMember = Member & { leftAt: Date };
+
+/**
+ * Ausgeschiedene Personen einer Firma (nur für Inhaber und Leitung, ohne E-Mail). Ihre Zeiten bleiben abrufbar (ArbZG § 16 Abs. 2).
+ * `sinceDay`: nur Personen, die an diesem Tag oder später noch dabei waren.
+ */
+export async function listFormerMembers(db: Db, companyId: string, sinceDay?: string): Promise<FormerMember[]> {
+  const r = await db.query(
+    `select f.user_id as "userId", f.name || case when coalesce(s.personnel_no, '') <> '' then ' (Nr. ' || s.personnel_no || ')' else '' end as name,
+            '' as email, f.role, f.left_at as "leftAt"
+     from former_people($1) f left join member_settings s on s.company_id = $1 and s.user_id = f.user_id
+     where $2::date is null or (f.left_at at time zone 'Europe/Berlin')::date >= $2::date`,
+    [companyId, sinceDay ?? null],
+  );
+  return r.rows;
+}
+
 export type PendingInvite = { id: string; email: string; role: Role; expiresAt: Date };
 
 export async function listInvitations(db: Db, companyId: string): Promise<PendingInvite[]> {
@@ -269,6 +286,7 @@ export async function removeMember(db: Db, actorId: string, companyId: string, t
   if (!self && !canRemove(actor, targetRole)) throw new AppError("forbidden", "Keine Berechtigung");
   if (targetRole === "owner" && (await ownerCount(db, companyId)) <= 1)
     throw new AppError("last_owner", "Der letzte Inhaber kann nicht entfernt werden");
+  // Laufende Uhr, künftige Schichten, Tausche, offene Anträge und PIN räumt die Datenbank auf (Trigger memberships_left)
   await db.query("delete from memberships where company_id=$1 and user_id=$2", [companyId, targetId]);
 }
 

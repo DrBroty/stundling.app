@@ -79,7 +79,7 @@ export async function signMonth(
   if (role !== "employee" && role !== "lead") throw new AppError("invalid", "Ungültige Rolle");
   const strokes = parseStrokes(strokesRaw);
   if (range.last >= localDay(now)) throw new AppError("invalid", "Unterschreiben ist erst nach Monatsende möglich");
-  const member = await c.query("select app_is_member($1,$2) as m, app_role_in($1) as r", [companyId, userId]);
+  const member = await c.query("select app_was_member($1,$2) as m, app_role_in($1) as r", [companyId, userId]);
   if (!member.rows[0].m) throw new AppError("forbidden", "Keine Berechtigung");
   if (role === "employee" && userId !== actorId) throw new AppError("forbidden", "Den eigenen Monat unterschreibt nur die Person selbst");
   if (role === "lead") {

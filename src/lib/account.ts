@@ -131,7 +131,7 @@ export async function revokeOtherSessions(db: Db, userId: string, currentToken: 
 /**
  * Konto löschen (DSGVO). Die Person wird anonymisiert, nicht aus der Datenbank gelöscht:
  * Arbeitszeitnachweise gehören der Firma und müssen aufbewahrt werden (ArbZG § 16 Abs. 2).
- * Name, E-Mail, Passwort, Passkeys, Geräte und offene Links verschwinden.
+ * Name, E-Mail, Passwort, Passkeys, Geräte, Push-Abos und offene Links verschwinden, die Mitgliedschaften enden.
  * Alleiniger Inhaber einer Firma mit weiteren Mitgliedern: erst Inhaberschaft übergeben.
  * Alleiniges Mitglied einer Firma: die Firma wird mit gelöscht.
  */
@@ -152,8 +152,10 @@ export async function deleteAccount(db: Db, userId: string, password: string): P
     [userId],
   );
   for (const row of alone.rows) await db.query("delete from companies where id=$1", [row.company_id]);
-  await db.query("delete from passkeys where user_id=$1", [userId]);
-  await db.query("delete from sessions where user_id=$1", [userId]);
+  // Aus allen Firmen austreten: beendet laufende Uhren, gibt künftige Schichten frei (Trigger memberships_left)
+  await db.query("delete from memberships where user_id=$1", [userId]);
+  for (const t of ["passkeys", "push_subscriptions", "push_prefs", "stamp_sync", "stamp_sync_devices", "sessions"])
+    await db.query(`delete from ${t} where user_id=$1`, [userId]);
   await db.query("delete from email_changes where user_id=$1", [userId]);
   await db.query("delete from password_resets where user_id=$1", [userId]);
   await db.query("delete from invitations where invited_by=$1 and accepted_at is null", [userId]);
