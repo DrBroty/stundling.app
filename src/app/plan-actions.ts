@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { companyOf, inCompany } from "@/lib/access";
 import { AppError } from "@/lib/service";
@@ -21,6 +21,7 @@ import type { FormState } from "./actions";
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 function fail(e: unknown): { error: string } {
+  unstable_rethrow(e); // Weiterleitung (z. B. zur Anmeldung) nicht verschlucken
   if (e instanceof AppError) return { error: e.message };
   console.error(e);
   return { error: "Unerwarteter Fehler" };
@@ -167,10 +168,15 @@ export async function createLocationAction(_: FormState, f: FormData): Promise<F
   }
 }
 
-export async function deleteLocationAction(f: FormData) {
-  const user = await requireUser();
-  await inCompany(user.id, str(f, "companyId"), (c) => deleteLocation(c, str(f, "companyId"), str(f, "id"))).catch(console.error);
-  refresh();
+export async function deleteLocationAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await inCompany(user.id, str(f, "companyId"), (c) => deleteLocation(c, str(f, "companyId"), str(f, "id")));
+    refresh();
+    return { ok: "Standort gelöscht." };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function createTemplateAction(_: FormState, f: FormData): Promise<FormState> {
@@ -188,10 +194,15 @@ export async function createTemplateAction(_: FormState, f: FormData): Promise<F
   }
 }
 
-export async function deleteTemplateAction(f: FormData) {
-  const user = await requireUser();
-  await inCompany(user.id, str(f, "companyId"), (c) => deleteTemplate(c, str(f, "companyId"), str(f, "id"))).catch(console.error);
-  refresh();
+export async function deleteTemplateAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await inCompany(user.id, str(f, "companyId"), (c) => deleteTemplate(c, str(f, "companyId"), str(f, "id")));
+    refresh();
+    return { ok: "Vorlage gelöscht." };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function createRuleAction(_: FormState, f: FormData): Promise<FormState> {
@@ -211,10 +222,15 @@ export async function createRuleAction(_: FormState, f: FormData): Promise<FormS
   }
 }
 
-export async function deleteRuleAction(f: FormData) {
-  const user = await requireUser();
-  await inCompany(user.id, str(f, "companyId"), (c) => deleteRule(c, user.id, str(f, "companyId"), str(f, "id"))).catch(console.error);
-  refresh();
+export async function deleteRuleAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await inCompany(user.id, str(f, "companyId"), (c) => deleteRule(c, user.id, str(f, "companyId"), str(f, "id")));
+    refresh();
+    return { ok: "Regel gelöscht." };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function createPatternAction(_: FormState, f: FormData): Promise<FormState> {
@@ -230,10 +246,15 @@ export async function createPatternAction(_: FormState, f: FormData): Promise<Fo
   }
 }
 
-export async function deletePatternAction(f: FormData) {
-  const user = await requireUser();
-  await inCompany(user.id, str(f, "companyId"), (c) => deletePattern(c, str(f, "companyId"), str(f, "id"))).catch(console.error);
-  refresh();
+export async function deletePatternAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await inCompany(user.id, str(f, "companyId"), (c) => deletePattern(c, str(f, "companyId"), str(f, "id")));
+    refresh();
+    return { ok: "Schichtmodell gelöscht." };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function applyPatternAction(_: FormState, f: FormData): Promise<FormState> {
@@ -265,10 +286,15 @@ export async function createClosureAction(_: FormState, f: FormData): Promise<Fo
   }
 }
 
-export async function deleteClosureAction(f: FormData) {
-  const user = await requireUser();
-  await inCompany(user.id, str(f, "companyId"), (c) => deleteClosure(c, user.id, str(f, "companyId"), str(f, "id"))).catch(console.error);
-  refresh();
+export async function deleteClosureAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await inCompany(user.id, str(f, "companyId"), (c) => deleteClosure(c, user.id, str(f, "companyId"), str(f, "id")));
+    refresh();
+    return { ok: "Gelöscht." };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function offerSwapAction(_: FormState, f: FormData): Promise<FormState> {

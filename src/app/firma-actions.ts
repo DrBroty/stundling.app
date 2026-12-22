@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { inCompany } from "@/lib/access";
@@ -13,6 +13,7 @@ import type { FormState } from "./actions";
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 function fail(e: unknown): { error: string } {
+  unstable_rethrow(e); // Weiterleitung (z. B. zur Anmeldung) nicht verschlucken
   if (e instanceof AppError) return { error: e.message };
   console.error(e);
   return { error: "Unerwarteter Fehler" };

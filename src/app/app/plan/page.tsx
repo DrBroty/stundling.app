@@ -61,7 +61,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       ? {
           rules: await listRules(c, current.companyId),
           info: await listStaffInfo(c, current.companyId),
-          shifts: ort ? await listShifts(c, current.companyId, monday, 7, null) : shifts,
+          shifts: await listShifts(c, current.companyId, addDays(monday, -1), 8, null), // ab Sonntag: Nachtschicht in den Montag
           away: await teamAbsences(c, current.companyId, monday, addDays(monday, 6)),
           closures: await listClosures(c, current.companyId, addDays(monday, -7), addDays(monday, 120)),
         }
@@ -266,11 +266,11 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                 {templates.map((t) => (
                   <li key={t.id} className="row between">
                     <span>{t.name} <span className="muted">{t.start}–{t.end}, Pause {t.breakMinutes} min</span></span>
-                    <form action={deleteTemplateAction}>
+                    <ActionForm action={deleteTemplateAction} submit="">
                       <input type="hidden" name="companyId" value={current.companyId} />
                       <input type="hidden" name="id" value={t.id} />
                       <button className="small danger">Löschen</button>
-                    </form>
+                    </ActionForm>
                   </li>
                 ))}
                 {templates.length === 0 && <li className="muted">Noch keine Vorlage.</li>}
@@ -309,11 +309,11 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                 {modelle.map((m) => (
                   <li key={m.id} className="row between">
                     <span>{m.name} <span className="muted">{m.length} Tage: {patternLabel(m, tplName)}</span></span>
-                    <form action={deletePatternAction}>
+                    <ActionForm action={deletePatternAction} submit="">
                       <input type="hidden" name="companyId" value={current.companyId} />
                       <input type="hidden" name="id" value={m.id} />
                       <button className="small danger">Löschen</button>
-                    </form>
+                    </ActionForm>
                   </li>
                 ))}
                 {modelle.length === 0 && <li className="muted">Noch kein Schichtmodell.</li>}
@@ -422,15 +422,15 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             )}
             <section className="card" style={{ marginTop: "1rem" }}>
               <h2>Schließ- und Teamtage</h2>
-              <p className="muted">An diesen Tagen gilt keine Mindestbesetzung. „zu“ in der Tabelle oben.</p>
+              <p className="muted">An diesen Tagen gilt keine Mindestbesetzung. „zu“ in der Tabelle oben. Ein Tag für nur einen Standort betrifft nur Regeln dieses Standorts.</p>
               <ul className="list">
                 {closures.map((x) => (
                   <li key={x.id} className="row between">
                     <span>{x.name} <span className="muted">{KIND_LABEL[x.kind]}, {fmtDay(x.from)}{x.to !== x.from && ` – ${fmtDay(x.to)}`}{x.locationId ? `, ${locations.find((l) => l.id === x.locationId)?.name ?? ""}` : ""}</span></span>
-                    <form action={deleteClosureAction}>
+                    <ActionForm action={deleteClosureAction} submit="">
                       <input type="hidden" name="companyId" value={current.companyId} /><input type="hidden" name="id" value={x.id} />
                       <button className="small danger">Löschen</button>
-                    </form>
+                    </ActionForm>
                   </li>
                 ))}
                 {closures.length === 0 && <li className="muted">Noch keine eingetragen.</li>}
@@ -461,10 +461,10 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                   {rules.map((r) => (
                     <li key={r.id} className="row between">
                       <span>{r.name} <span className="muted">{r.children} Kinder, {requiredStaff(r.children, r.ratio)} Kräfte nötig{r.minQualified > 0 ? `, davon ${r.minQualified} Fachkraft` : ""}</span></span>
-                      <form action={deleteRuleAction}>
+                      <ActionForm action={deleteRuleAction} submit="">
                         <input type="hidden" name="companyId" value={current.companyId} /><input type="hidden" name="id" value={r.id} />
                         <button className="small danger">Löschen</button>
-                      </form>
+                      </ActionForm>
                     </li>
                   ))}
                   {rules.length === 0 && <li className="muted">Noch keine Regel.</li>}
@@ -515,11 +515,11 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                 {locations.map((l) => (
                   <li key={l.id} className="row between">
                     <span>{l.name}</span>
-                    <form action={deleteLocationAction}>
+                    <ActionForm action={deleteLocationAction} submit="">
                       <input type="hidden" name="companyId" value={current.companyId} />
                       <input type="hidden" name="id" value={l.id} />
                       <button className="small danger">Löschen</button>
-                    </form>
+                    </ActionForm>
                   </li>
                 ))}
                 {locations.length === 0 && <li className="muted">Noch kein Standort. Ohne Standort gilt der Plan für die ganze Firma.</li>}

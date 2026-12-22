@@ -226,6 +226,17 @@ export async function listEntries(c: Db, companyId: string, userId: string, from
   return r.rows.map(mapEntry);
 }
 
+/** Alle Einträge der Firma, die in den Zeitraum hineinreichen: auch laufende von gestern. */
+export async function listEntriesDuring(c: Db, companyId: string, from: Date, to: Date): Promise<Entry[]> {
+  const r = await c.query(
+    `select ${COLS} from work_entries
+     where company_id = $1 and deleted_at is null and started_at < $3 and (ended_at is null or ended_at > $2)
+     order by started_at`,
+    [companyId, from, to],
+  );
+  return r.rows.map(mapEntry);
+}
+
 export async function getEntry(c: Db, id: string): Promise<Entry | null> {
   if (!z.uuid().safeParse(id).success) return null;
   const r = await c.query(`select ${COLS} from work_entries where id = $1`, [id]);
@@ -503,21 +514,21 @@ export async function monthBasis(c: Db, companyId: string, userId: string, month
   };
 }
 
-export type AuditLogRow = AuditRow & { entryId: string; userName: string };
+export type AuditLogRow = AuditRow & { entryId: string; userId: string; userName: string };
 
 /** Änderungsprotokoll einer Firma für einen Monat (nach Zeitpunkt der Änderung). Nur für Leitung/Inhaber sinnvoll (RLS). */
 export async function listCompanyAudit(c: Db, companyId: string, month: string): Promise<AuditLogRow[]> {
   const range = monthRange(month);
   if (!range) return [];
   const r = await c.query(
-    `select a.id, a.entry_id, a.action, a.reason, a.before, a.after, a.created_at, coalesce(ua.name, fa.name) as actor_name, coalesce(uu.name, fu.name) as user_name
+    `select a.id, a.entry_id, a.user_id, a.action, a.reason, a.before, a.after, a.created_at, coalesce(ua.name, fa.name) as actor_name, coalesce(uu.name, fu.name) as user_name
      from work_audit a left join users ua on ua.id = a.actor_id left join users uu on uu.id = a.user_id
      left join former_people($1) fa on fa.user_id = a.actor_id left join former_people($1) fu on fu.user_id = a.user_id
      where a.company_id = $1 and a.created_at >= $2 and a.created_at < $3 order by a.seq desc`,
     [companyId, zonedToUtc(range.first, "00:00"), zonedToUtc(addDays(range.last, 1), "00:00")],
   );
   return r.rows.map((x) => ({
-    id: x.id, entryId: x.entry_id, action: x.action, reason: x.reason, actorName: x.actor_name, userName: x.user_name ?? "–",
+    id: x.id, entryId: x.entry_id, userId: x.user_id, action: x.action, reason: x.reason, actorName: x.actor_name, userName: x.user_name ?? "–",
     before: x.before, after: x.after, createdAt: x.created_at,
   }));
 }

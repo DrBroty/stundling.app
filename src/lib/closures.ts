@@ -50,7 +50,10 @@ export async function deleteClosure(db: Db, actorId: string, companyId: string, 
   await db.query("delete from closure_days where id=$1 and company_id=$2", [id, companyId]);
 }
 
-/** Name des Schließ-/Teamtags, der an diesem Tag für den Standort gilt (sonst null). */
+/**
+ * Schließ-/Teamtag, der an diesem Tag für den Standort gilt (sonst null).
+ * Ohne Standort (firmenweit) zählt nur, was für die ganze Firma gilt: Ist ein Standort zu, arbeiten die anderen weiter.
+ */
 export function closedBy(closures: Closure[], locationId: string | null, day: string): Closure | null {
-  return closures.find((c) => c.from <= day && day <= c.to && (c.locationId === null || locationId === null || c.locationId === locationId)) ?? null;
+  return closures.find((c) => c.from <= day && day <= c.to && (c.locationId === null || c.locationId === locationId)) ?? null;
 }

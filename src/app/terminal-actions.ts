@@ -2,7 +2,7 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { asUser, getPool } from "@/lib/db";
 import { currentUser, requireUser } from "@/lib/session";
 import { inCompany } from "@/lib/access";
@@ -18,6 +18,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const base = () => urls().terminal;
 
 function fail(e: unknown): { error: string } {
+  unstable_rethrow(e); // Weiterleitung (z. B. zur Anmeldung) nicht verschlucken
   if (e instanceof AppError) return { error: e.message };
   console.error(e);
   return { error: "Unerwarteter Fehler" };
@@ -48,16 +49,26 @@ export async function newPairingAction(_: FormState, f: FormData): Promise<FormS
   }
 }
 
-export async function revokeTerminalAction(f: FormData) {
-  const user = await requireUser();
-  await asUser(getPool(), user.id, (c) => revokeTerminal(c, user.id, str(f, "companyId"), str(f, "id"))).catch(console.error);
-  refresh();
+export async function revokeTerminalAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await asUser(getPool(), user.id, (c) => revokeTerminal(c, user.id, str(f, "companyId"), str(f, "id")));
+    refresh();
+    return { ok: "Terminal gesperrt." };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
-export async function deleteTerminalAction(f: FormData) {
-  const user = await requireUser();
-  await asUser(getPool(), user.id, (c) => deleteTerminal(c, user.id, str(f, "companyId"), str(f, "id"))).catch(console.error);
-  refresh();
+export async function deleteTerminalAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await asUser(getPool(), user.id, (c) => deleteTerminal(c, user.id, str(f, "companyId"), str(f, "id")));
+    refresh();
+    return { ok: "Terminal gelöscht." };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 /** Tablet: Koppel-Link bestätigen. Setzt den Geräteschlüssel. */

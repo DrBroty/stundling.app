@@ -190,21 +190,21 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
                   <span>{m.name}<br /><span className="muted">{m.email}</span></span>
                   <span className="row">
                     {canChangeRole(current.role) ? (
-                      <form action={changeRoleAction} className="row">
+                      <ActionForm action={changeRoleAction} submit="" className="row">
                         <input type="hidden" name="companyId" value={current.companyId} />
                         <input type="hidden" name="userId" value={m.userId} />
                         <select name="role" defaultValue={m.role} aria-label={`Rolle von ${m.name}`}>
                           {(["owner", "manager", "employee"] as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                         </select>
                         <button className="small">Ändern</button>
-                      </form>
+                      </ActionForm>
                     ) : <span className="badge">{ROLE_LABEL[m.role]}</span>}
                     {m.userId !== user.id && canRemove(current.role, m.role) && (
-                      <form action={removeMemberAction}>
+                      <ActionForm action={removeMemberAction} submit="">
                         <input type="hidden" name="companyId" value={current.companyId} />
                         <input type="hidden" name="userId" value={m.userId} />
                         <button className="small danger">Entfernen</button>
-                      </form>
+                      </ActionForm>
                     )}
                   </span>
                 </li>
@@ -226,7 +226,7 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
                 {canInvite(current.role, "manager") && <option value="manager">{ROLE_LABEL.manager}</option>}
               </select>
             </ActionForm>
-            <p className="muted">E-Mail-Versand folgt. Bis dahin den Link selbst weitergeben (7 Tage gültig).</p>
+            <p className="muted">Die Einladung geht per E-Mail raus. Den Link können Sie auch selbst weitergeben (7 Tage gültig).</p>
             {invites.length > 0 && (
               <>
                 <h2 style={{ marginTop: "1rem" }}>Offene Einladungen</h2>
@@ -234,11 +234,11 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
                   {invites.map((i) => (
                     <li key={i.id} className="row between">
                       <span>{i.email} <span className="badge">{ROLE_LABEL[i.role]}</span></span>
-                      <form action={revokeInviteAction}>
+                      <ActionForm action={revokeInviteAction} submit="">
                         <input type="hidden" name="companyId" value={current.companyId} />
                         <input type="hidden" name="id" value={i.id} />
                         <button className="small danger">Zurückziehen</button>
-                      </form>
+                      </ActionForm>
                     </li>
                   ))}
                 </ul>
@@ -282,15 +282,15 @@ export default async function Firma({ searchParams }: { searchParams: Promise<{ 
                       <span className="muted hint">{t.revoked ? "Gesperrt" : t.pairing ? "Wartet auf Kopplung" : t.lastSeenAt ? `Zuletzt aktiv ${t.lastSeenAt.toLocaleString("de-DE", { timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "short" })}` : "Noch nie aktiv"}</span></span>
                     <span className="row">
                       {!t.revoked && (
-                        <form action={revokeTerminalAction}>
+                        <ActionForm action={revokeTerminalAction} submit="">
                           <input type="hidden" name="companyId" value={company.id} /><input type="hidden" name="id" value={t.id} />
                           <button className="small">Sperren</button>
-                        </form>
+                        </ActionForm>
                       )}
-                      <form action={deleteTerminalAction}>
+                      <ActionForm action={deleteTerminalAction} submit="">
                         <input type="hidden" name="companyId" value={company.id} /><input type="hidden" name="id" value={t.id} />
                         <button className="small danger">Löschen</button>
-                      </form>
+                      </ActionForm>
                     </span>
                   </div>
                   {!t.revoked && (

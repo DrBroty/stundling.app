@@ -1,4 +1,4 @@
-import { addDays, weekday, zonedToUtc } from "./time";
+import { addDays, fmtTime, weekday, zonedToUtc } from "./time";
 
 /** Mindestbesetzung (Betreuungsschlüssel): „children“ Kinder, „ratio“ Kinder je Kraft, davon mindestens „minQualified“ Fachkräfte. */
 export type Rule = {
@@ -12,13 +12,9 @@ export const requiredStaff = (children: number, ratio: number) => (children <= 0
 export type Gap = { from: string; to: string; have: number; need: number; qualHave: number; qualNeed: number };
 export type Coverage = { applies: boolean; need: number; gaps: Gap[]; ok: boolean; /** Schließ-/Teamtag: keine Mindestbesetzung */ closedBy?: string };
 
-const SLOT = 30;
-const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-
 /**
- * Prüft für einen Tag in 30-Minuten-Schritten, ob genug Personen eingeplant sind.
- * Eine Person zählt, wenn ihre Schicht den ganzen Schritt abdeckt. Offene Schichten (ohne Person) und
+ * Prüft für einen Tag minutengenau, ob genug Personen eingeplant sind: Die Zeit der Regel wird an jedem
+ * Beginn und Ende einer Schicht geteilt. `shifts` muss auch Nachtschichten vom Vortag enthalten. Offene Schichten (ohne Person) und
  * Personen mit Abwesenheit zählen nicht. Pausen werden nicht abgezogen.
  */
 export function coverage(rule: Rule, day: string, shifts: StaffShift[], ctx: { qualified: Set<string>; absent: Set<string>; closed?: (locationId: string | null, day: string) => string | null }): Coverage {
@@ -27,18 +23,15 @@ export function coverage(rule: Rule, day: string, shifts: StaffShift[], ctx: { q
   if (shut) return { applies: false, need, gaps: [], ok: true, closedBy: shut };
   if (!rule.weekdays.includes(weekday(day))) return { applies: false, need, gaps: [], ok: true };
   const slots: Gap[] = [];
-  for (let m = toMin(rule.from); m < toMin(rule.to); m += SLOT) {
-    const a = zonedToUtc(day, hhmm(m))!;
-    const end = m + SLOT >= 24 * 60 ? zonedToUtc(addDays(day, 1), "00:00")! : zonedToUtc(day, hhmm(m + SLOT))!;
-    const here = new Set<string>();
-    for (const s of shifts) {
-      if (!s.userId || ctx.absent.has(s.userId)) continue;
-      if (rule.locationId && s.locationId !== rule.locationId) continue;
-      if (s.start <= a && s.end >= end) here.add(s.userId);
-    }
+  const from = zonedToUtc(day, rule.from)!, to = rule.to === "24:00" ? zonedToUtc(addDays(day, 1), "00:00")! : zonedToUtc(day, rule.to)!;
+  const staff = shifts.filter((s) => s.userId && !ctx.absent.has(s.userId) && (!rule.locationId || s.locationId === rule.locationId) && s.start < to && s.end > from);
+  const cuts = [...new Set([from, to, ...staff.flatMap((s) => [s.start, s.end])].map((d) => d.getTime()))].filter((t) => t >= from.getTime() && t <= to.getTime()).sort((a, b) => a - b);
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const a = cuts[i], b = cuts[i + 1];
+    const here = new Set(staff.filter((s) => s.start.getTime() <= a && s.end.getTime() >= b).map((s) => s.userId!));
     const qualHave = [...here].filter((u) => ctx.qualified.has(u)).length;
     if (here.size < need || qualHave < rule.minQualified) {
-      slots.push({ from: hhmm(m), to: hhmm(Math.min(m + SLOT, 24 * 60)), have: here.size, need, qualHave, qualNeed: rule.minQualified });
+      slots.push({ from: fmtTime(new Date(a)), to: b === to.getTime() ? rule.to : fmtTime(new Date(b)), have: here.size, need, qualHave, qualNeed: rule.minQualified });
     }
   }
   // gleiche Lücken am Stück zusammenfassen
