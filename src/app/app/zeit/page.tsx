@@ -3,7 +3,7 @@ import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { canSeeMembers, ROLE_LABEL } from "@/lib/roles";
 import { getMemberships, listMembers } from "@/lib/service";
-import { getRunning, listEntries } from "@/lib/worktime";
+import { getRunning, listEntries, runState } from "@/lib/worktime";
 import { netSeconds } from "@/lib/calc";
 import { addDays, fmtMinutes, fmtTime, localDay, zonedToUtc } from "@/lib/time";
 import { ActionForm } from "@/components/ActionForm";
@@ -59,10 +59,8 @@ export default async function ZeitPage({ searchParams }: { searchParams: Promise
             companyId={current.companyId}
             companyName={current.companyName}
             todayLabel={total > 0 ? `Heute bisher ${fmtMinutes(total)} gearbeitet.` : undefined}
-            server={running ? {
-              id: running.id, companyId: running.companyId, startedAt: running.startedAt.toISOString(),
-              breakStartedAt: running.breakStartedAt?.toISOString() ?? null, breakSeconds: running.breakSeconds,
-            } : null}
+            server={runState(running)}
+            serverAt={now.toISOString()}
           />
         </div>
 

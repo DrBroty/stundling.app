@@ -3,7 +3,7 @@ import { asUser, getPool } from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { rateLimited } from "@/lib/ratelimit";
 import { AppError } from "@/lib/service";
-import { applyStampEvent, getLastSync, touchSync } from "@/lib/worktime";
+import { applyStampEvent, getLastSync, getRunning, runState, touchSync } from "@/lib/worktime";
 
 export const dynamic = "force-dynamic";
 const MAX_EVENTS = 200;
@@ -15,7 +15,7 @@ const MAX_EVENTS = 200;
  */
 export async function POST(req: Request) {
   const origin = req.headers.get("origin");
-  if (origin && new URL(origin).host !== req.headers.get("host")) {
+  if (origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.get("host"))) {
     return NextResponse.json({ error: "Fremder Ursprung" }, { status: 403 });
   }
   const user = await currentUser();
@@ -32,9 +32,11 @@ export async function POST(req: Request) {
   if (!Array.isArray(events) || events.length > MAX_EVENTS) {
     return NextResponse.json({ error: "Ungültige Anfrage" }, { status: 400 });
   }
+  const dev = (body as { deviceId?: unknown }).deviceId ?? (events[0] as { deviceId?: unknown } | undefined)?.deviceId;
+  const deviceId = typeof dev === "string" && dev.length > 0 && dev.length <= 64 && dev !== "unbekannt" ? dev : null;
   const results: { status: "ok" | "ignored" | "error"; reason?: string }[] = [];
   // Letzter Serverkontakt vor diesem Stapel: Offline-Zeiten dürfen nicht davor liegen.
-  const lastSync = await asUser(getPool(), user.id, (c) => getLastSync(c, user.id));
+  const lastSync = await asUser(getPool(), user.id, (c) => getLastSync(c, user.id, deviceId));
   const now = new Date();
   for (const ev of events) {
     try {
@@ -47,6 +49,11 @@ export async function POST(req: Request) {
       }
     }
   }
-  await asUser(getPool(), user.id, (c) => touchSync(c, user.id, now));
-  return NextResponse.json({ results, serverTime: now.toISOString() });
+  // Was laut Server gerade läuft: Das Gerät zeigt damit den echten Stand, auch wenn die Seite aus dem Speicher kam.
+  const { running, serverTime } = await asUser(getPool(), user.id, async (c) => {
+    await touchSync(c, user.id, now, deviceId);
+    const readAt = new Date();
+    return { running: runState(await getRunning(c, user.id)), serverTime: readAt.toISOString() };
+  });
+  return NextResponse.json({ results, serverTime, running });
 }

@@ -84,6 +84,9 @@ export async function pinLogin(db: Db, deviceToken: string, pin: string): Promis
   return { result: "ok", userId: x.user_id, companyId: x.company_id, terminalId: x.terminal_id, userName: x.user_name };
 }
 
+/** So lange zählt eine zweite PIN-Eingabe derselben Person als versehentlich */
+const DOUBLE_TAP_SECONDS = 5;
+
 export type PinStamp = { userName: string; action: "start" | "stop"; at: Date };
 
 /**
@@ -98,7 +101,15 @@ export async function stampByPin(pool: Pool, deviceToken: string, pin: string, n
     throw new AppError("wrong", "PIN falsch");
   }
   const action = await asUser(pool, l.userId, async (c) => {
+    await c.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [`stempel:${l.userId}`]);
     const running = await getRunning(c, l.userId);
+    // Doppelt getippt oder doppelt gesendet: nicht sofort wieder ausstempeln, sondern die erste Buchung bestätigen
+    const last = await c.query(
+      `select ended_at from work_entries where user_id = $1 and company_id = $2 and deleted_at is null
+         and greatest(started_at, ended_at) > $3::timestamptz - interval '${DOUBLE_TAP_SECONDS} seconds' order by started_at desc limit 1`,
+      [l.userId, l.companyId, now.toISOString()],
+    );
+    if (last.rows[0]) return last.rows[0].ended_at ? ("stop" as const) : ("start" as const);
     if (running && running.companyId !== l.companyId) throw new AppError("invalid", "Sie sind gerade in einer anderen Firma eingestempelt");
     const deviceId = `terminal:${l.terminalId.slice(0, 8)}`;
     const res = await applyStampEvent(

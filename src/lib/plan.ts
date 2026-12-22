@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { AppError } from "./service";
-import { addDays, daysBetween, fmtTime, localDay, weekday, zonedToUtc } from "./time";
+import { addDays, daysBetween, fmtTime, localDay, weekday, zonedSpan, zonedToUtc } from "./time";
 
 type Db = Pool | PoolClient;
 
@@ -58,10 +58,9 @@ const inputSchema = z.object({
 });
 
 export function times(day: string, start: string, end: string, breakMinutes: number) {
-  const s = zonedToUtc(day, start);
-  let e = zonedToUtc(day, end);
-  if (!s || !e) throw new AppError("invalid", "Datum oder Uhrzeit ungültig");
-  if (e <= s) e = new Date(e.getTime() + 86400_000); // Nachtschicht
+  const span = zonedSpan(day, start, end);
+  if (!span) throw new AppError("invalid", "Datum oder Uhrzeit ungültig");
+  const { s, e } = span;
   if (breakMinutes * 60_000 >= e.getTime() - s.getTime()) throw new AppError("invalid", "Die Pause ist länger als die Schicht");
   return { s, e };
 }
@@ -208,7 +207,8 @@ export async function copyWeek(
     for (const sh of src) {
       const day = addDays(target, daysBetween(fromMonday, localDay(sh.startsAt)));
       const s = zonedToUtc(day, fmtTime(sh.startsAt))!;
-      const e = new Date(s.getTime() + (sh.endsAt.getTime() - sh.startsAt.getTime()));
+      // Ende in Wandzeit übernehmen, sonst verschiebt die Zeitumstellung Nachtschichten um eine Stunde
+      const e = zonedToUtc(addDays(day, daysBetween(localDay(sh.startsAt), localDay(sh.endsAt))), fmtTime(sh.endsAt))!;
       const ins = (userId: string | null) =>
         c.query(
           `insert into shifts(company_id, location_id, user_id, starts_at, ends_at, break_minutes, title, note, created_by)

@@ -5,7 +5,7 @@ import { canSeeMembers } from "@/lib/roles";
 import { getMemberships } from "@/lib/service";
 import { listMyUpcoming, type Shift } from "@/lib/plan";
 import { listAbsences } from "@/lib/absence";
-import { getRunning, listEntries, loadMonth } from "@/lib/worktime";
+import { getRunning, listEntries, loadMonth, runState } from "@/lib/worktime";
 import { netSeconds } from "@/lib/calc";
 import { addDays, fmtMinutes, fmtTime, localDay, WEEKDAY_SHORT, weekday, zonedToUtc } from "@/lib/time";
 import { Stempeluhr } from "@/components/Stempeluhr";
@@ -19,6 +19,7 @@ const dayFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digi
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ firma?: string }> }) {
   const user = await requireUser();
   const { firma } = await searchParams;
+  const serverAt = new Date().toISOString(); // vor dem Lesen: der gezeigte Stempel-Stand ist mindestens so neu
   const data = await asUser(getPool(), user.id, async (c) => {
     const memberships = await getMemberships(c, user.id);
     const current = memberships.find((m) => m.companyId === firma) ?? memberships[0];
@@ -83,10 +84,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               companyId={stampAt!.companyId}
               companyName={stampAt!.companyName}
               todayLabel={todayMin > 0 ? `Heute bisher ${fmtMinutes(todayMin)} gearbeitet.` : undefined}
-              server={running ? {
-                id: running.id, companyId: running.companyId, startedAt: running.startedAt.toISOString(),
-                breakStartedAt: running.breakStartedAt?.toISOString() ?? null, breakSeconds: running.breakSeconds,
-              } : null}
+              server={runState(running)}
+              serverAt={serverAt}
             />
 
             <section aria-labelledby="woche-h">

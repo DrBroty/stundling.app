@@ -20,6 +20,8 @@ Sicherheit: Code zufällig (192 Bit), nur als Hash gespeichert, einmal einlösba
 - PIN: sechs Ziffern, vom System zufällig vergeben, nur einmal sichtbar. Erzeugen: Leitung unter Mitarbeiter, oder die Person selbst unter Konto → Sicherheit. Eine neue PIN macht die alte ungültig.
 - Gespeichert wird nur ein HMAC (Schlüssel `PIN_KEY`, sonst `DATA_KEY`; Schlüsselwechsel macht alle PINs ungültig). Die App kann den Hash nicht lesen.
 - Schutz vor Raten: 5 Fehlversuche sperren das Terminal 15 Minuten für PINs (auch für richtige), zusätzlich Ratenbegrenzung. Der QR-Code geht weiter.
+- Doppelt getippt: Dieselbe Person kann innerhalb von 5 Sekunden nicht ein- und wieder ausstempeln, die erste Buchung wird bestätigt.
+- Uhrzeit und Ablauf der Codes richten sich nach dem Server, nicht nach der Tablet-Uhr.
 - Ehrlich: Eine PIN ist schwächer als der QR-Code mit Login (Zuschauen, Weitergeben). Die Zeit setzt trotzdem der Server, `device_id` = `terminal:<id>`.
 
 ## Eigene Adresse (0.0.16.0)
