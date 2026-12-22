@@ -33,7 +33,11 @@ export default async function EintragPage({ params }: { params: Promise<{ id: st
   });
   if (!data) notFound();
   const { entry, audit, who, lead, locked } = data;
-  const editable = !entry.deletedAt && !!entry.endedAt && !locked;
+  const open = !entry.deletedAt && !locked;
+  const editable = open && !!entry.endedAt;
+  // Vergessene Uhr: Leitung und Inhaber dürfen sie für andere beenden
+  const endable = open && !entry.endedAt && lead && entry.userId !== user.id;
+  const nowDate = new Date();
 
   return (
     <>
@@ -69,6 +73,20 @@ export default async function EintragPage({ params }: { params: Promise<{ id: st
         </section>
         </div>
         <div className="stack">
+        {endable && (
+          <section className="card">
+            <h2>Laufende Uhr beenden</h2>
+            <p className="muted">Bitte eintragen, wann {who} wirklich aufgehört hat. Die Änderung steht im Protokoll.</p>
+            <ActionForm action={correctEntryAction} submit="Uhr beenden">
+              <input type="hidden" name="entryId" value={entry.id} />
+              <ManualFields v={{
+                day: localDay(entry.startedAt), start: fmtTime(entry.startedAt), end: fmtTime(nowDate),
+                breakMinutes: Math.round(entry.breakSeconds / 60), note: entry.note,
+              }} />
+            </ActionForm>
+          </section>
+        )}
+
         {editable && (
           <section className="card">
             <h2>Korrigieren</h2>

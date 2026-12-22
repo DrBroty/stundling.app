@@ -46,6 +46,14 @@ export function zonedToUtc(day: string, time: string, tz = TZ): Date | null {
   return new Date(ms);
 }
 
+/** Beginn und Ende eines Zeitraums. Ende nicht nach dem Beginn = nächster Tag (Nachtschicht), gerechnet in Wandzeit (Zeitumstellung!). */
+export function zonedSpan(day: string, start: string, end: string): { s: Date; e: Date } | null {
+  const s = zonedToUtc(day, start);
+  if (!s || !zonedToUtc(day, end)) return null;
+  const e = zonedToUtc(end <= start ? addDays(day, 1) : day, end)!;
+  return { s, e };
+}
+
 export function addDays(day: string, n: number): string {
   const [y, m, d] = day.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);

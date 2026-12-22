@@ -16,6 +16,7 @@ Stand 0.0.9.4. Stundling ist auf Android, iPhone/iPad und Desktop installierbar.
 
 - Skripte, Schrift und Icons: zuerst aus dem Speicher. API und fremde Adressen nie.
 - `/app/zeit` (Stempeluhr) wird beim Besuch gemerkt, startet ohne Netz und bei langsamem Netz (> 3 s). Stempeln offline: Warteschlange im `localStorage`, wird bei Verbindung gesendet.
+- Die Stempeluhr merkt sich den zuletzt vom Server bestätigten Stand mit Serverzeit. Eine ältere Seite aus dem Speicher überschreibt ihn nicht. Sendungen brechen nach 10 s ab, danach zählt die Zeit des Drückens.
 - Alle anderen Seiten offline: `offline.html` (zeigt wartende Stempelungen).
 - Neue Version wartet, bis Nutzer „Jetzt aktualisieren“ tippt (kein Neuladen mitten im Stempeln). Prüfung stündlich und beim Zurückkehren in die App.
 - Abgemeldet-Seite leert den Seiten-Cache (gemeinsame Geräte).

@@ -15,5 +15,5 @@ export async function POST() {
   if (!r) return Response.json({ error: "Terminal nicht mehr gültig" }, { status: 401 });
   const url = `${(process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "")}/s/${r.code}`;
   const svg = await QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
-  return Response.json({ code: r.code, svg, expiresAt: r.expiresAt.toISOString() }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ code: r.code, svg, expiresAt: r.expiresAt.toISOString(), now: new Date().toISOString() }, { headers: { "Cache-Control": "no-store" } });
 }

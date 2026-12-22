@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import type { FormState } from "@/app/actions";
 import { HoldButton } from "./HoldButton";
 import { Icon } from "./Icon";
@@ -31,7 +31,22 @@ export function ActionForm({
   const [hidden, setHidden] = useState<FormState>(undefined);
   const toast = state?.ok && !auto && hidden !== state ? state.ok : null;
 
-  useEffect(() => { if (state?.ok) onSuccess?.(state.ok); }, [state]); // eslint-disable-line
+  useEffect(() => {
+    if (!state?.ok) return;
+    // Nach Erfolg leeren bzw. auf die gespeicherten Werte setzen. Beim Auto-Speichern nie: Man tippt vielleicht schon weiter.
+    if (!auto) ref.current?.reset();
+    onSuccess?.(state.ok);
+  }, [state]); // eslint-disable-line
+
+  /**
+   * Selbst abschicken statt über `action`: React setzt Formulare nach jeder Aktion zurück, auch bei Fehlern.
+   * Dann wären alle Eingaben weg. `action` bleibt für den Fall, dass das Skript noch nicht geladen ist.
+   */
+  function submitForm(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
+    startTransition(() => formAction(data));
+  }
 
   // Erfolg als kurze Meldung unten (4 s), außer bei Auto-Save (dort steht "Gespeichert" am Feld)
   useEffect(() => {
@@ -65,7 +80,7 @@ export function ActionForm({
   } : {};
 
   return (
-    <form ref={ref} action={formAction} className={className} {...autoProps}>
+    <form ref={ref} action={formAction} onSubmit={submitForm} className={className} {...autoProps}>
       {children}
       {auto ? (
         <p className={`autostate${state?.ok && !pending ? " is-saved" : ""}`} aria-live="polite">

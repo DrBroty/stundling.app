@@ -7,7 +7,7 @@ import { checkRules, surchargeMinutes, type Finding, type Seg, type Surcharge } 
 import { holidaysBetween } from "./holidays";
 import { assertUnlocked, getApproval, type Approval } from "./approval";
 import { hashEntries, listSignatures, type Signature } from "./signature";
-import { addDays, fmtDay, fmtTime, localDay, monthRange, zonedToUtc } from "./time";
+import { addDays, fmtDay, fmtTime, localDay, monthRange, zonedSpan, zonedToUtc } from "./time";
 import { overview, type MonthOverview, type Settings } from "./calc";
 
 type Db = Pool | PoolClient;
@@ -90,12 +90,26 @@ export function resolveStampTime(ev: StampEvent, now: Date, lastSyncAt: Date | n
   return { at: claimed.getTime() > now.getTime() ? now : claimed, offline: true, flag: !!ev.clockBack };
 }
 
-export async function getLastSync(c: Db, userId: string): Promise<Date | null> {
+/**
+ * Letzter Serverkontakt dieses Geräts. Ist das Gerät noch unbekannt, gilt der letzte Kontakt der Person (strenger).
+ * Je Gerät, weil sonst ein offline gestempeltes Handy leer ausgeht, sobald die Person am PC online war.
+ */
+export async function getLastSync(c: Db, userId: string, deviceId?: string | null): Promise<Date | null> {
+  if (deviceId) {
+    const d = await c.query("select last_sync_at from stamp_sync_devices where user_id = $1 and device_id = $2", [userId, deviceId]);
+    if (d.rows[0]) return d.rows[0].last_sync_at;
+  }
   const r = await c.query("select last_sync_at from stamp_sync where user_id = $1", [userId]);
   return r.rows[0]?.last_sync_at ?? null;
 }
 
-export async function touchSync(c: Db, userId: string, now = new Date()) {
+export async function touchSync(c: Db, userId: string, now = new Date(), deviceId?: string | null) {
+  if (deviceId)
+    await c.query(
+      `insert into stamp_sync_devices(user_id, device_id, last_sync_at) values ($1, $2, $3)
+       on conflict (user_id, device_id) do update set last_sync_at = greatest(stamp_sync_devices.last_sync_at, excluded.last_sync_at)`,
+      [userId, deviceId, now],
+    );
   await c.query(
     `insert into stamp_sync(user_id, last_sync_at) values ($1, $2)
      on conflict (user_id) do update set last_sync_at = greatest(stamp_sync.last_sync_at, excluded.last_sync_at)`,
@@ -193,6 +207,13 @@ export async function getRunning(c: Db, userId: string): Promise<Entry | null> {
   return r.rows[0] ? mapEntry(r.rows[0]) : null;
 }
 
+/** Laufender Eintrag in der Form, die die Stempeluhr im Browser nutzt. */
+export type RunState = { id: string; companyId: string; startedAt: string; breakStartedAt: string | null; breakSeconds: number };
+export const runState = (e: Entry | null): RunState | null => e && {
+  id: e.id, companyId: e.companyId, startedAt: e.startedAt.toISOString(),
+  breakStartedAt: e.breakStartedAt?.toISOString() ?? null, breakSeconds: e.breakSeconds,
+};
+
 export async function listEntries(c: Db, companyId: string, userId: string, from: Date, to: Date): Promise<Entry[]> {
   const r = await c.query(
     `select ${COLS} from work_entries
@@ -272,11 +293,9 @@ function parseManual(i: ManualInput, now: Date) {
   if (!reason.success) throw new AppError("invalid", reason.error.issues[0].message);
   const note = noteSchema.safeParse(i.note);
   if (!note.success) throw new AppError("invalid", note.error.issues[0].message);
-  const start = zonedToUtc(i.day, i.start);
-  let end = zonedToUtc(i.day, i.end);
-  if (!start || !end) throw new AppError("invalid", "Datum oder Uhrzeit ungültig");
-  // Ende vor Beginn = Nachtschicht über Mitternacht
-  if (end <= start) end = new Date(end.getTime() + 86400_000);
+  const span = zonedSpan(i.day, i.start, i.end); // Ende vor Beginn = Nachtschicht über Mitternacht
+  if (!span) throw new AppError("invalid", "Datum oder Uhrzeit ungültig");
+  const { s: start, e: end } = span;
   if (end.getTime() - start.getTime() > MAX_ENTRY_MS) throw new AppError("invalid", "Ein Eintrag darf höchstens 24 Stunden dauern");
   if (end.getTime() > now.getTime() + MAX_FUTURE_MS) throw new AppError("invalid", "Das Ende liegt in der Zukunft");
   if (!Number.isInteger(i.breakMinutes) || i.breakMinutes < 0) throw new AppError("invalid", "Pause ungültig");
@@ -340,18 +359,26 @@ async function loadEditable(c: Db, id: string): Promise<Entry> {
   const e = await getEntry(c, id);
   if (!e) throw new AppError("notfound", "Eintrag nicht gefunden");
   if (e.deletedAt) throw new AppError("invalid", "Dieser Eintrag ist storniert");
-  if (!e.endedAt) throw new AppError("invalid", "Der Eintrag läuft noch. Bitte zuerst das Stempeln beenden.");
   return e;
+}
+
+/** Laufende Einträge beendet die Person selbst. Nur Inhaber und Leitung dürfen eine vergessene Uhr für andere beenden. */
+async function assertMayEnd(c: Db, actorId: string, e: Entry) {
+  if (e.endedAt) return;
+  const role = (await c.query("select app_role_in($1) as r", [e.companyId])).rows[0].r;
+  if (e.userId === actorId || (role !== "owner" && role !== "manager"))
+    throw new AppError("invalid", "Der Eintrag läuft noch. Bitte zuerst das Stempeln beenden.");
 }
 
 export async function correctEntry(c: PoolClient, actorId: string, entryId: string, input: ManualInput, now = new Date()) {
   const before = await loadEditable(c, entryId);
+  await assertMayEnd(c, actorId, before);
   const p = parseManual(input, now);
   await assertUnlocked(c, before.companyId, before.userId, [before.startedAt, p.start]);
   await assertNoOverlap(c, before.userId, p.start, p.end, entryId);
   const r = await c.query(
-    `update work_entries set started_at=$2, ended_at=$3, break_seconds=$4, note=$5, updated_at=now()
-     where id=$1 and deleted_at is null and ended_at is not null`,
+    `update work_entries set started_at=$2, ended_at=$3, break_seconds=$4, break_started_at=null, note=$5, updated_at=now()
+     where id=$1 and deleted_at is null`,
     [entryId, p.start, p.end, p.breakSeconds, p.note],
   );
   if (!r.rowCount) throw new AppError("forbidden", "Keine Berechtigung");
@@ -363,6 +390,7 @@ export async function cancelEntry(c: PoolClient, actorId: string, entryId: strin
   const reason = reasonSchema.safeParse(reasonRaw);
   if (!reason.success) throw new AppError("invalid", reason.error.issues[0].message);
   const before = await loadEditable(c, entryId);
+  if (!before.endedAt) throw new AppError("invalid", "Der Eintrag läuft noch. Bitte zuerst das Stempeln beenden.");
   await assertUnlocked(c, before.companyId, before.userId, [before.startedAt]);
   const r = await c.query(
     "update work_entries set deleted_at = now(), updated_at = now() where id = $1 and deleted_at is null",

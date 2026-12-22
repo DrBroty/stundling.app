@@ -31,7 +31,9 @@ describe("PIN-Stempeln", () => {
     const a = await stampByPin(app, s.device, s.pin);
     expect(a).toMatchObject({ action: "start" });
     expect(await as(s.e.userId, (c) => getRunning(c, s.e.userId))).not.toBeNull();
-    const b = await stampByPin(app, s.device, s.pin);
+    // Sofort noch einmal (doppelt getippt): bleibt eingestempelt
+    expect((await Promise.all([1, 2].map(() => stampByPin(app, s.device, s.pin)))).map((x) => x.action)).toEqual(["start", "start"]);
+    const b = await stampByPin(app, s.device, s.pin, new Date(Date.now() + 60_000));
     expect(b.action).toBe("stop");
     const list = await as(s.e.userId, (c) => listEntries(c, s.o.companyId, s.e.userId, new Date(0), new Date(Date.now() + 86400000)));
     expect(list).toHaveLength(1);

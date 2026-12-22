@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { addMember, app, admin, closeDb, makeCompany, resetDb, setupDb } from "./helpers";
 import { asUser } from "../src/lib/db";
-import { applyStampEvent, getLastSync, resolveStampTime, touchSync, OFFLINE_MAX_MS, type StampEvent } from "../src/lib/worktime";
+import { applyStampEvent, correctEntry, getLastSync, resolveStampTime, touchSync, OFFLINE_MAX_MS, type StampEvent } from "../src/lib/worktime";
 import { AppError } from "../src/lib/service";
 
 const NOW = new Date("2026-12-14T12:00:00Z");
@@ -92,6 +92,31 @@ describe("Stempeln mit Herkunft der Zeit (mit RLS)", () => {
     await asUser(app, emp.userId, (c) => touchSync(c, emp.userId, new Date(at(-50 * MIN))));
     expect((await asUser(app, emp.userId, (c) => getLastSync(c, emp.userId)))?.toISOString()).toBe(at(-5 * MIN));
     expect(await asUser(app, o.userId, (c) => getLastSync(c, o.userId))).toBeNull();
+  });
+  it("Serverkontakt zählt je Gerät: PC online hindert das Handy nicht am Nachsenden", async () => {
+    const as = <T>(fn: Parameters<typeof asUser<T>>[2]) => asUser(app, emp.userId, fn);
+    await as((c) => touchSync(c, emp.userId, new Date(at(-120 * MIN)), "handy"));
+    await as((c) => touchSync(c, emp.userId, new Date(at(-10 * MIN)), "pc"));
+    const last = await as((c) => getLastSync(c, emp.userId, "handy"));
+    expect(last?.toISOString()).toBe(at(-120 * MIN));
+    expect(await send(emp.userId, { type: "start", entryId: id(), at: at(-60 * MIN), offline: true }, last)).toEqual({ status: "ok" });
+    // Unbekanntes Gerät: strenger Rückfall auf den letzten Kontakt der Person
+    expect((await as((c) => getLastSync(c, emp.userId, "neu")))?.toISOString()).toBe(at(-10 * MIN));
+    expect((await asUser(app, o.userId, (c) => c.query("select 1 from stamp_sync_devices"))).rowCount).toBe(0);
+  });
+  it("Leitung beendet eine vergessene Uhr, die Person selbst und Kollegen nicht", async () => {
+    const e = id();
+    await send(emp.userId, { type: "start", entryId: e, at: at(-300 * MIN), offline: true });
+    const input = { day: "2026-12-14", start: "08:00", end: "12:00", breakMinutes: 0, note: "", reason: "Uhr vergessen" };
+    const end = (who: string) => asUser(app, who, (c) => correctEntry(c, who, e, input, NOW)).then(() => "ok", (x) => (x as AppError).code);
+    const other = await addMember(o.userId, o.companyId, "employee");
+    expect(await end(emp.userId)).toBe("invalid");
+    expect(await end(other.userId)).toBe("notfound");
+    expect(await end(o.userId)).toBe("ok");
+    expect((await row(e)).ended_at.toISOString()).toBe("2026-12-14T11:00:00.000Z");
+    // Spätes Ausstempeln vom Gerät ändert daran nichts mehr
+    expect((await send(emp.userId, { type: "stop", entryId: e, at: at(0), offline: false })).status).toBe("ignored");
+    expect((await admin.query("select action, actor_id from work_audit where entry_id=$1", [e])).rows).toEqual([{ action: "korrektur", actor_id: o.userId }]);
   });
   it("fremder Serverkontakt ist nicht lesbar (RLS)", async () => {
     await asUser(app, emp.userId, (c) => touchSync(c, emp.userId, NOW));

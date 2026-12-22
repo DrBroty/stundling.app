@@ -11,7 +11,10 @@ type Ev = {
 };
 /** Merkt sich Serverzeit und Gerätezeit beim letzten Kontakt, um die Gerätezeit zu korrigieren und Zurückstellen zu erkennen. */
 type Clock = { offset: number; local: number };
-type Stored = { run: Run | null; queue: Ev[] };
+/** `at`: Serverzeit, zu der `run` zuletzt bestätigt wurde. Ältere Seiten (aus dem Speicher) überschreiben ihn nicht. */
+type Stored = { run: Run | null; queue: Ev[]; at?: string };
+/** Nach dieser Zeit gilt eine Sendung als gescheitert (WLAN ohne Internet hängt sonst minutenlang) */
+const SEND_TIMEOUT_MS = 10_000;
 
 const fmtClock = (sec: number) => {
   const s = Math.max(0, Math.floor(sec));
@@ -39,8 +42,10 @@ function reduce(run: Run | null, ev: Ev): Run | null {
   return null;
 }
 
-export function Stempeluhr({ userId, companyId, companyName, server, compact, todayLabel }: {
+export function Stempeluhr({ userId, companyId, companyName, server, serverAt, compact, todayLabel }: {
   userId: string; companyId: string; companyName: string; server: Run | null;
+  /** Serverzeit, zu der `server` gelesen wurde */
+  serverAt: string;
   /** Kleinere Fassung für die Übersicht */
   compact?: boolean;
   /** Text, wenn nicht eingestempelt (z. B. „Heute bisher 7:30 h“) */
@@ -49,15 +54,15 @@ export function Stempeluhr({ userId, companyId, companyName, server, compact, to
   const key = `stundling.stempel.${userId}`;
   const clockKey = `stundling.uhr.${userId}`;
   const router = useRouter();
-  const [state, setState] = useState<Stored>({ run: server, queue: [] });
+  const [state, setState] = useState<Stored>({ run: server, queue: [], at: serverAt });
   const [now, setNow] = useState(0);
   const [online, setOnline] = useState(true);
   const [msg, setMsg] = useState("");
   const syncing = useRef(false);
   const failed = useRef(false);
   const offsetRef = useRef(0);
-  const firstServer = useRef(server);
-  const stateRef = useRef<Stored>({ run: server, queue: [] });
+  const firstServer = useRef({ run: server, at: serverAt });
+  const stateRef = useRef<Stored>({ run: server, queue: [], at: serverAt });
 
   const save = useCallback((s: Stored) => {
     stateRef.current = s;
@@ -76,16 +81,34 @@ export function Stempeluhr({ userId, companyId, companyName, server, compact, to
     try { localStorage.setItem(clockKey, JSON.stringify(c)); } catch { /* voll oder gesperrt */ }
   }, [clockKey]);
 
-  /** Leerer Abgleich: hält den letzten Serverkontakt aktuell. */
+  /** Stand vom Server übernehmen, außer es warten noch Stempel oder es ist schon ein neuerer Stand bekannt. */
+  const adopt = useCallback((run: Run | null, at: string) => {
+    const cur = stateRef.current;
+    if (cur.queue.length || (cur.at && Date.parse(at) < Date.parse(cur.at))) return;
+    save({ run, queue: [], at });
+  }, [save]);
+
+  /** Sendung gescheitert: Ab jetzt zählt für alles Wartende die Zeit des Drückens, nicht die der späteren Übertragung. */
+  const markOffline = useCallback(() => {
+    failed.current = true;
+    const cur = stateRef.current;
+    if (cur.queue.some((e) => !e.offline)) save({ ...cur, queue: cur.queue.map((e) => ({ ...e, offline: true })) });
+  }, [save]);
+
+  /** Leerer Abgleich: hält den letzten Serverkontakt und den angezeigten Stand aktuell. */
   const heartbeat = useCallback(async () => {
     if (syncing.current || stateRef.current.queue.length || !navigator.onLine) return;
     try {
-      const res = await fetch("/api/zeit/sync", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ events: [] }) });
+      const res = await fetch("/api/zeit/sync", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ events: [], deviceId: deviceId() }), signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
       if (!res.ok) return;
-      const j = (await res.json()) as { serverTime?: string };
-      if (j.serverTime) { noteServer(j.serverTime); failed.current = false; }
+      const j = (await res.json()) as { serverTime?: string; running?: Run | null };
+      if (j.serverTime) {
+        noteServer(j.serverTime);
+        failed.current = false;
+        if (j.running !== undefined) adopt(j.running, j.serverTime);
+      }
     } catch { /* offline */ }
-  }, [noteServer]);
+  }, [noteServer, adopt]);
 
   const flush = useCallback(async () => {
     if (syncing.current || !stateRef.current.queue.length) return;
@@ -93,34 +116,41 @@ export function Stempeluhr({ userId, companyId, companyName, server, compact, to
     try {
       const sent = stateRef.current.queue;
       const res = await fetch("/api/zeit/sync", {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ events: sent }),
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ events: sent, deviceId: deviceId() }),
+        signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
       });
-      if (res.status === 401) { setMsg("Bitte neu anmelden, damit die Zeiten gesendet werden."); return; }
-      if (!res.ok) { failed.current = true; return; } // später erneut
-      const { results, serverTime } = (await res.json()) as { results: { status: string; reason?: string }[]; serverTime?: string };
+      if (res.status === 401) { markOffline(); setMsg("Bitte neu anmelden, damit die Zeiten gesendet werden."); return; }
+      if (!res.ok) { markOffline(); return; } // später erneut
+      const { results, serverTime, running } = (await res.json()) as {
+        results: { status: string; reason?: string }[]; serverTime?: string; running?: Run | null;
+      };
       if (serverTime) noteServer(serverTime);
       failed.current = false;
       const bad = results.find((r) => r.status !== "ok" && r.reason);
       if (bad) setMsg(bad.reason ?? "");
       const rest = stateRef.current.queue.slice(sent.length);
-      // Nach dem Neuladen (refresh) gilt der Serverzustand
-      save({ run: stateRef.current.run, queue: rest });
+      // Ab jetzt gilt, was der Server als laufend meldet (plus Stempel, die inzwischen dazukamen)
+      const run = running === undefined ? stateRef.current.run : rest.reduce(reduce, running);
+      save({ run, queue: rest, at: serverTime ?? stateRef.current.at });
       if (!rest.length) router.refresh();
     } catch {
-      failed.current = true; /* offline: bleibt in der Warteschlange */
+      markOffline(); /* bleibt in der Warteschlange */
     } finally {
       syncing.current = false;
     }
-  }, [router, save, noteServer]);
+  }, [router, save, noteServer, markOffline]);
 
   // Beim Start: gespeicherte Warteschlange übernehmen, sonst Serverzustand
   // Liest den Browser-Speicher (externes System) erst nach dem Laden, damit Server- und Browser-HTML gleich sind.
   useEffect(() => {
     let stored: Stored | null = null;
     try { stored = JSON.parse(localStorage.getItem(key) ?? "null"); } catch { /* ignorieren */ }
+    // Gespeicherte Stempel wurden nie bestätigt: Es zählt die Zeit des Drückens.
     // oxlint-disable-next-line react/set-state-in-effect
-    if (stored?.queue?.length) save(stored);
-    else save({ run: firstServer.current, queue: [] });
+    if (stored?.queue?.length) save({ ...stored, queue: stored.queue.map((e) => ({ ...e, offline: true })) });
+    // Seite aus dem Speicher (offline, schwaches Netz) ist älter als der gemerkte Stand: dann gilt der gemerkte.
+    else if (stored?.at && Date.parse(stored.at) > Date.parse(firstServer.current.at)) save({ run: stored.run, queue: [], at: stored.at });
+    else save({ run: firstServer.current.run, queue: [], at: firstServer.current.at });
     setOnline(navigator.onLine);
     offsetRef.current = readClock()?.offset ?? 0;
     setNow(Date.now() + offsetRef.current);
@@ -138,8 +168,8 @@ export function Stempeluhr({ userId, companyId, companyName, server, compact, to
 
   // Neue Serverdaten (nach refresh), solange nichts wartet
   useEffect(() => {
-    if (!stateRef.current.queue.length) save({ run: server, queue: [] });
-  }, [server, save]);
+    adopt(server, serverAt);
+  }, [server, serverAt, adopt]);
 
   function send(type: Ev["type"]) {
     setMsg("");
@@ -153,7 +183,7 @@ export function Stempeluhr({ userId, companyId, companyName, server, compact, to
       entryId: type === "start" ? crypto.randomUUID() : cur.run!.id,
       offline: !navigator.onLine || cur.queue.length > 0 || failed.current, deviceId: deviceId(), clockBack,
     };
-    save({ run: reduce(cur.run, ev), queue: [...cur.queue, ev] });
+    save({ ...cur, run: reduce(cur.run, ev), queue: [...cur.queue, ev] });
     void flush();
   }
 

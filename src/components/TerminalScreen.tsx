@@ -18,6 +18,9 @@ export function TerminalScreen({ name, company, pin }: { name: string; company: 
   const [pinError, setPinError] = useState("");
   const current = useRef<Code | null>(null);
   const busy = useRef(false);
+  const sending = useRef(false);
+  // Serverzeit minus Tablet-Uhr: Eine falsch gehende Tablet-Uhr darf weder Codes verwerfen noch eine falsche Uhrzeit zeigen
+  const offset = useRef(0);
 
   const fresh = useCallback(async () => {
     if (busy.current) return;
@@ -26,7 +29,8 @@ export function TerminalScreen({ name, company, pin }: { name: string; company: 
       const r = await fetch("/api/terminal/code", { method: "POST" });
       if (r.status === 401) { setError("Dieses Terminal ist nicht mehr gültig. Bitte in der App neu koppeln."); return; }
       if (!r.ok) throw new Error();
-      const j = (await r.json()) as { code: string; svg: string; expiresAt: string };
+      const j = (await r.json()) as { code: string; svg: string; expiresAt: string; now: string };
+      offset.current = Date.parse(j.now) - Date.now();
       const c = { code: j.code, svg: j.svg, expiresAt: new Date(j.expiresAt).getTime() };
       current.current = c; setCode(c); setError("");
     } catch { setError("Keine Verbindung. Es wird erneut versucht."); }
@@ -38,10 +42,11 @@ export function TerminalScreen({ name, company, pin }: { name: string; company: 
   // Timer, Uhr und Ablauf
   useEffect(() => {
     const t = setInterval(() => {
-      setClock(new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }));
+      const now = Date.now() + offset.current;
+      setClock(new Date(now).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }));
       const c = current.current;
       if (!c) return;
-      const s = Math.max(0, Math.ceil((c.expiresAt - Date.now()) / 1000));
+      const s = Math.max(0, Math.ceil((c.expiresAt - now) / 1000));
       setLeft(s);
       if (s === 0 && !done) fresh();
     }, 500);
@@ -82,11 +87,13 @@ export function TerminalScreen({ name, company, pin }: { name: string; company: 
   };
 
   const press = async (d: string) => {
+    if (sending.current) return; // läuft schon: ein zweiter Tipp würde sofort wieder ausstempeln
     arm();
     const next = (digits + d).slice(0, 6);
     setDigits(next);
     setPinError("");
     if (next.length < 6) return;
+    sending.current = true;
     try {
       const r = await fetch("/api/terminal/pin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: next }) });
       const j = (await r.json()) as { userName?: string; action?: "start" | "stop"; at?: string; error?: string };
@@ -95,6 +102,7 @@ export function TerminalScreen({ name, company, pin }: { name: string; company: 
         setPinMode(false);
       } else setPinError(j.error ?? "Das hat nicht geklappt");
     } catch { setPinError("Keine Verbindung"); }
+    finally { sending.current = false; }
     setDigits("");
   };
 

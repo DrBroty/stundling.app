@@ -129,9 +129,7 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
                     {d.label && <span className="badge">{d.label}</span>}
                     {es.map((e) => (
                       <div key={e.id}>
-                        {e.endedAt
-                          ? <Link href={`/app/zeit/eintrag/${e.id}`}>{fmtTime(e.startedAt)}–{fmtTime(e.endedAt)}</Link>
-                          : <span>{fmtTime(e.startedAt)}– läuft</span>}
+                        <Link href={`/app/zeit/eintrag/${e.id}`}>{fmtTime(e.startedAt)}–{e.endedAt ? fmtTime(e.endedAt) : " läuft"}</Link>
                         {e.breakSeconds > 0 && <span className="muted"> · {Math.round(e.breakSeconds / 60)} min Pause</span>}
                         {e.source === "manual" && <span className="muted"> · nachgetragen</span>}
                         {e.timeFlag && <span className="badge warn" style={{ marginLeft: ".4rem" }} title="Die Gerätezeit wich vom Server ab oder die Uhr wurde zurückgestellt. Bitte prüfen.">Zeit unsicher</span>}
