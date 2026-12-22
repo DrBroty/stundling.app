@@ -11,8 +11,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN bun run build
 
 FROM deps AS migrate
+COPY tsconfig.json ./
 COPY scripts ./scripts
-COPY src/lib/migrate.ts src/lib/datacrypt.ts src/lib/pii.ts ./src/lib/
+COPY src/lib ./src/lib
 COPY migrations ./migrations
 CMD ["bun", "scripts/migrate.ts"]
 
