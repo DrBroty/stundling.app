@@ -1,21 +1,20 @@
 ---
 name: Stundling
-description: Arbeitszeit erfassen, ohne Zettel. Die Dienstplantafel als Designsystem.
+description: Arbeitszeit erfassen, ohne Zettel. Der Stundenzettel als Designsystem: Papier, Tinte, Zeitband.
 colors:
-  paper: "#f2f5f4"
-  sheet: "#ffffff"
-  sheet-2: "#f7f9f8"
-  sheet-3: "#edf1f0"
-  ink: "#10201e"
-  ink-2: "#4a5c58"
-  ink-3: "#6b7c78"
-  line: "#dfe6e4"
-  line-strong: "#c9d3d0"
-  line-input: "#82958f"
+  paper: "#efece2"
+  sheet: "#f9f7f0"
+  sheet-2: "#f3f0e6"
+  sheet-3: "#e5e1d3"
+  ink: "#15140f"
+  ink-2: "#55524a"
+  ink-3: "#77746a"
+  line: "#d3cebd"
+  rule: "#15140f"
+  line-input: "#767262"
   petrol: "#0f766e"
   petrol-strong: "#0b5c56"
-  petrol-deep: "#0b3a36"
-  petrol-tint: "#e4f1ef"
+  petrol-tint: "#dce9e2"
   sun: "#fcd34d"
   sun-strong: "#e0a800"
   sun-tint: "#fff7d9"
@@ -23,58 +22,31 @@ colors:
   ok: "#177245"
   warn: "#8a5300"
   danger: "#b42318"
-  dark-paper: "#0d1514"
-  dark-sheet: "#141e1d"
-  dark-ink: "#e7efed"
-  dark-ink-2: "#a2b5b0"
+  dark-paper: "#12110e"
+  dark-sheet: "#1a1915"
+  dark-ink: "#efece2"
   dark-petrol: "#3dc2ae"
-  dark-on-petrol: "#04211f"
 typography:
   display:
-    fontFamily: "Nunito, ui-rounded, system-ui, sans-serif"
-    fontSize: "3.5rem"
-    fontWeight: 850
-    lineHeight: 1.06
-    letterSpacing: "-0.035em"
-  headline:
-    fontFamily: "Nunito, ui-rounded, system-ui, sans-serif"
-    fontSize: "1.875rem"
+    fontFamily: "Inter, system-ui, sans-serif"
+    fontSize: "8.5rem"
     fontWeight: 800
-    lineHeight: 1.2
-    letterSpacing: "-0.02em"
-  title:
-    fontFamily: "Nunito, ui-rounded, system-ui, sans-serif"
-    fontSize: "1.125rem"
-    fontWeight: 800
-    lineHeight: 1.2
-  clock:
-    fontFamily: "Nunito, ui-rounded, system-ui, sans-serif"
-    fontSize: "4.75rem"
-    fontWeight: 800
-    lineHeight: 1
-    letterSpacing: "-0.03em"
+    lineHeight: 0.92
+    letterSpacing: "-0.065em"
     fontFeature: "tnum"
+  headline:
+    fontFamily: "Inter, system-ui, sans-serif"
+    fontSize: "2.625rem"
+    fontWeight: 800
+    lineHeight: 1.05
+    letterSpacing: "-0.045em"
   body:
-    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
+    fontFamily: "Inter, system-ui, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.55
-  label:
-    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
-    fontSize: "0.9375rem"
-    fontWeight: 650
-    lineHeight: 1.2
-  caption:
-    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
-    fontSize: "0.8125rem"
-    fontWeight: 400
-    lineHeight: 1.4
 rounded:
-  xs: "3px"
-  sm: "6px"
-  md: "8px"
-  lg: "10px"
-  pill: "4px"
+  none: "0"
 spacing:
   s-1: "4px"
   s-2: "8px"
@@ -83,117 +55,75 @@ spacing:
   s-5: "24px"
   s-6: "32px"
   s-7: "48px"
-  s-8: "72px"
 components:
   button-primary:
     backgroundColor: "{colors.petrol}"
     textColor: "{colors.sheet}"
-    rounded: "{rounded.sm}"
-    height: "44px"
-    padding: "9px 17px"
-  button-primary-hover:
-    backgroundColor: "{colors.petrol-strong}"
-  button-secondary:
-    backgroundColor: "{colors.sheet}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.none}"
     height: "44px"
   button-stamp:
-    backgroundColor: "{colors.petrol}"
-    textColor: "{colors.sheet}"
-    rounded: "{rounded.md}"
-    height: "64px"
-  input:
-    backgroundColor: "{colors.sheet}"
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.none}"
+    height: "52px"
+  topbar:
+    backgroundColor: "{colors.paper}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.sm}"
-    height: "44px"
-  sheet:
-    backgroundColor: "{colors.sheet}"
-    rounded: "{rounded.md}"
-    padding: "24px"
-  strip-live:
-    backgroundColor: "{colors.sun}"
-    textColor: "{colors.on-sun}"
-    rounded: "{rounded.pill}"
-  strip-plan:
-    backgroundColor: "{colors.petrol-tint}"
-    textColor: "{colors.petrol}"
-    rounded: "{rounded.pill}"
-  sidebar:
-    backgroundColor: "{colors.petrol-deep}"
-    textColor: "{colors.sheet}"
-    width: "256px"
+    height: "56px"
 ---
 
 # Stundling Designsystem
 
-Quelle der Wahrheit für Werte: `src/app/globals.css` (Tokens als CSS-Variablen, hell und dunkel). Seitenbausteine für Dienstplan, Kalender, Team und Heute: `src/app/plan.css`, Urlaub: `src/app/absence.css`, Tablet-Stempeluhr: `src/app/terminal/terminal.css`.
+Quelle der Wahrheit für Werte: `src/app/globals.css` (Tokens als CSS-Variablen, hell und dunkel). Stand: Redesign vom 22.12.2026 (0.0.18.0). Es ersetzt die „Dienstplantafel“ (Nunito, Petrol-Seitenleiste, Karten mit Rundung).
 
-## Overview
+## Leitbild: Zettel und Zeitband
 
-**Leitbild: die Dienstplantafel im Personalraum.** Jede Zeitspanne ist ein kantiger Streifen (kleiner Radius) auf einer Zeitachse, wie die drei Balken der Bildmarke. Petrol ist der Rahmen (Seitenleiste, Hauptaktion), Sonnengelb ist reserviert für „jetzt“ und „läuft“ (eingestempelt, heute, Jetzt-Linie). Alles andere bleibt ruhig: helles, leicht petrolgetöntes Papier, weiße Blätter, Haarlinien.
+Stundling ersetzt den Stundenzettel. Also sieht es aus wie einer, nur besser: warmes Papier, schwarze Tinte, harte Linien, Zahlen in Tabellenziffern. Zeit ist immer eine Achse: ein Balken auf einer Skala von 5 bis 21 Uhr („Zeitband“). Petrol ist die Arbeitszeit. Gelb gibt es nur für „jetzt“ und „läuft“.
 
-Ton: freundlich, sachlich, europäisch. Keine Verläufe, kein Glühen, keine Deko-Badges, keine Kartengitter als Seitengerüst. Die Oberfläche soll für Menschen ohne Schulung funktionieren: große Ziele, klare Zustände, eine Hauptaktion pro Bereich.
-
-Modus je Fläche: Website = überzeugen (die Tafel als Beweis im ersten Bildschirm), App = arbeiten (Navigation und Bedienelemente sind Standard, die Welt liefert nur Farbe, Schrift, Dichte und die Streifen).
+Ton: sachlich, direkt, eckig. Keine Verläufe, kein Glühen, keine Rundungen, keine Pillen, keine Deko. Jede Fläche hat einen Zweck.
 
 ## Colors
 
-- **Grund und Flächen:** `paper` (Seitengrund), `sheet` (Blätter, Felder), `sheet-2` (Tabellenkopf, Hover), `sheet-3` (Spur von Segmenten und Balken).
-- **Schrift:** `ink` für Text, `ink-2` für Nebentext (mind. 6:1 auf Papier), `ink-3` nur für Icons und große Ziffern.
-- **Linien:** `line` für Trenner, `line-input` für Felder und Knöpfe (3:1 nach WCAG 1.4.11).
-- **Marke:** `petrol` (Aktion, Links, Arbeitszeit), `petrol-deep` (Seitenleiste, Abschlussband), `petrol-tint` (aktive Navigation, Icon-Flächen, geplante Schicht).
-- **Signal:** `sun` nur für Live-Zustände: eingestempelt, heute, Jetzt-Linie, Zähler für offene Aufgaben. Text darauf immer `on-sun`.
-- **Status:** `ok`, `warn`, `danger` jeweils mit `-tint` als Fläche. Rot nur für Fehler, Verstöße und destruktive Aktionen.
-- **Farbtöne für Bereiche und Kalender** (`.t0` bis `.t4` in plan.css): Hellgrau, Petrol, Gelb, Rot, Grau. Immer als Fläche plus Punkt, nie als Randbalken.
-- **Dunkelmodus:** eigene Werte für alle Rollen (siehe `html[data-theme="dark"]` in globals.css). Petrol wird heller (`dark-petrol`), Text auf Petrol wird dunkel (`dark-on-petrol`). Standard ist „System“, wählbar unter Einstellungen, Darstellung.
+- **Papier:** `paper` (Seitengrund, warm), `sheet` (Blätter, Felder), `sheet-2`/`sheet-3` (Füllung, Spur).
+- **Tinte:** `ink` für Text, Hauptknopf und Strukturlinien (`rule`). `ink-2` für Nebentext (mind. 6:1 auf Papier), `ink-3` nur für Icons.
+- **Linien:** `rule` (1 bis 2 px, Tinte) trägt die Struktur: Kopfleiste, Karten, Zeitband, Tabellenkopf. `line` (hell) trennt Zeilen. `line-input` für Felder und Knöpfe (3:1).
+- **Petrol:** Arbeitszeit, Links, Haupt-Aktionen. **Sonnengelb:** nur eingestempelt, heute, Jetzt-Linie, Zähler offener Aufgaben. Text darauf immer `on-sun`.
+- **Status:** `ok`, `warn`, `danger` mit `-tint`. Rot nur für Fehler, Verstöße, Zerstörendes.
+- **Dunkel:** warmes Schwarz statt Grün. Linien und Text werden hell, Petrol wird `dark-petrol`.
 
 ## Typography
 
-- **Nunito** (selbst gehostet, OFL, `public/fonts`) für Überschriften, Wortmarke, Kennzahlen und die Uhr. Gewichte 750 bis 850, leicht negative Laufweite. Ziffern immer `tabular-nums`.
-- **Systemschrift** für Fließtext, Formulare, Tabellen und Navigation: schnell, vertraut, auf jedem Gerät gut lesbar.
-- Skala: 12 / 13 / 15 / 16 / 18 / 20 / 30 px in der App, Startseite bis 56 px. Überschriften bleiben bewusst klein; Hierarchie entsteht über Gewicht und Abstand.
-- Zeilenlänge für Text höchstens etwa 68 Zeichen (`.prose`, `.lead`).
-- Keine Versal-Labels, keine Kicker über Überschriften.
+- **Inter** (selbst gehostet, OFL, `public/fonts`) für alles. Überschriften 800, enge Laufweite (-0.045em), Ziffern immer `tabular-nums`.
+- Die Uhr ist das Hauptelement der Übersicht: bis 8,5 rem, Gewicht 800, Laufweite -0.065em.
+- Seitentitel groß (bis 2,6 rem), Text 16 px, Nebentext 13 bis 15 px. Keine Versal-Labels.
 
 ## Layout
 
-- 4-px-Raster (`--s-1` bis `--s-8`). Mehr Abstand über einer Überschrift als darunter.
-- **App-Hülle:** Handy (< 768 px) mit Kopfzeile und Leiste unten (Stempeln als quadratischer Hauptknopf in der Mitte, Rest unter „Mehr“). Tablet (768 bis 1199 px) mit schmaler Leiste links (Icon über Beschriftung). Desktop (ab 1200 px) mit 256 px breiter Seitenleiste in `petrol-deep` mit Firma und Konto.
-- **Website:** Inhalt maximal 75rem breit, Abschnitte als Bänder (`.band`, `.band-alt`), abschließendes Band in `petrol-deep`.
-- Seitenkopf in der App: `.page-head` (Datum oder Kontext klein darüber, Titel), darunter Unterreiter als Segment (`.seg-tabs`), dann `.toolbar` (Monatswechsel, Filter, Export rechts).
-- Safe Areas des iPhones werden überall berücksichtigt (`env(safe-area-inset-*)`).
+- 4-px-Raster. App-Inhalt bis 90 rem.
+- **Kopfleiste statt Seitenleiste** (ab 768 px): Wortmarke, Navigation nur als Text, aktiv = 3 px Petrol-Unterstrich, rechts Firma, Konto, Abmelden. Unter 768 px: schmale Kopfzeile oben, Leiste unten mit Stempeln als quadratischem Hauptknopf in der Mitte.
+- Übersicht: Uhr und Stempel-Knopf oben (keine Karte, nur eine Linie darunter), darunter das Zeitband der Woche, daneben Listen für Leitung, Schichten, Buchungen.
+- Safe Areas des iPhones überall berücksichtigt.
 
-## Elevation & Depth
+## Shapes und Tiefe
 
-Weitgehend flach. Blätter haben eine Haarlinie und höchstens `--shadow-1` (1 px). Nur Schwebendes bekommt `--shadow-2`: Dialog, Toast, Update-Leiste, Menü, Hauptknopf in der Handy-Leiste. Im Dunkelmodus entfallen kleine Schatten ganz. Keine farbigen Lichthöfe.
-
-## Shapes
-
-- `pill` (nur 4 px, bewusst keine Rundung) für alles, was Zeit darstellt: Streifen, Balken, Fortschritt, Chips. Keine Pillen, keine Kreise für Flächen (Nutzerregel).
-- `sm` (10 px) für Knöpfe und Felder, `md` (14 px) für Blätter und Listen, `lg` (20 px) für Dialoge, Stempeluhr und Anmeldekarte.
-- Avatare quadratisch mit kleinem Radius. Icons: ein Satz Linien-Icons (24er Raster, 1,8 px, runde Enden) in `src/components/Icon.tsx`.
+- **Keine Rundungen.** Alle `--r-*` sind 0. Ausnahme: Statuspunkte (Kreis) und die Telefon-Attrappe auf der Startseite. Das Logo bleibt, wie es ist.
+- Keine Schatten. Schwebendes (Dialog, Menü, Toast) bekommt einen 2-px-Rahmen in `rule`.
+- Strukturlinie `rule` für Karten (1 px), Kopfleiste und Zeitband-Achse (2 px).
 
 ## Components
 
-- **Stempeluhr** (`Stempeluhr.tsx`, `.clock-card`): Statuschip (nicht eingestempelt, eingestempelt in `sun`, Pause in `petrol-tint`), große Uhr, Knöpfe 64 px hoch über die ganze Breite, Tagesstreifen (Arbeit petrol, Pause schraffiert, Jetzt gelb), Sync-Zeile (übertragen, offline, wartet). Kompaktvariante für die Übersicht.
-- **Knöpfe:** `primary` (eine pro Bereich), Standard, `ghost`, `danger`, Größen `small` (36 px), normal (44 px), `big` (56 px). Druck-Rückmeldung `scale(.97)` in 120 ms. Riskante Aktionen über `HoldButton` (gedrückt halten).
-- **Formulare:** Beschriftung über dem Feld, Hinweis darunter (`.hint`), Fehler mit Punkt-Symbol (`.error`), Speichern-Zustand inline (`.autostate`). Hauptknopf am Handy volle Breite.
-- **Segment** (`.seg`, `.seg-tabs`): Unterreiter und Umschalter. **MonthNav**: ein Element „‹ Monat Jahr ›“.
-- **Kennzahlen** (`.figures`, `.stats`, `.stat-cards`): eine Zeile mit Trennern statt einzelner Karten.
-- **Listen:** `.settings-list` (Zeilen mit Icon, Titel, Untertitel, Chevron), `ul.list` (Haarlinien), `.entry-list` (Zeit links, Wert rechts).
-- **Tabellen:** Kopf in `sheet-2`, Zahlen rechtsbündig mit `tabular-nums`, heutige Zeile in Gelbtönung, Scroll-Container immer mit `position: relative`.
-- **Dialog** (`Dialog.tsx`): nativ, am Handy optional als Blatt von unten (`sheet`).
-- **Aufklappbereich** (`.disclosure`): seltene Aufgaben wie „Zeit nachtragen“ oder Soll-Einstellungen.
-- **Zustände:** `.empty` (Leerzustand mit Satz, was passiert), `.notice` (Hinweis), `.status-box` (ganze Seite: abgemeldet, ungültiger Link, 404).
+- **Stempeluhr** (`.clock-card`): Firma und Status (rechteckig mit Rand), riesige Ziffern, Knopf in Tinte (`primary` in der Uhr ist schwarz, Hover Petrol). Läuft sie, wird die Linie darunter gelb.
+- **Zeitband** (`Zeitband.tsx`, `.zb`): je Tag eine Zeile, Balken auf der Achse 5 bis 21 Uhr, laufende Zeit gelb, Jetzt-Linie, heutige Zeile gelb getönt, Summe rechts. Zahlen stehen immer daneben, der Balken ist nur Bild.
+- **Knöpfe:** `primary` (Petrol, einer pro Bereich), Standard (Rand), `ghost`, `danger`. 44 px hoch. Riskantes über `HoldButton`.
+- **Tabellen:** Kopf mit 2-px-Tintenlinie, Zeilen mit Haarlinie, Zahlen rechts, `tabular-nums`.
+- **Formulare:** Beschriftung über dem Feld, Fehler mit Punkt, Speichern-Zustand inline.
+- **Listen, Segmente, Dialog, Leerzustände:** wie bisher, nur eckig.
 
 ## Do's and Don'ts
 
-- Do: Neue Funktionen (z. B. Dienstplan-Erweiterungen, Urlaub) mit vorhandenen Bausteinen bauen: Seitenkopf, Segment, Werkzeugleiste, Blatt, Liste, Streifen.
-- Do: Zeit immer als Streifen oder Ziffern mit `tabular-nums` zeigen. Live-Zustände in `sun`.
-- Do: Leerzustände sagen, was als Nächstes passiert. Fehler sagen, was zu tun ist.
-- Do: Bewegung nur als Antwort auf Handlungen (Dialog, Toast, Druck), 120 bis 280 ms, Ausklingen mit `--ease-out`; `prefers-reduced-motion` respektieren.
-- Don't: Verläufe, Glas-Effekte als Deko, Glühen, Randbalken an Karten, Versal-Kicker, Karten in Karten, große Zahlenkacheln mit Akzentleiste.
-- Don't: Gelb für Deko oder Text auf hellem Grund verwenden.
+- Do: Zeit als Balken auf einer Achse oder als Tabellenziffern zeigen. Live in Gelb.
+- Do: Linien statt Flächen und Schatten. Eine Hauptaktion pro Bereich.
+- Do: Leerzustände sagen, was passiert. Fehler sagen, was zu tun ist.
+- Don't: Rundungen, Pillen, Verläufe, Glas, Schatten, Randbalken an Karten, Karten in Karten.
+- Don't: Gelb für Deko oder Text auf hellem Grund. Blau oder Orange als Hauptfarbe.
 - Don't: erfundene Kundenzahlen, Bewertungen oder Zertifikate auf der Website.

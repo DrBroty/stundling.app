@@ -58,7 +58,7 @@ Sprache: Deutsch. Die App siezt („Sie“). Teile der alten Website duzten; das
 
 - Name „Stundling“, Wortmarke.
 - Bildmarke `public/icon.svg`: drei abgerundete Balken (wie Zeilen eines Stundenzettels) und ein runder Haken. Grundfarbe Petrol `#0f766e`, Akzent Sonnengelb `#fcd34d` (Terminal-Icon). Bleibt erhalten, ebenso alle daraus erzeugten PWA-Icons und Startbilder.
-- Schrift Nunito (selbst gehostet, OFL) für Überschriften; wird weiterentwickelt, nicht ersetzt (abgeleitet aus Briefing „Wiedererkennbarkeit nicht zerstören“).
+- Schrift Inter (selbst gehostet, OFL). Seit 22.12.2026 statt Nunito (Redesign „Zettel und Zeitband“, siehe DESIGN.md).
 - Ton: knapp, konkret, ohne Marketing-Floskeln, ehrlich zu Grenzen (z. B. „Hinweis-Werkzeug, keine Rechtsberatung“, „Die Position lässt sich fälschen“).
 
 ## Evidence on Hand

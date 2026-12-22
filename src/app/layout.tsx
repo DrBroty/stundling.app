@@ -58,8 +58,8 @@ export const viewport: Viewport = {
  * die Tablet-Stempeluhr (terminal) läuft ohne beides im Vollbild.
  */
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // Bewusst kein Preload für Nunito: gemessen verschlechtert er LCP (konkurriert mit dem CSS). Die Ersatzschrift
-  // „Nunito Fallback“ in globals.css hat angepasste Maße, deshalb springt beim Nachladen nichts (CLS ≈ 0).
+  // Bewusst kein Preload für Inter: gemessen verschlechtert er LCP (konkurriert mit dem CSS). Die Ersatzschrift
+  // „Inter Fallback“ in globals.css hat angepasste Maße, deshalb springt beim Nachladen nichts (CLS ≈ 0).
   const zone = zoneOf((await headers()).get("host"));
   if (zone === "terminal") {
     return (

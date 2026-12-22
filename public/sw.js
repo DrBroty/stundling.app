@@ -4,14 +4,14 @@
 // - Stempel-Ereignisse sammelt die Seite im Browser-Speicher (localStorage) und sendet sie später.
 // - Eine neue Version wartet, bis die Seite "SKIP_WAITING" schickt (Knopf "Jetzt aktualisieren").
 // Bei Änderungen an dieser Datei VERSION erhöhen, sonst erkennt der Browser die Änderung nicht zuverlässig.
-const VERSION = "2026-12-18-1"; // Redesign: neue Offline-Seite
+const VERSION = "2026-12-22-1"; // Redesign: Zettel und Zeitband, Inter statt Nunito
 const STATIC = "stundling-static-v2";
 const PAGES = "stundling-pages-v2"; // Name auch in ClearPageCache.tsx und Abmelden
 const SHELL = "stundling-shell-v2";
 const OFFLINE = "/offline.html";
 const STAMP = "/app/zeit";
 const MAX_STATIC = 250;
-const SHELL_FILES = [OFFLINE, "/icon.svg", "/icon-192.png", "/fonts/nunito-latin-wght-normal.woff2", "/fonts/nunito-latin-ext-wght-normal.woff2"];
+const SHELL_FILES = [OFFLINE, "/icon.svg", "/icon-192.png", "/fonts/inter-latin-wght-normal.woff2", "/fonts/inter-latin-ext-wght-normal.woff2"];
 const KEEP = [STATIC, PAGES, SHELL];
 
 self.addEventListener("install", (e) => {

@@ -7,9 +7,10 @@ import { listMyUpcoming, type Shift } from "@/lib/plan";
 import { listAbsences } from "@/lib/absence";
 import { getRunning, listEntries, loadMonth, runState } from "@/lib/worktime";
 import { netSeconds } from "@/lib/calc";
-import { addDays, fmtMinutes, fmtTime, localDay, WEEKDAY_SHORT, weekday, zonedToUtc } from "@/lib/time";
+import { addDays, fmtMinutes, fmtTime, localDay, weekday, zonedToUtc } from "@/lib/time";
 import { Stempeluhr } from "@/components/Stempeluhr";
 import { Icon } from "@/components/Icon";
+import { Zeitband, type BandDay } from "@/components/Zeitband";
 
 export const metadata = { title: "Übersicht" };
 export const dynamic = "force-dynamic";
@@ -42,10 +43,19 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     const min = week.filter((e) => localDay(e.startedAt) === day).reduce((a, e) => a + netSeconds(e, now), 0) / 60;
     return { day, min };
   });
+  // Minuten seit 0 Uhr Berliner Zeit, für die Lage der Balken auf der Achse
+  const minOfDay = (d: Date) => { const [h, m] = fmtTime(d).split(":").map(Number); return h * 60 + m; };
+  const nowMin = minOfDay(now);
+  const band: BandDay[] = days.map((d) => ({
+    day: d.day, today: d.day === today, label: d.min > 0 ? fmtMinutes(d.min) : "–",
+    segs: week.filter((e) => localDay(e.startedAt) === d.day).map((e) => {
+      const to = e.endedAt ? (localDay(e.endedAt) === d.day ? minOfDay(e.endedAt) : 24 * 60) : nowMin;
+      return { from: minOfDay(e.startedAt), to, live: !e.endedAt };
+    }),
+  }));
   const weekMin = days.reduce((a, d) => a + d.min, 0);
   const todayMin = days.find((d) => d.day === today)?.min ?? 0;
-  const scale = Math.max(8 * 60, ...days.map((d) => d.min));
-  // Läuft die Zeit in einer anderen Firma, zeigt die Stempeluhr diese Firma (wie auf der Stempelseite)
+    // Läuft die Zeit in einer anderen Firma, zeigt die Stempeluhr diese Firma (wie auf der Stempelseite)
   const stampAt = (running && memberships.find((m) => m.companyId === running.companyId)) || current;
 
   return (
@@ -89,15 +99,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
             <section aria-labelledby="woche-h">
               <div className="sec-head"><h2 id="woche-h">Diese Woche</h2><Link className="btn small ghost" href={`/app/zeit/monat?firma=${current.companyId}`}>Monatsübersicht</Link></div>
-              <div className="weekstrip">
-                {days.map((d) => (
-                  <div key={d.day} className={`wd${d.day === today ? " today" : ""}${weekday(d.day) % 6 === 0 ? " we" : ""}`}>
-                    <span>{WEEKDAY_SHORT[weekday(d.day)]} {Number(d.day.slice(8))}.</span>
-                    <span className="wd-bar" aria-hidden="true"><i style={{ height: `${Math.min(100, (d.min / scale) * 100)}%` }} /></span>
-                    <em>{d.min > 0 ? fmtMinutes(d.min) : "–"}</em>
-                  </div>
-                ))}
-              </div>
+              <Zeitband days={band} nowMin={nowMin} />
             </section>
 
             <div className="figures" style={{ "--cols": balance !== null ? 3 : 2 } as React.CSSProperties}>

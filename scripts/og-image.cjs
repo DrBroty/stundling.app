@@ -1,12 +1,12 @@
 // Erzeugt das Vorschaubild für Links (Open Graph, 1200 x 630) aus der Marke: node scripts/og-image.cjs
-// Ergebnis: public/og.png (liegt im Repo). Schrift Nunito aus public/fonts, Bildmarke aus public/icon.svg.
+// Ergebnis: public/og.png (liegt im Repo). Schrift Inter aus public/fonts, Bildmarke aus public/icon.svg.
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
 
 const pub = path.join(__dirname, "..", "public");
 // Als data-URL eingebettet: setContent-Seiten dürfen keine file://-Schriften laden
-const font = `data:font/woff2;base64,${fs.readFileSync(path.join(pub, "fonts", "nunito-latin-wght-normal.woff2")).toString("base64")}`;
+const font = `data:font/woff2;base64,${fs.readFileSync(path.join(pub, "fonts", "inter-latin-wght-normal.woff2")).toString("base64")}`;
 const icon = fs.readFileSync(path.join(pub, "icon.svg"), "utf8").replace("<svg", '<svg width="84" height="84"');
 
 const html = `<!doctype html><html><head><style>
