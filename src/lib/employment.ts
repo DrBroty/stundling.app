@@ -2,6 +2,8 @@ import { openPii } from "./pii";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { setCarryover } from "./absence";
+import { assertStartUnchanged } from "./approval";
+import { getSettings } from "./worktime";
 import { zonedToUtc } from "./time";
 import { AppError, firstError, requireRole, type Member } from "./service";
 
@@ -69,6 +71,7 @@ export async function saveEmployment(db: PoolClient, actorId: string, companyId:
     const l = await db.query("select 1 from locations where id=$1 and company_id=$2", [input.locationId, companyId]);
     if (!l.rows[0]) throw new AppError("invalid", "Standort gehört nicht zur Firma");
   }
+  await assertStartUnchanged(db, companyId, userId, await getSettings(db, companyId, userId), input.startDay, bal);
   await db.query(
     `insert into member_settings(company_id, user_id, weekly_minutes, balance_start_minutes, start_date, vacation_days, personnel_no, job_title, entry_date, qualification, springer, location_id, prep_minutes)
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,coalesce($14, 0))

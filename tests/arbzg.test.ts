@@ -50,6 +50,9 @@ describe("Arbeitszeitgesetz", () => {
     const week = ["02", "03", "04", "05", "06"].map((d) => seg(`2026-03-${d}`, "08:00", "17:00", 60)); // 5 x 8 = 40, ok
     expect(rules(week, b)).toEqual([]);
     expect(rules([...week, seg("2026-03-07", "08:00", "10:00")], b)).toEqual(["2026-03-02 Wochenarbeitszeit verstoss", "2026-03-07 Fünf-Tage-Woche hinweis"].sort());
+    // Woche über den Jahreswechsel zählt zusammen (28.12. bis 3.1.)
+    const ny = ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"].map((d) => seg(d, "08:00", "16:00", 60));
+    expect(rules(ny, b)).toContain("2026-12-28 Wochenarbeitszeit verstoss");
     // Erwachsener: dieselbe Woche ohne Befund außer Samstag
     expect(rules([seg("2026-03-02", "08:00", "17:30", 60)], { birthday: "1990-01-01" })).toEqual(["2026-03-02 Tagesarbeitszeit hinweis"].sort());
   });

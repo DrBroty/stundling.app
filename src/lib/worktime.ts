@@ -6,10 +6,10 @@ import { assertOpen } from "./billing";
 import { freeDays, holidayBook } from "./absence";
 import { checkRules, surchargeMinutes, type Finding, type Seg, type Surcharge } from "./arbzg";
 import { holidaysBetween } from "./holidays";
-import { assertUnlocked, getApproval, type Approval } from "./approval";
-import { hashEntries, listSignatures, type Signature } from "./signature";
-import { addDays, fmtDay, fmtTime, localDay, monthRange, zonedSpan, zonedToUtc } from "./time";
-import { overview, type MonthOverview, type Settings } from "./calc";
+import { assertStartUnchanged, assertUnlocked, frozenMonths, getApproval, type Approval, type MonthBasis } from "./approval";
+import { hashDays, hashEntries, listSignatures, type Signature } from "./signature";
+import { addDays, fmtDay, fmtTime, localDay, monthRange, weekday, zonedSpan, zonedToUtc } from "./time";
+import { overview, type FrozenDay, type MonthOverview, type Settings } from "./calc";
 
 type Db = Pool | PoolClient;
 
@@ -417,6 +417,7 @@ export async function saveSettings(
   const role = await c.query("select app_role_in($1) as r", [companyId]);
   if (role.rows[0].r !== "owner" && role.rows[0].r !== "manager") throw new AppError("forbidden", "Keine Berechtigung");
   void actorId;
+  await assertStartUnchanged(c, companyId, userId, await getSettings(c, companyId, userId), input.startDay, bal);
   try {
     const r = await c.query(
       `insert into member_settings(company_id, user_id, weekly_minutes, balance_start_minutes, start_date)
@@ -438,6 +439,8 @@ export async function saveSettings(
 export type MonthData = {
   month: string;
   settings: Settings;
+  /** Wochenstunden, die für diesen Monat gelten (bei freigegebenen Monaten der festgehaltene Stand) */
+  weeklyMinutes: number;
   overview: MonthOverview;
   entries: Entry[];
   approval: Approval | null;
@@ -449,12 +452,18 @@ export type MonthData = {
 };
 
 /** Arbeitszeitgesetz-Hinweise und Zuschlagsstunden eines Monats. */
-export async function monthChecks(c: Db, companyId: string, userId: string, range: { first: string; last: string }): Promise<{ findings: Finding[]; surcharge: Surcharge }> {
-  // zwei Tage davor mitlesen (Ruhezeit am Monatsersten), nur beendete Einträge
-  const window = await listEntries(c, companyId, userId, zonedToUtc(addDays(range.first, -2), "00:00")!, zonedToUtc(addDays(range.last, 1), "00:00")!);
+export async function monthChecks(c: Db, companyId: string, userId: string, range: { first: string; last: string }, frozen?: Map<string, MonthBasis>): Promise<{ findings: Finding[]; surcharge: Surcharge }> {
+  // Zwei Tage davor (Ruhezeit am Monatsersten) und die angebrochenen Wochen ganz mitlesen (Wochenarbeitszeit), nur beendete Einträge
+  const monday = addDays(range.first, -((weekday(range.first) + 6) % 7)), before = addDays(range.first, -2);
+  const winFrom = monday < before ? monday : before, winTo = addDays(range.last, (7 - weekday(range.last)) % 7);
+  const window = await listEntries(c, companyId, userId, zonedToUtc(winFrom, "00:00")!, zonedToUtc(addDays(winTo, 1), "00:00")!);
   const segs: Seg[] = window.filter((e) => e.endedAt).map((e) => ({ start: e.startedAt, end: e.endedAt!, breakSeconds: e.breakSeconds }));
   const hr = (await holidayBook(c, companyId)).of(userId);
-  const hol = holidaysBetween(addDays(range.first, -2), range.last, hr.state, hr.extras);
+  const hol = holidaysBetween(winFrom, winTo, hr.state, hr.extras);
+  for (const [m, b] of frozen ?? (await frozenMonths(c, companyId, userId))) {
+    for (const d of [...hol.keys()]) if (d.startsWith(m)) hol.delete(d);
+    for (const [d, n] of b.holidays) hol.set(d, n);
+  }
   const findings = checkRules({ segs, holidays: hol, birthday: (await loadPii(c, userId))?.birthday ?? null, from: range.first, to: range.last });
   const surcharge = surchargeMinutes(segs.filter((x) => localDay(x.start) >= range.first && localDay(x.start) <= range.last), hol);
   return { findings, surcharge };
@@ -470,9 +479,28 @@ export async function loadMonth(c: Db, companyId: string, userId: string, month:
   const entries = await listEntries(c, companyId, userId, zonedToUtc(range.first, "00:00")!, zonedToUtc(addDays(range.last, 1), "00:00")!);
   const free = await freeDays(c, companyId, userId, settings.startDay < range.first ? settings.startDay : range.first, range.last);
   const approval = await getApproval(c, companyId, userId, month);
-  const signatures = await listSignatures(c, companyId, userId, month, hashEntries(entries));
-  const { findings, surcharge } = await monthChecks(c, companyId, userId, range);
-  return { month, settings, overview: overview({ month: range, entries: since, settings, now, freeDays: free }), entries, approval, signatures, findings, surcharge };
+  const frozen = await frozenMonths(c, companyId, userId);
+  const o = overview({ month: range, entries: since, settings, now, freeDays: free, frozen: frozenDays(frozen) });
+  const signatures = await listSignatures(c, companyId, userId, month, hashEntries(entries), hashDays(o.days));
+  const { findings, surcharge } = await monthChecks(c, companyId, userId, range, frozen);
+  return { month, settings, weeklyMinutes: frozen.get(month)?.weekly ?? settings.weeklyMinutes, overview: o, entries, approval, signatures, findings, surcharge };
+}
+
+const frozenDays = (m: Map<string, MonthBasis>) => new Map<string, FrozenDay>([...m.values()].flatMap((b) => b.days.map((d) => [d.day, d] as const)));
+
+/** Stand eines vergangenen Monats nach heutigen Einstellungen (wird bei der Freigabe festgehalten). Null, wenn die Person nicht sichtbar ist. */
+export async function monthBasis(c: Db, companyId: string, userId: string, month: string): Promise<MonthBasis | null> {
+  const range = monthRange(month);
+  const settings = range && await getSettings(c, companyId, userId);
+  if (!range || !settings) return null;
+  const free = await freeDays(c, companyId, userId, range.first, range.last);
+  const { days } = overview({ month: range, entries: [], settings, now: zonedToUtc(addDays(range.last, 1), "12:00")!, freeDays: free });
+  const hr = (await holidayBook(c, companyId)).of(userId);
+  return {
+    weekly: settings.weeklyMinutes,
+    days: days.map((d) => ({ day: d.day, soll: d.sollMin, prep: d.prepMin ?? 0, ...(d.label ? { label: d.label } : {}) })),
+    holidays: [...holidaysBetween(range.first, range.last, hr.state, hr.extras)].filter(([d]) => d.startsWith(month)),
+  };
 }
 
 export type AuditLogRow = AuditRow & { entryId: string; userName: string };

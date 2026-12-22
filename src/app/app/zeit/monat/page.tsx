@@ -5,14 +5,10 @@ import { requireUser } from "@/lib/session";
 import { pickCompany } from "@/lib/access";
 import { canSeeMembers } from "@/lib/roles";
 import { listFormerMembers, listMembers } from "@/lib/service";
-import { freeDays } from "@/lib/absence";
-import { monthChecks, getSettings, listEntries, listEntriesSince } from "@/lib/worktime";
-import { getApproval } from "@/lib/approval";
-import { currentMonthHash, listSignatures } from "@/lib/signature";
+import { loadMonth } from "@/lib/worktime";
 import { SignaturePad } from "@/components/SignaturePad";
 import { SignatureView } from "@/components/SignatureView";
-import { overview } from "@/lib/calc";
-import { fmtDay, fmtMinutes, fmtTime, localDay, MONTH_NAMES, monthRange, shiftMonth, WEEKDAY_SHORT, weekday, zonedToUtc, addDays } from "@/lib/time";
+import { fmtDay, fmtMinutes, fmtTime, localDay, MONTH_NAMES, monthRange, shiftMonth, WEEKDAY_SHORT, weekday } from "@/lib/time";
 import { ActionForm } from "@/components/ActionForm";
 import { approveMonthAction, revokeApprovalAction, saveSettingsAction, signMonthAction } from "../../../zeit-actions";
 import { ZeitNav } from "../nav";
@@ -38,22 +34,15 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
     const left = former.find((m) => m.userId === sp.person);
     const target = (isLead && members.find((m) => m.userId === sp.person)) || left || members.find((m) => m.userId === user.id);
     const targetId = target?.userId ?? user.id;
-    const settings = await getSettings(c, current.companyId, targetId);
-    if (!settings) return null;
-    const since = await listEntriesSince(c, current.companyId, targetId, settings.startDay < range.first ? settings.startDay : range.first);
-    const inMonth = await listEntries(c, current.companyId, targetId, zonedToUtc(range.first, "00:00")!, zonedToUtc(addDays(range.last, 1), "00:00")!);
-    const approval = await getApproval(c, current.companyId, targetId, month);
-    const signatures = await listSignatures(c, current.companyId, targetId, month, await currentMonthHash(c, current.companyId, targetId, month));
-    const free = await freeDays(c, current.companyId, targetId, settings.startDay < range.first ? settings.startDay : range.first, range.last);
-    const checks = await monthChecks(c, current.companyId, targetId, range);
-    return { checks, signatures, current, isLead, members, former, leftAt: left?.leftAt ?? null, targetId, targetName: target?.name ?? user.name, settings, since, inMonth, approval, free };
+    const m = await loadMonth(c, current.companyId, targetId, month, now);
+    if (!m) return null;
+    return { current, isLead, members, former, leftAt: left?.leftAt ?? null, targetId, targetName: target?.name ?? user.name, m };
   });
   if (!data) return <div className="status-box"><h1>Keine Daten</h1><p className="muted">Für diese Ansicht gibt es noch keine Daten.</p><Link className="btn" href="/app">Zur Übersicht</Link></div>;
-  const { current, isLead, members, former, leftAt, targetId, targetName, settings, since, inMonth, approval, signatures, free, checks } = data;
+  const { current, isLead, members, former, leftAt, targetId, targetName, m: { entries: inMonth, approval, signatures, overview: o, settings, weeklyMinutes, findings, surcharge } } = data;
   const monthEnded = range.last < localDay(now);
   const exp = (art: string, person = targetId) => `/api/zeit/export?art=${art}&firma=${current.companyId}&monat=${month}&person=${person}`;
 
-  const o = overview({ month: range, entries: since, settings, now, freeDays: free });
   const q = (m: string) => `/app/zeit/monat?firma=${current.companyId}&person=${targetId}&monat=${m}`;
   const [y, mm] = month.split("-").map(Number);
   const byDay = new Map<string, typeof inMonth>();
@@ -98,22 +87,22 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
         <div><span>Überstundenkonto</span><strong className={o.balanceMin < 0 ? "neg" : undefined}>{fmtMinutes(o.balanceMin, true)}</strong></div>
       </div>
       <p className="muted hint" style={{ margin: "0 0 var(--s-5)" }}>
-        Soll: {fmtMinutes(settings.weeklyMinutes)} pro Woche, Mo–Fr, ab {fmtDay(settings.startDay)}{!!settings.prepMinutes && <>. Verfügungszeit {fmtMinutes(settings.prepMinutes)} pro Woche ist im Ist enthalten</>}
+        Soll: {fmtMinutes(weeklyMinutes)} pro Woche, Mo–Fr, ab {fmtDay(settings.startDay)}{!!settings.prepMinutes && <>. Verfügungszeit {fmtMinutes(settings.prepMinutes)} pro Woche ist im Ist enthalten</>}
         {settings.balanceStartMinutes !== 0 && <>, Startsaldo {fmtMinutes(settings.balanceStartMinutes, true)}</>}{!!settings.adjustments?.length && <>, Buchungen (Auszahlung, Korrektur) zusammen {fmtMinutes(settings.adjustments.reduce((a, x) => a + x.minutes, 0), true)}</>}.
       </p>
 
       <section className="card" aria-labelledby="arbzg-h">
         <h2 id="arbzg-h">Arbeitszeitgesetz</h2>
-        {checks.findings.length === 0 ? <p className="ok" style={{ margin: 0 }}>Keine Auffälligkeiten bei Tageshöchstzeit, Pausen und Ruhezeit.</p> : (
+        {findings.length === 0 ? <p className="ok" style={{ margin: 0 }}>Keine Auffälligkeiten bei Tageshöchstzeit, Pausen und Ruhezeit.</p> : (
           <ul className="list">
-            {checks.findings.map((f, i) => (
+            {findings.map((f, i) => (
               <li key={i}><span className={`badge${f.severity === "verstoss" ? " danger" : " warn"}`}>{f.severity === "verstoss" ? "Verstoß" : "Hinweis"}</span>{" "}
                 <strong>{fmtDay(f.day)}</strong> · {f.rule}<br /><span className="muted">{f.text}</span></li>
             ))}
           </ul>
         )}
-        {(checks.surcharge.nightMin > 0 || checks.surcharge.sundayMin > 0 || checks.surcharge.holidayMin > 0) && (
-          <p className="muted hint">Zuschlags-Stunden: Nacht {fmtMinutes(checks.surcharge.nightMin)} · Sonntag {fmtMinutes(checks.surcharge.sundayMin)} · Feiertag {fmtMinutes(checks.surcharge.holidayMin)}. Die Höhe der Zuschläge regeln Tarif oder Vertrag.</p>
+        {(surcharge.nightMin > 0 || surcharge.sundayMin > 0 || surcharge.holidayMin > 0) && (
+          <p className="muted hint">Zuschlags-Stunden: Nacht {fmtMinutes(surcharge.nightMin)} · Sonntag {fmtMinutes(surcharge.sundayMin)} · Feiertag {fmtMinutes(surcharge.holidayMin)}. Die Höhe der Zuschläge regeln Tarif oder Vertrag.</p>
         )}
         <p className="muted hint">Hinweis-Werkzeug, keine Rechtsberatung.</p>
       </section>
@@ -187,7 +176,7 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
 
       <section className="card">
         <h2>Unterschriften</h2>
-        <p className="muted hint" style={{ marginTop: 0 }}>Möglich nach Monatsende. Ändert sich danach ein Eintrag, werden die Unterschriften ungültig.</p>
+        <p className="muted hint" style={{ marginTop: 0 }}>Möglich nach Monatsende. Ändert sich danach eine Zeit oder das Soll, werden die Unterschriften ungültig.</p>
         <div className="sig-grid">
           {([["employee", "Mitarbeiter"], ["lead", "Leitung"]] as const).map(([role, label]) => {
             const sig = signatures.find((x) => x.role === role);
@@ -202,7 +191,7 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
                     <p className="muted hint">{sig.signerName ?? "Unterschrieben"}, {fmtDay(localDay(sig.signedAt))}</p>
                   </>
                 )}
-                {sig && !sig.valid && <p className="warn">Ungültig: Einträge wurden nach der Unterschrift geändert.</p>}
+                {sig && !sig.valid && <p className="warn">Ungültig: Zeiten oder Soll wurden nach der Unterschrift geändert.</p>}
                 {(!sig || !sig.valid) && (mayEmployee || mayLead) && monthEnded && (
                   <ActionForm action={signMonthAction} submit="Unterschreiben">
                     <input type="hidden" name="companyId" value={current.companyId} />
@@ -228,6 +217,7 @@ export default async function MonatPage({ searchParams }: { searchParams: Promis
             <input type="hidden" name="userId" value={targetId} />
             <label htmlFor="weeklyHours">Wochenstunden</label>
             <input id="weeklyHours" name="weeklyHours" inputMode="decimal" required defaultValue={String(settings.weeklyMinutes / 60).replace(".", ",")} />
+            <p className="muted hint">Gilt für alle Monate, die noch nicht freigegeben sind. Vor einem neuen Vertrag die alten Monate freigeben, dann bleiben sie unverändert.</p>
             <label htmlFor="startDay">Zählt ab Datum</label>
             <input id="startDay" name="startDay" type="date" required defaultValue={settings.startDay} />
             <label htmlFor="balanceStartHours">Startsaldo in Stunden (Überstunden bis dahin)</label>

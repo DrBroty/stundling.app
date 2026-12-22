@@ -1,4 +1,4 @@
-import { A4, Pdf } from "./pdf";
+import { A4, Pdf, wrapText } from "./pdf";
 import { hoursDecimal, intCell, toCsv, type Cell } from "./csv";
 import { netSeconds } from "./calc";
 import type { MonthData } from "./worktime";
@@ -53,12 +53,11 @@ export function monthPdf(opts: { companyName: string; person: Person; data: Mont
     if (first) {
       pdf.text(L, y, "Monatsnachweis Arbeitszeit", 18, true);
       y += 22;
-      pdf.text(L, y, `${person.name} · ${monthLabel(data.month)}`, 12, true);
-      y += 16;
-      pdf.text(L, y, companyName, 10);
-      y += 24;
+      for (const l of wrapText(`${person.name} · ${monthLabel(data.month)}`, 12, R - L, true)) { pdf.text(L, y, l, 12, true); y += 16; }
+      for (const l of wrapText(companyName, 10, R - L)) { pdf.text(L, y, l, 10); y += 13; }
+      y += 11;
     } else {
-      pdf.text(L, y, `${person.name} · ${monthLabel(data.month)} (Fortsetzung)`, 10, true);
+      pdf.text(L, y, wrapText(`${person.name} · ${monthLabel(data.month)} (Fortsetzung)`, 10, R - L, true)[0], 10, true);
       y += 20;
     }
     pdf.text(X.day, y, "Tag", 9, true);
@@ -82,20 +81,20 @@ export function monthPdf(opts: { companyName: string; person: Person; data: Mont
   for (const d of o.days) {
     const es = byDay.get(d.day) ?? [];
     const wd = weekday(d.day);
-    if (!es.length && !d.sollMin) continue; // leere Wochenenden und Tage ohne Soll weglassen
-    need(Math.max(1, es.length));
-    pdf.text(X.day, y, `${WEEKDAY_SHORT[wd]} ${d.day.slice(8)}.${d.day.slice(5, 7)}.`, 9);
-    if (!es.length) pdf.text(X.times, y, "–", 9);
-    es.forEach((e, i) => {
-      const t = `${fmtTime(e.startedAt)}–${e.endedAt ? fmtTime(e.endedAt) : "läuft"}`
+    const workday = wd >= 1 && wd <= 5;
+    if (!es.length && !d.sollMin && !(d.label && workday)) continue; // leere Wochenenden und Tage ohne Soll weglassen
+    const lines = es.flatMap((e) => wrapText(
+      `${fmtTime(e.startedAt)}–${e.endedAt ? fmtTime(e.endedAt) : "läuft"}`
         + (e.breakSeconds ? `, Pause ${Math.round(e.breakSeconds / 60)} min` : "")
         + (e.source === "manual" ? ", nachgetragen" : "")
-        + (e.note ? ` · ${e.note.slice(0, 50)}` : "");
-      pdf.text(X.times, y + i * ROW, t, 9);
-    });
+        + (e.note ? ` · ${e.note}` : ""), 9, X.ist - X.times - 10));
+    if (d.label) lines.push(d.label);
+    if (!lines.length) lines.push("–");
+    need(Math.min(lines.length, 12)); // Tag möglichst zusammenhalten, sehr lange Tage laufen auf der nächsten Seite weiter
+    pdf.text(X.day, y, `${WEEKDAY_SHORT[wd]} ${d.day.slice(8)}.${d.day.slice(5, 7)}.`, 9);
     pdf.text(X.ist, y, d.istMin ? fmtMinutes(d.istMin) : "", 9);
     pdf.text(X.soll, y, d.sollMin ? fmtMinutes(d.sollMin) : "", 9);
-    y += Math.max(1, es.length) * ROW;
+    for (const l of lines) { need(1); pdf.text(X.times, y, l, 9); y += ROW; }
   }
 
   need(10);
@@ -106,7 +105,9 @@ export function monthPdf(opts: { companyName: string; person: Person; data: Mont
   sum("Soll", fmtMinutes(o.sollMin));
   sum("Differenz", fmtMinutes(o.diffMin, true));
   sum("Überstundenkonto", fmtMinutes(o.balanceMin, true), true);
-  pdf.text(L, y, `Soll: ${fmtMinutes(data.settings.weeklyMinutes)} pro Woche, Montag bis Freitag. Feiertage und Urlaub sind noch nicht eingerechnet.`, 8);
+  pdf.text(L, y, `Soll: ${fmtMinutes(data.weeklyMinutes)} pro Woche, Montag bis Freitag. An Feiertagen und bei Urlaub, Krankheit oder Sonderurlaub entfällt es.`, 8);
+  const prep = o.days.reduce((a, d) => a + (d.prepMin ?? 0), 0);
+  if (prep) { y += 11; pdf.text(L, y, `Im Ist enthalten: ${fmtMinutes(prep)} Verfügungszeit (nicht gestempelt).`, 8); }
   y += ROW + 10;
 
   need(12);
@@ -122,7 +123,7 @@ export function monthPdf(opts: { companyName: string; person: Person; data: Mont
     const sig = data.signatures.find((s) => s.role === role);
     if (!sig) return;
     if (!sig.valid) {
-      pdf.text(x, y - 8, "Ungültig: Einträge wurden nach der Unterschrift geändert", 7);
+      pdf.text(x, y - 8, "Ungültig: Zeiten oder Soll wurden nach der Unterschrift geändert", 7);
       return;
     }
     const k = 0.22; // Zeichenfläche 600x200 → 132x44 pt
@@ -131,7 +132,7 @@ export function monthPdf(opts: { companyName: string; person: Person; data: Mont
         pdf.line(x + 6 + stroke[i - 1][0] * k, y - 48 + stroke[i - 1][1] * k, x + 6 + stroke[i][0] * k, y - 48 + stroke[i][1] * k, 1.2);
       }
     }
-    pdf.text(x, y + 22, `${sig.signerName ?? "Unterschrift"}, ${fmtDay(localDay(sig.signedAt))}`, 8);
+    wrapText(`${sig.signerName ?? "Unterschrift"}, ${fmtDay(localDay(sig.signedAt))}`, 8, 200).forEach((l, i) => pdf.text(x, y + 22 + i * 10, l, 8));
   };
   slot(L, "employee", "Datum, Unterschrift Mitarbeiter");
   slot(R - 200, "lead", "Datum, Unterschrift Leitung");
