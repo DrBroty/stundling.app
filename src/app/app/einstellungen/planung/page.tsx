@@ -30,11 +30,11 @@ export default async function PlanungEinstellungen({ searchParams }: { searchPar
           {templates.map((t) => (
             <li key={t.id} className="row between">
               <span><strong>{t.name}</strong> <span className="muted">{t.start}–{t.end}, Pause {t.breakMinutes} min</span></span>
-              <form action={deleteTemplateAction}>
+              <ActionForm action={deleteTemplateAction} submit="">
                 <input type="hidden" name="companyId" value={cid} />
                 <input type="hidden" name="id" value={t.id} />
                 <button className="small danger">Löschen</button>
-              </form>
+              </ActionForm>
             </li>
           ))}
           {templates.length === 0 && <li className="muted">Noch keine Vorlage.</li>}
@@ -61,9 +61,9 @@ export default async function PlanungEinstellungen({ searchParams }: { searchPar
       <h2 className="settings-group">Weitere Planungs-Einstellungen</h2>
       <ul className="settings-list">
         {([
-          ["Mindestbesetzung und Regeln", "Wie viele Leute zu welcher Zeit da sein müssen", plan("besetzung")],
+          ["Mindestbesetzung, Schließ- und Teamtage", "Wie viele Leute zu welcher Zeit da sein müssen", plan("besetzung")],
           ["Schichtmodelle", "Wiederkehrende Muster auf Personen anwenden", plan("modelle")],
-          ["Standorte und Teamtage", "Filialen, Schließ- und Teamtage", plan("orte")],
+          ["Standorte", "Filialen und Einrichtungen", plan("orte")],
           ["Bereiche & Kalender", "Bereiche mit Farben", `/app/einstellungen/bereiche?firma=${cid}`],
         ] as const).map(([t, s, href]) => (
           <li key={t}><Link href={href}><span className="settings-text"><strong>{t}</strong><small>{s}</small></span><span className="settings-go">›</span></Link></li>

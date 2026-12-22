@@ -4,39 +4,38 @@ import { requireUser } from "@/lib/session";
 import { pickCompany } from "@/lib/access";
 import { canSeeMembers } from "@/lib/roles";
 import { listMembers } from "@/lib/service";
-import { listEntries } from "@/lib/worktime";
+import { listEntriesDuring, type Entry } from "@/lib/worktime";
 import { listShifts, shiftMinutes } from "@/lib/plan";
-import { listAbsences, TYPE_LABEL } from "@/lib/absence";
+import { absentShifts, listAbsences, TYPE_LABEL } from "@/lib/absence";
 import { listSwaps } from "@/lib/swap";
 import { listCalendar } from "@/lib/calendar";
 import { listPay, euro } from "@/lib/pay";
 import { listTerminals } from "@/lib/terminal";
-import { netSeconds } from "@/lib/calc";
+import { axis, coversShift, hourOn, netOn, shareOf } from "@/lib/today";
 import { addDays, fmtTime, localDay, zonedToUtc } from "@/lib/time";
 import { Icon } from "@/components/Icon";
 
 export const metadata = { title: "Heute" };
 export const dynamic = "force-dynamic";
 
-const START = 10, END = 24; // Zeitstrahl 10 bis 24 Uhr
-const hourOf = (d: Date) => Number(fmtTime(d).slice(0, 2)) + Number(fmtTime(d).slice(3)) / 60;
-
 export default async function Heute({ searchParams }: { searchParams: Promise<{ firma?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const now = new Date();
   const today = localDay(now);
+  const day = { from: zonedToUtc(today, "00:00")!, to: zonedToUtc(addDays(today, 1), "00:00")! };
   const data = await asUser(getPool(), user.id, async (c) => {
     const { current } = await pickCompany(c, user.id, sp.firma);
     if (!current || !canSeeMembers(current.role)) return null;
     const cid = current.companyId;
     const members = await listMembers(c, cid);
-    const from = zonedToUtc(today, "00:00")!, to = zonedToUtc(addDays(today, 1), "00:00")!;
-    const entries = new Map<string, Awaited<ReturnType<typeof listEntries>>>();
-    for (const m of members) entries.set(m.userId, await listEntries(c, cid, m.userId, from, to));
+    // Auch Uhren und Nachtschichten, die gestern begonnen haben und in den heutigen Tag reichen
+    const entries = new Map<string, Entry[]>(members.map((m) => [m.userId, []]));
+    for (const e of await listEntriesDuring(c, cid, day.from, day.to)) entries.get(e.userId)?.push(e);
     return {
       current, members, entries,
-      shifts: (await listShifts(c, cid, today, 1)).filter((s) => s.userId),
+      shifts: (await listShifts(c, cid, addDays(today, -1), 2)).filter((s) => s.userId && entries.has(s.userId) && s.endsAt > day.from),
+      absent: new Map((await absentShifts(c, cid, addDays(today, -1), today)).map((a) => [a.shiftId, a.kind])),
       pending: await listAbsences(c, cid, { status: ["beantragt"] }),
       swaps: (await listSwaps(c, cid, now)).filter((s) => s.status === "angenommen"),
       cal: await listCalendar(c, cid, today, today),
@@ -45,26 +44,31 @@ export default async function Heute({ searchParams }: { searchParams: Promise<{ 
     };
   });
   if (!data) return <div className="card"><p>Nur für Inhaber und Leitung. <Link href="/app">Zur Übersicht</Link></p></div>;
-  const { current, members, entries, shifts, pending, swaps, cal, pay, terminals } = data;
+  const { current, members, entries, shifts, absent, pending, swaps, cal, pay, terminals } = data;
   const cid = current.companyId;
   const name = new Map(members.map((m) => [m.userId, m.name]));
   const first = (id: string) => (name.get(id) ?? "").split(" ")[0];
 
   const present = members.filter((m) => entries.get(m.userId)!.some((e) => !e.endedAt));
-  const planned = new Set(shifts.map((s) => s.userId!));
+  const planned = new Set(shifts.filter((s) => !absent.has(s.id)).map((s) => s.userId!));
   const wage = (uid: string) => pay.get(uid)?.hourlyCents ?? 0;
-  const costNow = [...entries].reduce((a, [uid, es]) => a + Math.round((es.reduce((x, e) => x + netSeconds(e, now), 0) / 3600) * wage(uid)), 0);
-  const costPlan = shifts.reduce((a, s) => a + Math.round((shiftMinutes(s) / 60) * wage(s.userId!)), 0);
+  const costNow = [...entries].reduce((a, [uid, es]) => a + Math.round((es.reduce((x, e) => x + netOn(e, now, day), 0) / 3600) * wage(uid)), 0);
+  const costPlan = shifts.filter((s) => !absent.has(s.id)).reduce((a, s) => a + Math.round((shiftMinutes(s) / 60) * shareOf(s.startsAt, s.endsAt, day) * wage(s.userId!)), 0);
 
   const rowsIds = [...new Set([...shifts.map((s) => s.userId!), ...members.filter((m) => entries.get(m.userId)!.length).map((m) => m.userId)])];
-  const pos = (h: number) => `${Math.max(0, Math.min(100, ((h - START) / (END - START)) * 100))}%`;
-  const nowH = hourOf(now);
+  const hour = (d: Date) => hourOn(d, day);
+  const nowH = hour(now);
+  // Der Zeitstrahl wird so breit wie nötig: Frühschichten und Nachtschichten passen hinein
+  const scale = axis([nowH, ...shifts.flatMap((s) => [hour(s.startsAt), hour(s.endsAt)]), ...[...entries.values()].flat().flatMap((e) => [hour(e.startedAt), hour(e.endedAt ?? now)])]);
+  const pos = (h: number) => `${Math.max(0, Math.min(100, ((h - scale.start) / (scale.end - scale.start)) * 100))}%`;
+  const width = (a: Date, b: Date) => `calc(${pos(hour(b))} - ${pos(hour(a))})`;
+  const started = (s: (typeof shifts)[number]) => entries.get(s.userId!)!.some((e) => coversShift(e, s));
 
   const todo: { tag: string; text: string; href: string }[] = [
     ...pending.map((a) => ({ tag: "Antrag", text: `${a.userName}: ${TYPE_LABEL[a.type]} wartet auf Entscheidung`, href: `/app/abwesenheit/team?firma=${cid}` })),
     ...swaps.map((s) => ({ tag: "Tausch", text: `${s.fromName} und ${s.toName ?? "Kollege"} warten auf Genehmigung`, href: `/app/plan?firma=${cid}` })),
-    ...members.flatMap((m) => entries.get(m.userId)!.filter((e) => !e.endedAt && now.getTime() - e.startedAt.getTime() > 12 * 3600_000).map(() => ({ tag: "Stempeln", text: `${m.name} ist seit über 12 Stunden eingestempelt`, href: `/app/mitarbeiter/${m.userId}?firma=${cid}` }))),
-    ...shifts.filter((s) => s.published && s.startsAt < new Date(now.getTime() - 15 * 60_000) && !entries.get(s.userId!)!.length).map((s) => ({ tag: "Fehlt", text: `${name.get(s.userId!) ?? "Person"} hat die Schicht ${fmtTime(s.startsAt)} nicht begonnen`, href: `/app/plan?firma=${cid}` })),
+    ...members.flatMap((m) => entries.get(m.userId)!.filter((e) => !e.endedAt && now.getTime() - e.startedAt.getTime() > 12 * 3600_000).map((e) => ({ tag: "Stempeln", text: `${m.name} ist seit über 12 Stunden eingestempelt`, href: `/app/zeit/eintrag/${e.id}` }))),
+    ...shifts.filter((s) => s.published && s.startsAt < new Date(now.getTime() - 15 * 60_000) && !absent.has(s.id) && !started(s)).map((s) => ({ tag: "Fehlt", text: `${name.get(s.userId!) ?? "Person"} hat die Schicht ${fmtTime(s.startsAt)} nicht begonnen`, href: `/app/plan?firma=${cid}` })),
   ];
   const next = cal.find((e) => e.time && e.time >= fmtTime(now)) ?? cal[0];
 
@@ -112,8 +116,8 @@ export default async function Heute({ searchParams }: { searchParams: Promise<{ 
           <span className="legend"><span><i className="lg da" />da</span><span><i className="lg soon" />kommt noch</span><span><i className="lg miss" />fehlt noch</span><span><i className="lg done" />fertig</span></span>
         </div>
         {rowsIds.length === 0 ? <div className="empty"><strong>Heute ist niemand eingeplant</strong><span>Sobald Schichten veröffentlicht sind oder jemand stempelt, erscheint hier der Tagesverlauf.</span></div> : (
-          <div className="tl">
-            <div className="tl-axis">{[10, 12, 14, 16, 18, 20, 22, 24].map((h) => <span key={h} style={{ left: pos(h) }}>{h === 24 ? "00" : h}</span>)}</div>
+          <div className="tl"><div className="tl-in">
+            <div className="tl-axis">{scale.ticks.map((h) => <span key={h} style={{ left: pos(h) }}>{h === 24 ? "24" : h}</span>)}</div>
             {rowsIds.map((uid) => {
               const mine = shifts.filter((s) => s.userId === uid);
               const es = entries.get(uid) ?? [];
@@ -122,20 +126,17 @@ export default async function Heute({ searchParams }: { searchParams: Promise<{ 
                   <span className="tl-name">{first(uid)}</span>
                   <span className="tl-track">
                     {mine.map((s) => {
-                      const a = hourOf(s.startsAt), b = s.endsAt.getTime() - s.startsAt.getTime() > 0 && localDay(s.endsAt) !== today ? END : hourOf(s.endsAt);
-                      const started = es.length > 0;
-                      const late = !started && s.startsAt < now;
-                      const live = es.some((e) => !e.endedAt);
-                      const cls = live ? "da" : started ? "done" : late ? "miss" : "soon";
-                      return <span key={s.id} className={`tl-bar ${cls}`} style={{ left: pos(a), width: `calc(${pos(b)} - ${pos(a)})` }}>{fmtTime(s.startsAt)}–{fmtTime(s.endsAt)}</span>;
+                      const off = absent.get(s.id), here = es.filter((e) => coversShift(e, s));
+                      const cls = here.some((e) => !e.endedAt) ? "da" : here.length ? "done" : off ? "off" : s.startsAt < now ? "miss" : "soon";
+                      return <span key={s.id} className={`tl-bar ${cls}`} style={{ left: pos(hour(s.startsAt)), width: width(s.startsAt, s.endsAt) }}>{cls === "off" ? (off === "krank" ? "Krank" : "Abwesend") : `${fmtTime(s.startsAt)}–${fmtTime(s.endsAt)}`}</span>;
                     })}
-                    {mine.length === 0 && es.map((e) => <span key={e.id} className={`tl-bar ${e.endedAt ? "done" : "da"}`} style={{ left: pos(hourOf(e.startedAt)), width: `calc(${pos(e.endedAt ? hourOf(e.endedAt) : nowH)} - ${pos(hourOf(e.startedAt))})` }}>{fmtTime(e.startedAt)}</span>)}
+                    {mine.length === 0 && es.map((e) => <span key={e.id} className={`tl-bar ${e.endedAt ? "done" : "da"}`} style={{ left: pos(hour(e.startedAt)), width: width(e.startedAt, e.endedAt ?? now) }}>{fmtTime(e.startedAt)}</span>)}
                   </span>
                 </div>
               );
             })}
-            {nowH >= START && nowH <= END && <span className="tl-now" style={{ left: `calc(6rem + (100% - 6rem) * ${(nowH - START) / (END - START)})` }} aria-hidden="true" />}
-          </div>
+            <span className="tl-now" style={{ left: `calc(6rem + (100% - 6rem) * ${(nowH - scale.start) / (scale.end - scale.start)})` }} aria-hidden="true" />
+          </div></div>
         )}
       </section>
     </>

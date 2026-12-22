@@ -46,7 +46,7 @@ export default async function Protokoll({ searchParams }: { searchParams: Promis
               {rows.map((a) => (
                 <tr key={a.id}>
                   <td>{dt.format(a.createdAt)}</td>
-                  <td><Link href={`/app/zeit/monat?firma=${current.companyId}&monat=${a.after ? String(a.after.startedAt).slice(0, 7) : month}`}>{a.userName}</Link></td>
+                  <td><Link href={`/app/zeit/monat?firma=${current.companyId}&person=${a.userId}&monat=${a.after ? String(a.after.startedAt).slice(0, 7) : month}`}>{a.userName}</Link></td>
                   <td>
                     <strong>{ACTION[a.action]}</strong>
                     {a.before && <><br /><span className="muted">Vorher: {snapText(a.before)}</span></>}

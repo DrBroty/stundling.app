@@ -153,7 +153,7 @@ export default async function Person({ params, searchParams }: { params: Promise
       </div>
       <p className="row">
         <Link className="btn" href={`/app/zeit/monat?firma=${cid}&person=${e.userId}`}>Monatsübersicht ansehen</Link>
-        <Link className="btn" href={`/app/zeit/team?firma=${cid}`}>Rolle ändern oder entfernen</Link>
+        <Link className="btn" href={`/app/firma?firma=${cid}&ansicht=team`}>Rolle ändern oder entfernen</Link>
       </p>
     </>
   );

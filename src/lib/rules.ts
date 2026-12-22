@@ -88,7 +88,7 @@ export async function weekGapCount(c: Db, companyId: string, monday: string): Pr
   const rules = await listRules(c, companyId);
   if (rules.length === 0) return 0;
   const info = await listStaffInfo(c, companyId);
-  const shifts = await listShifts(c, companyId, monday, 7, null);
+  const shifts = await listShifts(c, companyId, addDays(monday, -1), 8, null); // ab Sonntag: Nachtschicht in den Montag
   const away = await teamAbsences(c, companyId, monday, addDays(monday, 6));
   const staff: StaffShift[] = shifts.map((s) => ({ userId: s.userId, start: s.startsAt, end: s.endsAt, locationId: s.locationId }));
   const closures = await listClosures(c, companyId, monday, addDays(monday, 6));

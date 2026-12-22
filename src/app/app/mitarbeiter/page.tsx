@@ -32,7 +32,7 @@ export default async function Mitarbeiter({ searchParams }: { searchParams: Prom
   return (
     <>
       <h1>Mitarbeiter</h1>
-      <p className="muted" style={{ maxWidth: "60ch" }}>{current.companyName} · Stammdaten, Wochenstunden und Urlaub. Einladen und Rollen ändern Sie unter <Link href={`/app/zeit/team?firma=${current.companyId}`}>Team</Link>.</p>
+      <p className="muted" style={{ maxWidth: "60ch" }}>{current.companyName} · Stammdaten, Wochenstunden und Urlaub. Einladen und Rollen ändern Sie unter <Link href={`/app/firma?firma=${current.companyId}&ansicht=team`}>Zugänge &amp; Rollen</Link>.</p>
       <div className="card tablewrap">
         <table>
           <thead><tr><th>Name</th><th>Rolle</th><th className="num">Woche</th><th className="num">Urlaub {year}</th><th>Eintritt</th></tr></thead>

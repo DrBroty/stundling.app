@@ -116,17 +116,17 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
               <li key={s.id} className="row between">
                 <span>{s.device || "Unbekanntes Gerät"}{s.current && <span className="badge" style={{ marginLeft: ".5rem" }}>dieses Gerät</span>}<br /><span className="muted">seit {when(s.createdAt)}</span></span>
                 {!s.current && (
-                  <form action={revokeSessionAction}>
+                  <ActionForm action={revokeSessionAction} submit="">
                     <input type="hidden" name="id" value={s.id} />
                     <button className="small">Abmelden</button>
-                  </form>
+                  </ActionForm>
                 )}
               </li>
             ))}
           </ul>
         </RowDialog>
         {sessions.length > 1 && (
-          <li><form action={revokeOtherSessionsAction}><button className="row-btn" aria-label="Alle anderen Sitzungen beenden"><span className="settings-text"><strong>Alle anderen Sitzungen beenden</strong></span></button></form></li>
+          <li><ActionForm action={revokeOtherSessionsAction} submit=""><button className="row-btn" aria-label="Alle anderen Sitzungen beenden"><span className="settings-text"><strong>Alle anderen Sitzungen beenden</strong></span></button></ActionForm></li>
         )}
         {memberships.length > 0 && (
           <RowDialog label="Stempel-PIN" sub="Für das Stempeln am Tablet">

@@ -5,7 +5,8 @@ import { pickCompany } from "@/lib/access";
 import { canSeeMembers } from "@/lib/roles";
 import { holidayBook, teamAbsences, TYPE_LABEL, type AbsenceType } from "@/lib/absence";
 import { holidaysBetween } from "@/lib/holidays";
-import { closedBy, KIND_LABEL, listClosures } from "@/lib/closures";
+import { listLocations } from "@/lib/plan";
+import { KIND_LABEL, listClosures } from "@/lib/closures";
 import { CATEGORY_LABEL, listCalendar, type Category } from "@/lib/calendar";
 import { addDays, isoWeek, localDay, mondayOf, MONTH_NAMES, monthRange, shiftMonth, WEEKDAY_SHORT, weekday, fmtDay } from "@/lib/time";
 import { CalendarBoard, type CalDay, type CalItem } from "@/components/CalendarBoard";
@@ -37,18 +38,18 @@ export default async function KalenderPage({ searchParams }: { searchParams: Pro
       entries: await listCalendar(c, current.companyId, from, to),
       away: await teamAbsences(c, current.companyId, from, to),
       closures: await listClosures(c, current.companyId, from, to),
+      locations: new Map((await listLocations(c, current.companyId)).map((l) => [l.id, l.name])),
       holidays: holidaysBetween(from, to, hr.state, hr.extras),
     };
   });
   if (!data) return <div className="card"><p>Sie gehören noch zu keiner Firma. <Link href="/app">Zur Übersicht</Link></p></div>;
-  const { current, entries, away, closures, holidays } = data;
+  const { current, entries, away, closures, locations, holidays } = data;
   const lead = canSeeMembers(current.role);
 
   const days: CalDay[] = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const items: CalItem[] = [];
-    const cl = closedBy(closures, null, d);
-    if (cl) items.push({ key: `c${cl.id}${d}`, kind: "closure", title: cl.name, label: KIND_LABEL[cl.kind], tone: 0 });
+    for (const cl of closures) if (cl.from <= d && d <= cl.to) items.push({ key: `c${cl.id}${d}`, kind: "closure", title: cl.locationId && locations.has(cl.locationId) ? `${cl.name} (${locations.get(cl.locationId)})` : cl.name, label: KIND_LABEL[cl.kind], tone: 0 });
     for (const a of away) if (a.from <= d && d <= a.to) items.push({ key: `a${a.userId}${a.from}${d}`, kind: "absence", title: a.name, label: a.kind === "abwesend" ? "Abwesend" : (TYPE_LABEL[a.kind as AbsenceType] ?? "Abwesend"), tone: 2 });
     for (const e of entries) if (e.day === d) items.push({ key: `e${e.id}`, kind: "entry", id: e.id, time: e.time, title: e.title, label: undefined, tone: TONE[e.category], note: [CATEGORY_LABEL[e.category], e.note].filter(Boolean).join(" · ") });
     const shown = needle ? items.filter((i) => `${i.title} ${i.label ?? ""}`.toLowerCase().includes(needle)) : items;

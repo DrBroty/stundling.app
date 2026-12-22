@@ -141,17 +141,18 @@ table.plan td:hover .cell-add, .cell-add:focus-visible { opacity: 1; color: var(
 .lg.da, .tl-bar.da { background: var(--sun); color: var(--on-sun); }
 .lg.done, .tl-bar.done { background: var(--petrol); color: var(--on-petrol); }
 .lg.soon, .tl-bar.soon { background: var(--petrol-tint); color: var(--petrol); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--petrol) 35%, transparent); }
+.tl-bar.off { background: var(--sheet-3); color: var(--ink-2); }
 .lg.miss, .tl-bar.miss { background: var(--sheet); color: var(--danger); box-shadow: inset 0 0 0 1.5px var(--danger); }
-.tl { position: relative; margin-top: var(--s-4); overflow-x: auto; }
-.tl > * { min-width: 36rem; }
+.tl { margin-top: var(--s-4); overflow-x: auto; }
+.tl-in { position: relative; min-width: 36rem; }
 .tl-axis { position: relative; height: 1.4rem; margin-left: 6rem; font-size: var(--fs-xs); font-weight: 650; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .tl-axis span { position: absolute; transform: translateX(-50%); }
+.tl-axis span:last-child { transform: translateX(-100%); }
 .tl-row { display: flex; align-items: center; height: 40px; border-top: 1px solid var(--line); }
 .tl-name { width: 6rem; flex: none; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl-track { position: relative; flex: 1; height: 26px; }
 .tl-bar { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; padding: 0 .6rem; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 750; white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
 .tl-now { position: absolute; top: 1.4rem; bottom: 0; width: 2px; background: var(--sun-strong); border-radius: 2px; }
-.tl > .tl-now { min-width: 0; }
 
 /* ---------- Einstellungen: Bereiche, Kennwerte ---------- */
 .area-row { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }

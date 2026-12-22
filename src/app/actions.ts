@@ -1,7 +1,7 @@
 "use server";
 
 import { cookies, headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { asUser, getPool } from "@/lib/db";
 import { rateLimited } from "@/lib/ratelimit";
@@ -34,6 +34,7 @@ async function guard(action: string, extra = "", max = 10, windowMs = 60_000) {
 }
 
 function fail(e: unknown): { error: string } {
+  unstable_rethrow(e); // Weiterleitung (z. B. zur Anmeldung) nicht verschlucken
   if (e instanceof AppError) return { error: e.message };
   console.error(e);
   return { error: "Unerwarteter Fehler" };
@@ -100,27 +101,44 @@ export async function inviteAction(_: FormState, f: FormData): Promise<FormState
   }
 }
 
-export async function revokeInviteAction(f: FormData) {
-  const user = await requireUser();
-  await asUser(getPool(), user.id, (c) => revokeInvitation(c, user.id, str(f, "companyId"), str(f, "id"))).catch(console.error);
-  revalidatePath("/app");
+export async function revokeInviteAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await asUser(getPool(), user.id, (c) => revokeInvitation(c, user.id, str(f, "companyId"), str(f, "id")));
+    revalidatePath("/app");
+    return { ok: "Einladung zurückgezogen." };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
-export async function removeMemberAction(f: FormData) {
-  const user = await requireUser();
-  const companyId = str(f, "companyId");
-  const target = str(f, "userId");
-  await asUser(getPool(), user.id, (c) => removeMember(c, user.id, companyId, target)).catch(console.error);
-  if (target === user.id) redirect("/app");
-  revalidatePath("/app");
+export async function removeMemberAction(_: FormState, f: FormData): Promise<FormState> {
+  let self = false;
+  try {
+    const user = await requireUser();
+    const companyId = str(f, "companyId");
+    const target = str(f, "userId");
+    await asUser(getPool(), user.id, (c) => removeMember(c, user.id, companyId, target));
+    if (target === user.id) self = true;
+    revalidatePath("/app");
+  } catch (e) {
+    return fail(e);
+  }
+  if (self) redirect("/app");
+  return { ok: "Entfernt." };
 }
 
-export async function changeRoleAction(f: FormData) {
-  const user = await requireUser();
-  const role = str(f, "role") as Role;
-  if (!["owner", "manager", "employee"].includes(role)) return;
-  await inCompany(user.id, str(f, "companyId"), (c) => changeRole(c, user.id, str(f, "companyId"), str(f, "userId"), role)).catch(console.error);
-  revalidatePath("/app");
+export async function changeRoleAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    const role = str(f, "role") as Role;
+    if (!["owner", "manager", "employee"].includes(role)) throw new AppError("invalid", "Rolle ungültig");
+    await inCompany(user.id, str(f, "companyId"), (c) => changeRole(c, user.id, str(f, "companyId"), str(f, "userId"), role));
+    revalidatePath("/app");
+    return { ok: "Rolle geändert." };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function deletePasskeyAction(f: FormData) {
@@ -247,17 +265,27 @@ export async function confirmEmailAction(f: FormData) {
   redirect(to);
 }
 
-export async function revokeSessionAction(f: FormData) {
-  const user = await requireUser();
-  await asUser(getPool(), user.id, (c) => revokeSession(c, user.id, str(f, "id"))).catch(console.error);
-  revalidatePath("/app/konto");
+export async function revokeSessionAction(_: FormState, f: FormData): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    await asUser(getPool(), user.id, (c) => revokeSession(c, user.id, str(f, "id")));
+    revalidatePath("/app/konto");
+    return { ok: "Abgemeldet." };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
-export async function revokeOtherSessionsAction() {
-  const user = await requireUser();
-  const t = await sessionToken();
-  await asUser(getPool(), user.id, (c) => revokeOtherSessions(c, user.id, t)).catch(console.error);
-  revalidatePath("/app/konto");
+export async function revokeOtherSessionsAction(): Promise<FormState> {
+  try {
+    const user = await requireUser();
+    const t = await sessionToken();
+    await asUser(getPool(), user.id, (c) => revokeOtherSessions(c, user.id, t));
+    revalidatePath("/app/konto");
+    return { ok: "Alle anderen Sitzungen beendet." };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function deleteAccountAction(_: FormState, f: FormData): Promise<FormState> {
