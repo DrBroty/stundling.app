@@ -1,6 +1,7 @@
 import { loadPii, savePii } from "./pii";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
+import { endBilling } from "./billing";
 import { hashPassword, hashToken, newToken, verifyPassword } from "./crypto";
 import { AppError, emailSchema, firstError, passwordSchema } from "./service";
 
@@ -147,7 +148,7 @@ export async function deleteAccount(db: Db, userId: string, password: string): P
   if (blocked.rows[0])
     throw new AppError("sole_owner", `Sie sind alleiniger Inhaber von „${blocked.rows[0].name}“. Bitte zuerst die Inhaberschaft übergeben.`);
   const alone = await db.query(
-    `select m.company_id from memberships m where m.user_id=$1
+    `select m.company_id, b.stripe_customer_id as customer from memberships m left join billing b on b.company_id=m.company_id where m.user_id=$1
        and (select count(*) from memberships a where a.company_id=m.company_id) = 1 and m.role='owner'`,
     [userId],
   );
@@ -163,6 +164,7 @@ export async function deleteAccount(db: Db, userId: string, password: string): P
     "update users set name='Gelöschte Person', email=$2, password_hash=null, street='', zip='', city='', phone='', birthday=null, pii_enc=null where id=$1",
     [userId, `geloescht-${userId}@geloescht.invalid`],
   );
+  for (const row of alone.rows) await endBilling(row.customer); // zuletzt: schlägt es fehl, bleibt alles bestehen
   return { companiesDeleted: alone.rows.length };
 }
 

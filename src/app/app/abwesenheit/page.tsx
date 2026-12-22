@@ -1,6 +1,7 @@
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { getMemberships, listMembers } from "@/lib/service";
+import { pickCompany } from "@/lib/access";
+import { listMembers } from "@/lib/service";
 import { canSeeMembers } from "@/lib/roles";
 import { ATTEST_LABEL, fmtDays, listAbsences, STATUS_LABEL, TYPE_LABEL, vacationBalance, type Attest } from "@/lib/absence";
 import { fmtDay, localDay } from "@/lib/time";
@@ -17,8 +18,7 @@ export default async function Abwesenheit({ searchParams }: { searchParams: Prom
   const today = localDay(new Date());
   const year = Number(today.slice(0, 4));
   const data = await asUser(getPool(), user.id, async (c) => {
-    const ms = await getMemberships(c, user.id);
-    const current = ms.find((m) => m.companyId === firma) ?? ms[0];
+    const { current } = await pickCompany(c, user.id, firma);
     if (!current) return null;
     const lead = canSeeMembers(current.role);
     return {

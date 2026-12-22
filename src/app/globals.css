@@ -181,6 +181,8 @@ button.danger, .btn.danger { color: var(--danger); border-color: color-mix(in sr
 button.danger:hover, .btn.danger:hover { background: var(--danger-tint); border-color: var(--danger); }
 button.small, .btn.small { min-height: 36px; padding: .35rem .8rem; font-size: var(--fs-sm); border-radius: 8px; }
 button.big, .btn.big { min-height: 56px; padding: .8rem 1.5rem; font-size: var(--fs-lg); border-radius: var(--r-md); }
+button.multiline { white-space: normal; }
+.abo-links { margin-top: var(--s-2); }
 button:disabled, .btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; transform: none; }
 button[aria-busy="true"] { cursor: progress; }
 .icon-btn { min-width: 44px; padding: 0; } .icon-btn.small { min-width: 36px; }
@@ -507,10 +509,6 @@ nav a.btn.small[aria-current="true"] { background: var(--petrol); color: var(--o
 .more-logout:hover { background: var(--danger-tint); }
 
 /* Gesperrter Zugang */
-.locked { display: grid; place-items: center; min-height: 100dvh; padding: var(--s-4); }
-.locked .sheet { display: grid; gap: var(--s-3); max-width: 32rem; }
-.locked h1 { margin: 0; }
-.locked-ico { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--r-sm); background: var(--sun-tint); color: var(--warn); }
 
 /* ---------- Dialog ---------- */
 .dialog { overscroll-behavior: contain; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--sheet); color: var(--ink); padding: 0; width: min(32rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem); box-shadow: var(--shadow-2); }

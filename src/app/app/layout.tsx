@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/session";
 import { canSeeMembers, ROLE_LABEL } from "@/lib/roles";
 import { getMemberships } from "@/lib/service";
 import { accessOf, getBilling, syncSeatsIfNeeded } from "@/lib/billing";
+import { billingEnabled } from "@/lib/stripe";
 import { getRunning } from "@/lib/worktime";
 import { AppNav } from "@/components/AppNav";
 import { InstallHint } from "@/components/InstallHint";
@@ -20,9 +21,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await requireUser();
   const { lead, owner, companyId, access, info, running } = await asUser(getPool(), user.id, async (c) => {
     const ms = await getMemberships(c, user.id);
-    const m = ms[0];
-    const b = m ? await getBilling(c, m.companyId) : null;
-    if (b && m.role === "owner") await syncSeatsIfNeeded(c, m.companyId, b);
+    let m = ms[0], b = m ? await getBilling(c, m.companyId) : null;
+    if (billingEnabled()) {
+      // Pausierte Firmen sperren die Seiten selbst (pickCompany). Hier zählt die erste nutzbare Firma.
+      for (const x of ms) {
+        const bx = x === ms[0] ? b : await getBilling(c, x.companyId);
+        if (bx && x.role === "owner") await syncSeatsIfNeeded(c, x.companyId, bx);
+        if (accessOf(b, new Date()).state === "locked" && accessOf(bx, new Date()).state !== "locked") { m = x; b = bx; }
+      }
+    }
     return {
       lead: !!m && canSeeMembers(m.role), owner: m?.role === "owner", companyId: m?.companyId, access: accessOf(b, new Date()),
       running: !!(await getRunning(c, user.id)),
@@ -30,31 +37,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     };
   });
 
-  if (access.state === "locked") {
-    return (
-      <main id="inhalt" className="locked">
-        <section className="sheet narrowcol">
-          <span className="locked-ico"><Icon name="lock" /></span>
-          <h1>Zugang pausiert</h1>
-          {owner ? (
-            <p>Die Testphase ist vorbei. Mit einem Abo geht es sofort weiter, alle Daten bleiben erhalten.</p>
-          ) : (
-            <p>Der Zugang dieser Firma ist pausiert. Bitte wenden Sie sich an den Inhaber der Firma.</p>
-          )}
-          <div className="row">
-            {owner && <Link className="btn primary" href={`/abo?firma=${companyId}`}>Zum Abo</Link>}
-            <Link className="btn" prefetch={false} href="/api/konto/export"><Icon name="download" size={20} />Meine Daten herunterladen</Link>
-          </div>
-        </section>
-      </main>
-    );
-  }
-
   return (
     <div className="app-shell with-rail">
       <AppNav lead={lead} firma={lead} running={running} info={info} logout={logoutAction} />
       <div className="app-main">
         <InstallHint />
+        {access.state === "locked" && (
+          <output className="notice">
+            <Icon name="lock" size={20} />
+            <span>Der Zugang ist pausiert, alle Daten bleiben erhalten. <Link href={`/abo?firma=${companyId}`}>{owner ? "Zum Abo" : "Mehr dazu"}</Link></span>
+          </output>
+        )}
         {(access.state === "grace" || (access.state === "trial" && access.daysLeft <= 7)) && owner && (
           <output className="notice">
             <Icon name="info" size={20} />

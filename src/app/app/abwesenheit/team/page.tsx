@@ -2,7 +2,7 @@ import Link from "next/link";
 import { MonthNav } from "@/components/MonthNav";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { getMemberships } from "@/lib/service";
+import { pickCompany } from "@/lib/access";
 import { canSeeMembers } from "@/lib/roles";
 import { holidayBook, fmtDays, listAbsences, TYPE_LABEL, teamAbsences } from "@/lib/absence";
 import { holidaysBetween } from "@/lib/holidays";
@@ -23,8 +23,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ f
   const month = sp.monat && monthRange(sp.monat) ? sp.monat : today.slice(0, 7);
   const range = monthRange(month)!;
   const data = await asUser(getPool(), user.id, async (c) => {
-    const ms = await getMemberships(c, user.id);
-    const current = ms.find((m) => m.companyId === sp.firma) ?? ms[0];
+    const { current } = await pickCompany(c, user.id, sp.firma);
     if (!current) return null;
     const lead = canSeeMembers(current.role);
     const cid = current.companyId;

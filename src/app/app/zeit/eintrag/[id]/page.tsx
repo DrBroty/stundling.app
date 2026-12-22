@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { requireOpen } from "@/lib/access";
 import { canSeeMembers } from "@/lib/roles";
 import { getMemberships } from "@/lib/service";
 import { getApproval } from "@/lib/approval";
@@ -25,6 +26,7 @@ export default async function EintragPage({ params }: { params: Promise<{ id: st
   const data = await asUser(getPool(), user.id, async (c) => {
     const entry = await getEntry(c, id);
     if (!entry) return null;
+    await requireOpen(c, entry.companyId);
     const audit = await listAudit(c, id);
     const who = await c.query("select coalesce((select name from users where id = $1), (select name from former_people($2) where user_id = $1)) as name", [entry.userId, entry.companyId]);
     const role = (await getMemberships(c, user.id)).find((m) => m.companyId === entry.companyId)?.role;

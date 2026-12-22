@@ -6,6 +6,17 @@ type Db = Pool | PoolClient;
 export const pushEnabled = () => !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
 export const vapidPublicKey = () => process.env.VAPID_PUBLIC_KEY ?? "";
 
+/**
+ * Push-Dienste der Browser (Chrome/Android, Firefox, Safari, Edge). Der Server schickt nur dorthin,
+ * nie an beliebige Adressen, die jemand als „Gerät“ einträgt.
+ */
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|android\.googleapis\.com|jmt17\.google\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/;
+export function pushEndpointOk(endpoint: string): boolean {
+  if (!URL.canParse(endpoint)) return false;
+  const u = new URL(endpoint);
+  return u.protocol === "https:" && !u.port && !u.username && !u.password && PUSH_HOSTS.test(u.hostname);
+}
+
 export type PushCategory = "plan" | "absence" | "reminder" | "staffing";
 export type Message = { title: string; body: string; url: string; tag?: string };
 type Target = { endpoint: string; p256dh: string; auth: string };
@@ -19,6 +30,7 @@ function configure() {
 
 export type Sender = (t: Target, payload: string) => Promise<void>;
 const defaultSender: Sender = async (t, payload) => {
+  if (!pushEndpointOk(t.endpoint)) throw Object.assign(new Error("Unbekannter Push-Dienst"), { statusCode: 410 }); // alter Eintrag: aufräumen
   configure();
   await sendNotification({ endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } }, payload, { TTL: 3600 });
 };

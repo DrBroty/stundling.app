@@ -59,6 +59,18 @@ describe("PIN-Stempeln", () => {
     expect(await code(stampByPin(app, s.device, s.pin))).toBe("ok");
   });
 
+  it("viele Fehler in einer Stunde sperren, auch mit richtigen PINs dazwischen", async () => {
+    const s = await setup();
+    const wrong = s.pin === "000000" ? "111111" : "000000";
+    for (let n = 1; n <= 15; n++) {
+      expect(await code(stampByPin(app, s.device, wrong))).toBe("wrong");
+      if (n % 4 === 0) expect(await code(stampByPin(app, s.device, s.pin))).toBe("ok");
+    }
+    expect(await code(stampByPin(app, s.device, s.pin))).toBe("locked");
+    await admin.query("update terminals set pin_locked_until = now() - interval '1 second'");
+    expect(await code(stampByPin(app, s.device, s.pin))).toBe("ok");
+  });
+
   it("aus, solange das Terminal PIN nicht erlaubt; ungültige Formate", async () => {
     const s = await setup(false);
     expect(await code(stampByPin(app, s.device, s.pin))).toBe("off");

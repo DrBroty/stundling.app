@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { pickCompany } from "@/lib/access";
 import { canSeeMembers } from "@/lib/roles";
-import { getMemberships, listFormerMembers, listMembers } from "@/lib/service";
+import { listFormerMembers, listMembers } from "@/lib/service";
 import { loadMonth, type MonthData } from "@/lib/worktime";
 import { fmtMinutes, localDay, MONTH_NAMES, monthRange, shiftMonth } from "@/lib/time";
 import { ActionForm } from "@/components/ActionForm";
@@ -22,7 +23,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const range = monthRange(month)!;
 
   const data = await asUser(getPool(), user.id, async (c) => {
-    const current = (await getMemberships(c, user.id)).find((m) => m.companyId === sp.firma) ?? (await getMemberships(c, user.id))[0];
+    const { current } = await pickCompany(c, user.id, sp.firma);
     if (!current || !canSeeMembers(current.role)) return null;
     const members = [
       ...(await listMembers(c, current.companyId)).map((m) => ({ ...m, left: false })),

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { pickCompany } from "@/lib/access";
 import { canSeeMembers } from "@/lib/roles";
-import { getMemberships, listFormerMembers, listMembers } from "@/lib/service";
+import { listFormerMembers, listMembers } from "@/lib/service";
 import { loadMonth } from "@/lib/worktime";
 import { costRows } from "@/lib/costs";
 import { euro, minijobMonthLimitCents } from "@/lib/pay";
@@ -21,8 +22,7 @@ export default async function KostenPage({ searchParams }: { searchParams: Promi
   const month = sp.monat && monthRange(sp.monat) ? sp.monat : shiftMonth(localDay(now).slice(0, 7), -1);
 
   const data = await asUser(getPool(), user.id, async (c) => {
-    const ms = await getMemberships(c, user.id);
-    const current = ms.find((m) => m.companyId === sp.firma) ?? ms[0];
+    const { current } = await pickCompany(c, user.id, sp.firma);
     if (!current || !canSeeMembers(current.role)) return null;
     const rows = await costRows(c, current.companyId, [...await listMembers(c, current.companyId), ...await listFormerMembers(c, current.companyId, `${month}-01`)], month, now, loadMonth);
     return { current, rows };

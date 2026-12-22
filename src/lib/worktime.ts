@@ -2,6 +2,7 @@ import { loadPii } from "./pii";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { AppError } from "./service";
+import { assertOpen } from "./billing";
 import { freeDays, holidayBook } from "./absence";
 import { checkRules, surchargeMinutes, type Finding, type Seg, type Surcharge } from "./arbzg";
 import { holidaysBetween } from "./holidays";
@@ -144,6 +145,7 @@ export async function applyStampEvent(
     if (exists.rowCount) return { status: "ok" }; // schon angelegt
     const running = await c.query("select 1 from work_entries where user_id = $1 and ended_at is null and deleted_at is null", [userId]);
     if (running.rowCount) return { status: "ignored", reason: "Es läuft schon ein anderer Eintrag" };
+    await assertOpen(c, ev.companyId, t.at); // Abo pausiert: kein neuer Eintrag. Beenden geht immer.
     await c.query("savepoint s");
     try {
       await c.query(

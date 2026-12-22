@@ -2,8 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { pickCompany } from "@/lib/access";
 import { canSeeMembers } from "@/lib/roles";
-import { getMemberships } from "@/lib/service";
 import { listCompanyAudit, snapText, verifyAudit } from "@/lib/worktime";
 import { localDay, MONTH_NAMES, monthRange, shiftMonth } from "@/lib/time";
 import { ZeitNav } from "../nav";
@@ -19,8 +19,7 @@ export default async function Protokoll({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const month = sp.monat && monthRange(sp.monat) ? sp.monat : localDay(new Date()).slice(0, 7);
   const data = await asUser(getPool(), user.id, async (c) => {
-    const ms = await getMemberships(c, user.id);
-    const current = ms.find((m) => m.companyId === sp.firma) ?? ms[0];
+    const { current } = await pickCompany(c, user.id, sp.firma);
     if (!current || !canSeeMembers(current.role)) return null;
     return { current, rows: await listCompanyAudit(c, current.companyId, month), chain: await verifyAudit(c, current.companyId) };
   });

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { inCompany } from "@/lib/access";
 import { AppError } from "@/lib/service";
 import { updateProfile } from "@/lib/account";
 import { savePay, saveRules } from "@/lib/pay";
@@ -39,7 +40,7 @@ export async function saveEmploymentAction(_: FormState, f: FormData): Promise<F
     const num = (k: string) => Number(str(f, k).replace(",", ".") || "0");
     const n = { weeklyHours: num("weeklyHours"), vacationDays: num("vacationDays"), carryover: num("carryover"), balanceStartHours: num("balanceStartHours") };
     if (Object.values(n).some((v) => !Number.isFinite(v))) throw new AppError("invalid", "Bitte Zahlen eingeben");
-    await asUser(getPool(), user.id, (c) =>
+    await inCompany(user.id, str(f, "companyId"), (c) =>
       saveEmployment(c, user.id, str(f, "companyId"), str(f, "userId"), {
         ...n, carryoverYear: Number(str(f, "year")), startDay: str(f, "startDay"), personnelNo: str(f, "personnelNo"), jobTitle: str(f, "jobTitle"), entryDate: str(f, "entryDate"), qualification: str(f, "qualification"), springer: f.get("springer") === "on", locationId: str(f, "locationId") || null,
         prepMinutes: f.has("prepHours") ? Math.round(num("prepHours") * 60) : undefined,
@@ -57,7 +58,7 @@ export async function savePayAction(_: FormState, f: FormData): Promise<FormStat
     const user = await requireUser();
     const euro = Number(str(f, "hourly").replace(",", ".") || "0");
     if (!Number.isFinite(euro)) throw new AppError("invalid", "Bitte eine Zahl eingeben");
-    await asUser(getPool(), user.id, (c) => savePay(c, user.id, str(f, "companyId"), str(f, "userId"), { hourlyEuro: euro, minijob: f.get("minijob") === "on" }));
+    await inCompany(user.id, str(f, "companyId"), (c) => savePay(c, user.id, str(f, "companyId"), str(f, "userId"), { hourlyEuro: euro, minijob: f.get("minijob") === "on" }));
     revalidatePath("/app", "layout");
     return { ok: "Gespeichert." };
   } catch (e) {
@@ -69,7 +70,7 @@ export async function saveRulesAction(_: FormState, f: FormData): Promise<FormSt
   try {
     const user = await requireUser();
     const n = (k: string) => Number(str(f, k).replace(",", "."));
-    await asUser(getPool(), user.id, (c) => saveRules(c, user.id, str(f, "companyId"), { nightPct: n("night"), sundayPct: n("sunday"), holidayPct: n("holiday") }));
+    await inCompany(user.id, str(f, "companyId"), (c) => saveRules(c, user.id, str(f, "companyId"), { nightPct: n("night"), sundayPct: n("sunday"), holidayPct: n("holiday") }));
     revalidatePath("/app", "layout");
     return { ok: "Gespeichert." };
   } catch (e) {
@@ -85,7 +86,7 @@ export async function addBookingAction(_: FormState, f: FormData): Promise<FormS
     if (!Number.isFinite(hours)) throw new AppError("invalid", "Bitte Stunden als Zahl eingeben");
     // Auszahlung und Jahresabschluss ziehen ab: Eingabe als positive Zahl ist üblich, wir drehen das Vorzeichen.
     const signed = kind === "korrektur" ? hours : -Math.abs(hours);
-    await asUser(getPool(), user.id, (c) => addBooking(c, user.id, str(f, "companyId"), str(f, "userId"), { day: str(f, "day"), hours: signed, kind, note: str(f, "note") }));
+    await inCompany(user.id, str(f, "companyId"), (c) => addBooking(c, user.id, str(f, "companyId"), str(f, "userId"), { day: str(f, "day"), hours: signed, kind, note: str(f, "note") }));
     revalidatePath("/app", "layout");
     return { ok: "Gebucht." };
   } catch (e) {
@@ -97,7 +98,7 @@ export async function saveExpiryAction(_: FormState, f: FormData): Promise<FormS
   try {
     const user = await requireUser();
     const value = f.get("never") === "on" ? "" : `${str(f, "month").padStart(2, "0")}-${str(f, "dayOfMonth").padStart(2, "0")}`;
-    await asUser(getPool(), user.id, (c) => saveCarryoverExpiry(c, user.id, str(f, "companyId"), value));
+    await inCompany(user.id, str(f, "companyId"), (c) => saveCarryoverExpiry(c, user.id, str(f, "companyId"), value));
     revalidatePath("/app", "layout");
     return { ok: "Gespeichert." };
   } catch (e) {

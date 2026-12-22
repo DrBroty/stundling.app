@@ -3,8 +3,8 @@ import { Icon } from "@/components/Icon";
 import { notFound, redirect } from "next/navigation";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { pickCompany } from "@/lib/access";
 import { canSeeMembers, ROLE_LABEL } from "@/lib/roles";
-import { getMemberships } from "@/lib/service";
 import { getEmployment } from "@/lib/employment";
 import { listLocationInfos, STATES } from "@/lib/company";
 import { getSettings, loadMonth } from "@/lib/worktime";
@@ -30,8 +30,7 @@ export default async function Person({ params, searchParams }: { params: Promise
   const year = Number(localDay(new Date()).slice(0, 4));
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const data = await asUser(getPool(), user.id, async (c) => {
-    const ms = await getMemberships(c, user.id);
-    const current = ms.find((m) => m.companyId === firma) ?? ms[0];
+    const { current } = await pickCompany(c, user.id, firma);
     if (!current || !canSeeMembers(current.role)) return null;
     const e = await getEmployment(c, current.companyId, id, year);
     if (!e) return undefined;

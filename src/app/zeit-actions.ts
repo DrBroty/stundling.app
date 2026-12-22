@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { companyOf, inCompany } from "@/lib/access";
 import { AppError } from "@/lib/service";
 import { approveMonth, revokeApproval } from "@/lib/approval";
 import { signMonth, type SignerRole } from "@/lib/signature";
@@ -29,7 +29,7 @@ export async function manualEntryAction(_: FormState, f: FormData): Promise<Form
   try {
     const user = await requireUser();
     const target = str(f, "userId") || user.id;
-    await asUser(getPool(), user.id, (c) => createManualEntry(c, user.id, str(f, "companyId"), target, manualInput(f)));
+    await inCompany(user.id, str(f, "companyId"), (c) => createManualEntry(c, user.id, str(f, "companyId"), target, manualInput(f)));
     revalidatePath("/app/zeit", "layout");
     return { ok: "Eintrag gespeichert." };
   } catch (e) {
@@ -41,7 +41,7 @@ export async function correctEntryAction(_: FormState, f: FormData): Promise<For
   const entryId = str(f, "entryId");
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) => correctEntry(c, user.id, entryId, manualInput(f)));
+    await inCompany(user.id, companyOf("work_entries", entryId), (c) => correctEntry(c, user.id, entryId, manualInput(f)));
     revalidatePath("/app/zeit", "layout");
     return { ok: "Korrektur gespeichert und protokolliert." };
   } catch (e) {
@@ -52,7 +52,7 @@ export async function correctEntryAction(_: FormState, f: FormData): Promise<For
 export async function cancelEntryAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) => cancelEntry(c, user.id, str(f, "entryId"), str(f, "reason")));
+    await inCompany(user.id, companyOf("work_entries", str(f, "entryId")), (c) => cancelEntry(c, user.id, str(f, "entryId"), str(f, "reason")));
     revalidatePath("/app/zeit", "layout");
   } catch (e) {
     return fail(e);
@@ -67,7 +67,7 @@ export async function saveSettingsAction(_: FormState, f: FormData): Promise<For
     const weeklyHours = num("weeklyHours");
     const balanceStartHours = num("balanceStartHours") || 0;
     if (!Number.isFinite(weeklyHours) || !Number.isFinite(balanceStartHours)) throw new AppError("invalid", "Bitte Zahlen eingeben");
-    await asUser(getPool(), user.id, (c) =>
+    await inCompany(user.id, str(f, "companyId"), (c) =>
       saveSettings(c, user.id, str(f, "companyId"), str(f, "userId"), { weeklyHours, balanceStartHours, startDay: str(f, "startDay") }),
     );
     revalidatePath("/app/zeit", "layout");
@@ -80,7 +80,7 @@ export async function saveSettingsAction(_: FormState, f: FormData): Promise<For
 export async function approveMonthAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) => approveMonth(c, user.id, str(f, "companyId"), str(f, "userId"), str(f, "month")));
+    await inCompany(user.id, str(f, "companyId"), (c) => approveMonth(c, user.id, str(f, "companyId"), str(f, "userId"), str(f, "month")));
     revalidatePath("/app/zeit", "layout");
     return { ok: "Monat freigegeben." };
   } catch (e) {
@@ -91,7 +91,7 @@ export async function approveMonthAction(_: FormState, f: FormData): Promise<For
 export async function revokeApprovalAction(_: FormState, f: FormData): Promise<FormState> {
   try {
     const user = await requireUser();
-    await asUser(getPool(), user.id, (c) =>
+    await inCompany(user.id, str(f, "companyId"), (c) =>
       revokeApproval(c, user.id, str(f, "companyId"), str(f, "userId"), str(f, "month"), str(f, "reason")),
     );
     revalidatePath("/app/zeit", "layout");
@@ -105,7 +105,7 @@ export async function signMonthAction(_: FormState, f: FormData): Promise<FormSt
   try {
     const user = await requireUser();
     const role = str(f, "role") as SignerRole;
-    await asUser(getPool(), user.id, (c) =>
+    await inCompany(user.id, str(f, "companyId"), (c) =>
       signMonth(c, user.id, str(f, "companyId"), str(f, "userId"), str(f, "month"), role, str(f, "strokes")),
     );
     revalidatePath("/app/zeit", "layout");

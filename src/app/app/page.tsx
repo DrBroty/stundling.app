@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { asUser, getPool } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { pickCompany } from "@/lib/access";
 import { canSeeMembers } from "@/lib/roles";
-import { getMemberships } from "@/lib/service";
 import { listMyUpcoming, type Shift } from "@/lib/plan";
 import { listAbsences } from "@/lib/absence";
 import { getRunning, listEntries, loadMonth, runState } from "@/lib/worktime";
@@ -21,8 +21,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const { firma } = await searchParams;
   const serverAt = new Date().toISOString(); // vor dem Lesen: der gezeigte Stempel-Stand ist mindestens so neu
   const data = await asUser(getPool(), user.id, async (c) => {
-    const memberships = await getMemberships(c, user.id);
-    const current = memberships.find((m) => m.companyId === firma) ?? memberships[0];
+    const { memberships, current } = await pickCompany(c, user.id, firma);
     const today = localDay(new Date());
     const monday = addDays(today, -((weekday(today) + 6) % 7));
     const week = current ? await listEntries(c, current.companyId, user.id, zonedToUtc(monday, "00:00")!, zonedToUtc(addDays(monday, 7), "00:00")!) : [];
